@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import AccountDep, CatalogDep, ProfileDep, SessionDep
 from app.gamedata.catalog import Catalog
+from app.recommend.build import STAT_LABEL, check_build, map_talents, next_steps
 from app.services import linking
 from app.sources import hoyolab
 from app.sources.common import SourceError
@@ -163,6 +164,29 @@ def crit_value(artifact: dict[str, Any]) -> float:
     return round(total, 1)
 
 
+def build_view(check, profile) -> dict[str, Any]:
+    return {
+        "status": check.status,
+        "score": check.score,
+        "grade": check.grade,
+        "findings": [
+            {"severity": f.severity, "area": f.area, "message": f.message} for f in check.findings
+        ],
+        "good": check.good,
+        "profile": {
+            "role": profile.role,
+            "scaling": profile.scaling,
+            "sands": [STAT_LABEL.get(x, x) for x in profile.sands],
+            "goblet": [STAT_LABEL.get(x, x) for x in profile.goblet],
+            "circlet": [STAT_LABEL.get(x, x) for x in profile.circlet],
+            "energy_recharge": profile.energy_recharge,
+            "sets": list(profile.sets),
+            "source": profile.source,
+            "confidence": profile.confidence,
+        },
+    }
+
+
 def character_view(c: dict[str, Any], catalog: Catalog) -> dict[str, Any]:
     item = catalog.items.get(c["name"])
     weapon_item = catalog.items.get(c["weapon"]["name"])
@@ -195,11 +219,28 @@ def characters(account: AccountDep, session: SessionDep, catalog: CatalogDep):
         raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
     roster = json.loads(snapshot.data)
     roster.sort(key=lambda c: (-c["rarity"], -c["level"], -c["constellation"], c["name"]))
+    checked = []
+    views = []
+    for c in roster:
+        profile = catalog.profile_for(c["name"], c["element"])
+        item = catalog.items.get(c["name"])
+        names = (item.kit or {}).get("talent_names") if item else None
+        check = check_build(c, profile, adventure_rank=account.adventure_rank, talent_names=names)
+        checked.append((c, check))
+        views.append(
+            {
+                **character_view(c, catalog),
+                "talent_levels": map_talents(c, names),
+                "build": build_view(check, profile),
+            }
+        )
     fetched = snapshot.fetched_at
     return {
         "source": snapshot.source,
         "fetched_at": fetched.isoformat().replace("+00:00", "Z") + ("" if fetched.tzinfo else "Z"),
-        "characters": [character_view(c, catalog) for c in roster],
+        "adventure_rank": account.adventure_rank,
+        "next_steps": next_steps(checked),
+        "characters": views,
     }
 
 

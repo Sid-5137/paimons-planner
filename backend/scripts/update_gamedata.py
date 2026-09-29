@@ -49,11 +49,116 @@ def get_json(client: httpx.Client, url: str):
             time.sleep(1.5 * (attempt + 1))
 
 
+# Snap FightProperty ids → our stat keys (ascension bonus stats).
+FIGHT_PROPS = {
+    3: "hp_pct",
+    6: "atk_pct",
+    9: "def_pct",
+    20: "crit_rate",
+    22: "crit_dmg",
+    23: "energy_recharge",
+    26: "healing_bonus",
+    28: "elemental_mastery",
+    30: "physical_dmg",
+    40: "pyro_dmg",
+    41: "electro_dmg",
+    42: "hydro_dmg",
+    43: "dendro_dmg",
+    44: "anemo_dmg",
+    45: "geo_dmg",
+    46: "cryo_dmg",
+}
+_SKIP_LABEL = (
+    "Cost",
+    "CD",
+    "Duration",
+    "Interval",
+    "Stamina",
+    "Bonus",
+    "Limit",
+    "Count",
+    "Increase",
+    "Ratio",
+    "Conversion",
+    "Reduction",
+    "Max",
+)
+
+
+def _scaling_of(fmt: str) -> list[str]:
+    """Stats a talent value scales on, from its display format (e.g. '{param1:F1P} Max HP')."""
+    found = []
+    if "Max HP" in fmt:
+        found.append("hp")
+    if "DEF" in fmt:
+        found.append("def")
+    if "Elemental Mastery" in fmt:
+        found.append("em")
+    if "ATK" in fmt or (not found and "P}" in fmt):
+        found.append("atk")
+    return found
+
+
+def kit_facts(avatar: dict, promotes: dict[int, dict]) -> dict:
+    """Facts derived from game data: what the kit scales on, burst cost, healing, shields."""
+    depot = avatar.get("SkillDepot") or {}
+    skills = depot.get("Skills") or []
+    burst = depot.get("EnergySkill") or {}
+    scaling: dict[str, int] = {}
+    heals = shields = False
+    burst_cost = None
+    for part in [*skills[1:2], burst]:
+        proud = part.get("Proud") or {}
+        params = (proud.get("Parameters") or [{}])[0].get("Parameters") or []
+        for desc in proud.get("Descriptions") or []:
+            label, _, fmt = desc.partition("|")
+            if label.startswith("Energy Cost") and part is burst:
+                idx = fmt.find("param")
+                if idx >= 0:
+                    n = int("".join(ch for ch in fmt[idx + 5 :] if ch.isdigit())[:2] or 0)
+                    if 0 < n <= len(params):
+                        burst_cost = int(params[n - 1])
+                continue
+            if any(word in label for word in _SKIP_LABEL):
+                continue
+            if "Healing" in label or "Regeneration" in label:
+                heals = True
+            if "Shield" in label and "Absorption" in label:
+                shields = True
+            if any(w in label for w in ("DMG", "Healing", "Regeneration", "Absorption")):
+                for stat in _scaling_of(fmt):
+                    scaling[stat] = scaling.get(stat, 0) + 1
+    primary = max(scaling, key=scaling.get) if scaling else "atk"
+    promote = promotes.get(avatar.get("PromoteId"))
+    ascension = None
+    if promote:
+        for prop in promote.get("AddProperties", []):
+            if prop["Type"] in FIGHT_PROPS:
+                ascension = FIGHT_PROPS[prop["Type"]]
+    return {
+        "scaling": primary,
+        "scaling_counts": scaling,
+        "burst_cost": burst_cost,
+        "heals": heals,
+        "shields": shields,
+        "ascension_stat": ascension,
+        "talent_names": {
+            "normal": skills[0]["Name"] if skills else None,
+            "skill": skills[1]["Name"] if len(skills) > 1 else None,
+            "burst": burst.get("Name"),
+        },
+    }
+
+
 def fetch_items(client: httpx.Client) -> list[dict]:
     tree = get_json(client, TREE)
     avatar_paths = sorted(
         x["path"] for x in tree["tree"] if x["path"].startswith("Genshin/EN/Avatar/")
     )
+    promotes: dict[int, dict] = {}
+    for p in get_json(client, f"{SNAP}/AvatarPromote.json"):
+        if p["Id"] not in promotes or p["Level"] > promotes[p["Id"]]["Level"]:
+            promotes[p["Id"]] = p
     items: list[dict] = []
     for i, path in enumerate(avatar_paths, 1):
         a = get_json(client, f"{SNAP}/Avatar/{path.rsplit('/', 1)[1]}")
@@ -70,6 +175,7 @@ def fetch_items(client: httpx.Client) -> list[dict]:
                 "icon": a.get("Icon"),
                 "side_icon": a.get("SideIcon"),
                 "release": (a.get("BeginTime") or "")[:10] or None,
+                "kit": kit_facts(a, promotes),
             }
         )
         if i % 20 == 0:

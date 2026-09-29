@@ -11,6 +11,19 @@
   icon: UI_AvatarIcon_Albedo
   side_icon: UI_AvatarIcon_Side_Albedo
   release: '2020-12-22'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      def: 1
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: geo_dmg
+    talent_names:
+      normal: Favonius Bladework - Weiss
+      skill: 'Abiogenesis: Solar Isotoma'
+      burst: 'Rite of Progeniture: Tectonic Tide'
 - id: '10000078'
   name: Alhaitham
   kind: character
@@ -20,6 +33,19 @@
   icon: UI_AvatarIcon_Alhatham
   side_icon: UI_AvatarIcon_Side_Alhatham
   release: '2023-01-17'
+  kit:
+    scaling: em
+    scaling_counts:
+      em: 5
+      atk: 5
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: dendro_dmg
+    talent_names:
+      normal: Abductive Reasoning
+      skill: 'Universality: An Elaboration on Form'
+      burst: 'Particular Field: Fetters of Phenomena'
 - id: '10000062'
   name: Aloy
   kind: character
@@ -29,6 +55,18 @@
   icon: UI_AvatarIcon_Aloy
   side_icon: UI_AvatarIcon_Side_Aloy
   release: '2021-09-01'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: cryo_dmg
+    talent_names:
+      normal: Rapid Fire
+      skill: Frozen Wilds
+      burst: Prophecies of Dawn
 - id: '10000057'
   name: Arataki Itto
   kind: character
@@ -38,6 +76,18 @@
   icon: UI_AvatarIcon_Itto
   side_icon: UI_AvatarIcon_Side_Itto
   release: '2021-12-14'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 1
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Fight Club Legend
+      skill: 'Masatsu Zetsugi: Akaushi Burst!'
+      burst: 'Royal Descent: Behold, Itto the Evil!'
 - id: '10000096'
   name: Arlecchino
   kind: character
@@ -47,6 +97,18 @@
   icon: UI_AvatarIcon_Arlecchino
   side_icon: UI_AvatarIcon_Side_Arlecchino
   release: '2024-04-23'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Invitation to a Beheading
+      skill: All Is Ash
+      burst: Balemoon Rising
 - id: '10000082'
   name: Baizhu
   kind: character
@@ -56,6 +118,19 @@
   icon: UI_AvatarIcon_Baizhuer
   side_icon: UI_AvatarIcon_Side_Baizhuer
   release: '2023-05-02'
+  kit:
+    scaling: hp
+    scaling_counts:
+      atk: 2
+      hp: 3
+    burst_cost: 80
+    heals: true
+    shields: true
+    ascension_stat: hp_pct
+    talent_names:
+      normal: The Classics of Acupuncture
+      skill: Universal Diagnosis
+      burst: Holistic Revivification
 - id: '10000104'
   name: Chasca
   kind: character
@@ -65,6 +140,18 @@
   icon: UI_AvatarIcon_Chasca
   side_icon: UI_AvatarIcon_Side_Chasca
   release: '2024-11-19'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 7
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Phantom Feather Flurry
+      skill: Spirit Reins, Shadow Hunt
+      burst: Soul Reaper's Fatal Round
 - id: '10000094'
   name: Chiori
   kind: character
@@ -74,6 +161,19 @@
   icon: UI_AvatarIcon_Chiori
   side_icon: UI_AvatarIcon_Side_Chiori
   release: '2024-03-12'
+  kit:
+    scaling: def
+    scaling_counts:
+      def: 3
+      atk: 3
+    burst_cost: 50
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Weaving Blade
+      skill: Fluttering Hasode
+      burst: 'Hiyoku: Twin Blades'
 - id: '10000107'
   name: Citlali
   kind: character
@@ -83,6 +183,19 @@
   icon: UI_AvatarIcon_Citlali
   side_icon: UI_AvatarIcon_Side_Citlali
   release: '2024-12-31'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+      em: 1
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Shadow-Stealing Spirit Vessel
+      skill: Dawnfrost Darkstar
+      burst: Edict of Entwined Splendor
 - id: '10000098'
   name: Clorinde
   kind: character
@@ -92,6 +205,18 @@
   icon: UI_AvatarIcon_Clorinde
   side_icon: UI_AvatarIcon_Side_Clorinde
   release: '2024-06-04'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Oath of Hunting Shadows
+      skill: Hunter's Vigil
+      burst: Last Lightfall
 - id: '10000125'
   name: Columbina
   kind: character
@@ -101,6 +226,18 @@
   icon: UI_AvatarIcon_Columbina
   side_icon: UI_AvatarIcon_Side_Columbina
   release: '2026-01-13'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 6
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Moondew Cascade
+      skill: Eternal Tides
+      burst: Moonlit Melancholy
 - id: '10000071'
   name: Cyno
   kind: character
@@ -110,6 +247,18 @@
   icon: UI_AvatarIcon_Cyno
   side_icon: UI_AvatarIcon_Side_Cyno
   release: '2022-09-27'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 10
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Invoker's Spear
+      skill: 'Secret Rite: Chasmic Soulfarer'
+      burst: 'Sacred Rite: Wolf''s Swiftness'
 - id: '10000079'
   name: Dehya
   kind: character
@@ -119,6 +268,19 @@
   icon: UI_AvatarIcon_Dehya
   side_icon: UI_AvatarIcon_Side_Dehya
   release: '2023-02-28'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+      hp: 3
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Sandstorm Assault
+      skill: Molten Inferno
+      burst: Leonine Bite
 - id: '10000016'
   name: Diluc
   kind: character
@@ -128,6 +290,18 @@
   icon: UI_AvatarIcon_Diluc
   side_icon: UI_AvatarIcon_Side_Diluc
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Tempered Sword
+      skill: Searing Onslaught
+      burst: Dawn
 - id: '10000123'
   name: Durin
   kind: character
@@ -137,6 +311,18 @@
   icon: UI_AvatarIcon_Durin
   side_icon: UI_AvatarIcon_Side_Durin
   release: '2025-12-02'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 6
+    burst_cost: 70
+    heals: true
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Radiant Wingslash
+      skill: 'Binary Form: Convergence and Division'
+      burst: 'Principle of Purity: As the Light Shifts'
 - id: '10000099'
   name: Emilie
   kind: character
@@ -146,6 +332,18 @@
   icon: UI_AvatarIcon_Emilie
   side_icon: UI_AvatarIcon_Side_Emilie
   release: '2024-08-06'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+    burst_cost: 50
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Shadow-Hunting Spear (Custom)
+      skill: Fragrance Extraction
+      burst: Aromatic Explication
 - id: '10000112'
   name: Escoffier
   kind: character
@@ -155,6 +353,18 @@
   icon: UI_AvatarIcon_Escoffier
   side_icon: UI_AvatarIcon_Side_Escoffier
   release: '2025-05-06'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Kitchen Skills
+      skill: Low-Temperature Cooking
+      burst: Scoring Cuts
 - id: '10000051'
   name: Eula
   kind: character
@@ -164,6 +374,18 @@
   icon: UI_AvatarIcon_Eula
   side_icon: UI_AvatarIcon_Side_Eula
   release: '2021-05-18'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 6
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Favonius Bladework - Edel
+      skill: Icetide Vortex
+      burst: Glacial Illumination
 - id: '10000120'
   name: Flins
   kind: character
@@ -173,6 +395,18 @@
   icon: UI_AvatarIcon_Flins
   side_icon: UI_AvatarIcon_Side_Flins
   release: '2025-09-30'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 12
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Pocztowy Demonspear
+      skill: 'Ancient Rite: Arcane Light'
+      burst: 'Ancient Ritual: Cometh the Night'
 - id: '10000089'
   name: Furina
   kind: character
@@ -182,6 +416,18 @@
   icon: UI_AvatarIcon_Furina
   side_icon: UI_AvatarIcon_Side_Furina
   release: '2023-11-07'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 6
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Soloist's Solicitation
+      skill: Salon Solitaire
+      burst: Let the People Rejoice
 - id: '10000037'
   name: Ganyu
   kind: character
@@ -191,6 +437,18 @@
   icon: UI_AvatarIcon_Ganyu
   side_icon: UI_AvatarIcon_Side_Ganyu
   release: '2021-01-12'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Liutian Archery
+      skill: Trail of the Qilin
+      burst: Celestial Shower
 - id: '10000046'
   name: Hu Tao
   kind: character
@@ -200,6 +458,19 @@
   icon: UI_AvatarIcon_Hutao
   side_icon: UI_AvatarIcon_Side_Hutao
   release: '2021-03-02'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      hp: 2
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Secret Spear of Wangsheng
+      skill: Guide to Afterlife
+      burst: Spirit Soother
 - id: '10000116'
   name: Ineffa
   kind: character
@@ -209,6 +480,18 @@
   icon: UI_AvatarIcon_Ineffa
   side_icon: UI_AvatarIcon_Side_Ineffa
   release: '2025-07-29'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Cyclonic Duster
+      skill: 'Cleaning Mode: Carrier Frequency'
+      burst: 'Supreme Instruction: Cyclonic Exterminator'
 - id: '10000003'
   name: Jean
   kind: character
@@ -218,6 +501,18 @@
   icon: UI_AvatarIcon_Qin
   side_icon: UI_AvatarIcon_Side_Qin
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+    burst_cost: 80
+    heals: true
+    shields: false
+    ascension_stat: healing_bonus
+    talent_names:
+      normal: Favonius Bladework
+      skill: Gale Blade
+      burst: Dandelion Breeze
 - id: '10000047'
   name: Kaedehara Kazuha
   kind: character
@@ -227,6 +522,18 @@
   icon: UI_AvatarIcon_Kazuha
   side_icon: UI_AvatarIcon_Side_Kazuha
   release: '2021-06-29'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Garyuu Bladework
+      skill: Chihayaburu
+      burst: Kazuha Slash
 - id: '10000002'
   name: Kamisato Ayaka
   kind: character
@@ -236,6 +543,18 @@
   icon: UI_AvatarIcon_Ayaka
   side_icon: UI_AvatarIcon_Side_Ayaka
   release: '2021-07-21'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: 'Kamisato Art: Kabuki'
+      skill: 'Kamisato Art: Hyouka'
+      burst: 'Kamisato Art: Soumetsu'
 - id: '10000066'
   name: Kamisato Ayato
   kind: character
@@ -245,6 +564,18 @@
   icon: UI_AvatarIcon_Ayato
   side_icon: UI_AvatarIcon_Side_Ayato
   release: '2022-03-30'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: 'Kamisato Art: Marobashi'
+      skill: 'Kamisato Art: Kyouka'
+      burst: 'Kamisato Art: Suiyuu'
 - id: '10000042'
   name: Keqing
   kind: character
@@ -254,6 +585,18 @@
   icon: UI_AvatarIcon_Keqing
   side_icon: UI_AvatarIcon_Side_Keqing
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 6
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Yunlai Swordsmanship
+      skill: Stellar Restoration
+      burst: Starward Sword
 - id: '10000101'
   name: Kinich
   kind: character
@@ -263,6 +606,18 @@
   icon: UI_AvatarIcon_Kinich
   side_icon: UI_AvatarIcon_Side_Kinich
   release: '2024-09-17'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Nightsun Style
+      skill: 'Canopy Hunter: Riding High'
+      burst: Hail to the Almighty Dragonlord
 - id: '10000029'
   name: Klee
   kind: character
@@ -272,6 +627,18 @@
   icon: UI_AvatarIcon_Klee
   side_icon: UI_AvatarIcon_Side_Klee
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: pyro_dmg
+    talent_names:
+      normal: Kaboom!
+      skill: Jumpy Dumpty
+      burst: Sparks 'n' Splash
 - id: '10000119'
   name: Lauma
   kind: character
@@ -281,6 +648,19 @@
   icon: UI_AvatarIcon_Lauma
   side_icon: UI_AvatarIcon_Side_Lauma
   release: '2025-09-09'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      em: 2
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Peregrination of Linnunrata
+      skill: 'Runo: Dawnless Rest of Karsikko'
+      burst: 'Runo: All Hearts Become the Beating Moon'
 - id: '10000130'
   name: Linnea
   kind: character
@@ -290,6 +670,18 @@
   icon: UI_AvatarIcon_Linnea
   side_icon: UI_AvatarIcon_Side_Linnea
   release: '2026-04-07'
+  kit:
+    scaling: def
+    scaling_counts:
+      def: 5
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Capture Protocol
+      skill: 'Countermeasure: Lumi''s Battle Cry!'
+      burst: 'Memo: Survival Guide in Extreme Conditions'
 - id: '10000129'
   name: Lohen
   kind: character
@@ -299,6 +691,18 @@
   icon: UI_AvatarIcon_Lohen
   side_icon: UI_AvatarIcon_Side_Lohen
   release: '2026-06-09'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 10
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Spear of Favonius — Broken Oath
+      skill: Unforeseen Strike
+      burst: Manifest Judgment
 - id: '10000084'
   name: Lyney
   kind: character
@@ -308,6 +712,18 @@
   icon: UI_AvatarIcon_Liney
   side_icon: UI_AvatarIcon_Side_Liney
   release: '2023-08-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Card Force Translocation
+      skill: Bewildering Lights
+      burst: 'Wondrous Trick: Miracle Parade'
 - id: '10000106'
   name: Mavuika
   kind: character
@@ -317,6 +733,18 @@
   icon: UI_AvatarIcon_Mavuika
   side_icon: UI_AvatarIcon_Side_Mavuika
   release: '2024-12-31'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 12
+    burst_cost: null
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Flames Weave Life
+      skill: The Named Moment
+      burst: Hour of Burning Skies
 - id: '10000041'
   name: Mona
   kind: character
@@ -326,6 +754,18 @@
   icon: UI_AvatarIcon_Mona
   side_icon: UI_AvatarIcon_Side_Mona
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: energy_recharge
+    talent_names:
+      normal: Ripple of Fate
+      skill: Mirror Reflection of Doom
+      burst: Stellaris Phantasm
 - id: '10000102'
   name: Mualani
   kind: character
@@ -335,6 +775,18 @@
   icon: UI_AvatarIcon_Mualani
   side_icon: UI_AvatarIcon_Side_Mualani
   release: '2024-08-27'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 2
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Cooling Treatment
+      skill: Surfshark Wavebreaker
+      burst: Boomsharka-laka
 - id: '10000073'
   name: Nahida
   kind: character
@@ -344,6 +796,19 @@
   icon: UI_AvatarIcon_Nahida
   side_icon: UI_AvatarIcon_Side_Nahida
   release: '2022-11-01'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      em: 1
+    burst_cost: 50
+    heals: false
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Akara
+      skill: All Schemes to Know
+      burst: Illusory Heart
 - id: '10000091'
   name: Navia
   kind: character
@@ -353,6 +818,18 @@
   icon: UI_AvatarIcon_Navia
   side_icon: UI_AvatarIcon_Side_Navia
   release: '2023-12-19'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Blunt Refusal
+      skill: Ceremonial Crystalshot
+      burst: As the Sunlit Sky's Singing Salute
 - id: '10000122'
   name: Nefer
   kind: character
@@ -362,6 +839,19 @@
   icon: UI_AvatarIcon_Nefer
   side_icon: UI_AvatarIcon_Side_Nefer
   release: '2025-10-21'
+  kit:
+    scaling: em
+    scaling_counts:
+      em: 8
+      atk: 5
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Striking Serpent
+      skill: 'Senet Strategy: Dance of a Thousand Nights'
+      burst: 'Sacred Vow: True Eye''s Phantasm'
 - id: '10000087'
   name: Neuvillette
   kind: character
@@ -371,6 +861,19 @@
   icon: UI_AvatarIcon_Neuvillette
   side_icon: UI_AvatarIcon_Side_Neuvillette
   release: '2023-09-26'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 3
+      atk: 1
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: As Water Seeks Equilibrium
+      skill: O Tears, I Shall Repay
+      burst: O Tides, I Have Returned
 - id: '10000131'
   name: Nicole
   kind: character
@@ -380,6 +883,18 @@
   icon: UI_AvatarIcon_Nicole
   side_icon: UI_AvatarIcon_Side_Nicole
   release: '2026-05-19'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Allegoria
+      skill: 'Revelation: Uncreated Light'
+      burst: 'Revelation: Ladder of Divine Ascent'
 - id: '10000070'
   name: Nilou
   kind: character
@@ -389,6 +904,18 @@
   icon: UI_AvatarIcon_Nilou
   side_icon: UI_AvatarIcon_Side_Nilou
   release: '2022-10-14'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 6
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Dance of Samser
+      skill: Dance of Haftkarsvar
+      burst: 'Dance of Abzendegi: Distant Dreams, Listening Spring'
 - id: '10000150'
   name: Odette
   kind: character
@@ -398,6 +925,18 @@
   icon: UI_AvatarIcon_Odette
   side_icon: UI_AvatarIcon_Side_Odette
   release: '2026-08-11'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 8
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Snow Swan Variation
+      skill: 'Adagio: Phantom Night Dancers'
+      burst: 'Presto: Bluebird Finale'
 - id: '10000035'
   name: Qiqi
   kind: character
@@ -407,6 +946,18 @@
   icon: UI_AvatarIcon_Qiqi
   side_icon: UI_AvatarIcon_Side_Qiqi
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 8
+    burst_cost: 80
+    heals: true
+    shields: false
+    ascension_stat: healing_bonus
+    talent_names:
+      normal: Ancient Sword Art
+      skill: 'Adeptus Art: Herald of Frost'
+      burst: 'Adeptus Art: Preserver of Fortune'
 - id: '10000052'
   name: Raiden Shogun
   kind: character
@@ -416,6 +967,18 @@
   icon: UI_AvatarIcon_Shougun
   side_icon: UI_AvatarIcon_Side_Shougun
   release: '2021-09-01'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 11
+    burst_cost: 90
+    heals: false
+    shields: false
+    ascension_stat: energy_recharge
+    talent_names:
+      normal: Origin
+      skill: 'Transcendence: Baleful Omen'
+      burst: 'Secret Art: Musou Shinsetsu'
 - id: '10000133'
   name: Sandrone
   kind: character
@@ -425,6 +988,18 @@
   icon: UI_AvatarIcon_MarionetteNew
   side_icon: UI_AvatarIcon_Side_MarionetteNew
   release: '2026-06-30'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 7
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: 'Formule Phenomenale: Self-Evident Proposition'
+      skill: 'Formule Phenomenale: Differential Analysis'
+      burst: 'Formule Phenomenale: Q.E.D.'
 - id: '10000054'
   name: Sangonomiya Kokomi
   kind: character
@@ -434,6 +1009,19 @@
   icon: UI_AvatarIcon_Kokomi
   side_icon: UI_AvatarIcon_Side_Kokomi
   release: '2021-09-21'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 3
+      atk: 1
+    burst_cost: 70
+    heals: true
+    shields: false
+    ascension_stat: hydro_dmg
+    talent_names:
+      normal: The Shape of Water
+      skill: Kurage's Oath
+      burst: Nereid's Ascension
 - id: '10000063'
   name: Shenhe
   kind: character
@@ -443,6 +1031,18 @@
   icon: UI_AvatarIcon_Shenhe
   side_icon: UI_AvatarIcon_Side_Shenhe
   release: '2022-01-05'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Dawnstar Piercer
+      skill: Spring Spirit Summoning
+      burst: Divine Maiden's Deliverance
 - id: '10000095'
   name: Sigewinne
   kind: character
@@ -452,6 +1052,18 @@
   icon: UI_AvatarIcon_Sigewinne
   side_icon: UI_AvatarIcon_Side_Sigewinne
   release: '2024-06-26'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 5
+    burst_cost: 70
+    heals: true
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Targeted Treatment
+      skill: Rebound Hydrotherapy
+      burst: Super Saturated Syringing
 - id: '10000114'
   name: Skirk
   kind: character
@@ -461,6 +1073,18 @@
   icon: UI_AvatarIcon_SkirkNew
   side_icon: UI_AvatarIcon_Side_SkirkNew
   release: '2025-06-17'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 10
+    burst_cost: null
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: 'Havoc: Sunder'
+      skill: 'Havoc: Warp'
+      burst: 'Havoc: Ruin'
 - id: '10000033'
   name: Tartaglia
   kind: character
@@ -470,6 +1094,18 @@
   icon: UI_AvatarIcon_Tartaglia
   side_icon: UI_AvatarIcon_Side_Tartaglia
   release: '2020-11-11'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 11
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: hydro_dmg
+    talent_names:
+      normal: Cutting Torrent
+      skill: 'Foul Legacy: Raging Tide'
+      burst: 'Havoc: Obliteration'
 - id: '10000069'
   name: Tighnari
   kind: character
@@ -479,6 +1115,18 @@
   icon: UI_AvatarIcon_Tighnari
   side_icon: UI_AvatarIcon_Side_Tighnari
   release: '2022-08-24'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: dendro_dmg
+    talent_names:
+      normal: Khanda Barrier-Buster
+      skill: Vijnana-Phala Mine
+      burst: Fashioner's Tanglevine Shaft
 - id: '10000111'
   name: Varesa
   kind: character
@@ -488,6 +1136,18 @@
   icon: UI_AvatarIcon_Varesa
   side_icon: UI_AvatarIcon_Side_Varesa
   release: '2025-03-25'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: By the Horns
+      skill: Riding the Night-Rainbow
+      burst: Guardian Vent!
 - id: '10000128'
   name: Varka
   kind: character
@@ -497,6 +1157,18 @@
   icon: UI_AvatarIcon_Varka
   side_icon: UI_AvatarIcon_Side_Varka
   release: '2026-02-24'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 11
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: 'Favonius Bladework: Dancing Radiance'
+      skill: Windbound Execution
+      burst: Northwind Avatar
 - id: '10000022'
   name: Venti
   kind: character
@@ -506,6 +1178,18 @@
   icon: UI_AvatarIcon_Venti
   side_icon: UI_AvatarIcon_Side_Venti
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: energy_recharge
+    talent_names:
+      normal: Divine Marksmanship
+      skill: Skyward Sonnet
+      burst: Wind's Grand Ode
 - id: '10000143'
   name: Vesna
   kind: character
@@ -515,6 +1199,18 @@
   icon: UI_AvatarIcon_Vesna
   side_icon: UI_AvatarIcon_Side_Vesna
   release: '2026-09-22'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 12
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Vila Blade Dance
+      skill: The Art of Victory
+      burst: For the Tsaritsa!
 - id: '10000140'
   name: Vodyanitsa
   kind: character
@@ -524,6 +1220,18 @@
   icon: UI_AvatarIcon_Vodyanitsa
   side_icon: UI_AvatarIcon_Side_Vodyanitsa
   release: '2026-09-22'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 4
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Psyshkhwe Arietta
+      skill: 'Rechitativ: Sonorous Dawn'
+      burst: 'Koda: Sink With Thee'
 - id: '10000075'
   name: Wanderer
   kind: character
@@ -533,6 +1241,18 @@
   icon: UI_AvatarIcon_Wanderer
   side_icon: UI_AvatarIcon_Side_Wanderer
   release: '2022-12-06'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Yuuban Meigen
+      skill: 'Hanega: Song of the Wind'
+      burst: 'Kyougen: Five Ceremonial Plays'
 - id: '10000086'
   name: Wriothesley
   kind: character
@@ -542,6 +1262,18 @@
   icon: UI_AvatarIcon_Wriothesley
   side_icon: UI_AvatarIcon_Side_Wriothesley
   release: '2023-10-17'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Forceful Fists of Frost
+      skill: Icefang Rush
+      burst: Darkgold Wolfbite
 - id: '10000093'
   name: Xianyun
   kind: character
@@ -551,6 +1283,18 @@
   icon: UI_AvatarIcon_Liuyun
   side_icon: UI_AvatarIcon_Side_Liuyun
   release: '2024-01-30'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 6
+    burst_cost: 70
+    heals: true
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Word of Wind and Flower
+      skill: White Clouds at Dawn
+      burst: Stars Gather at Dusk
 - id: '10000026'
   name: Xiao
   kind: character
@@ -560,6 +1304,18 @@
   icon: UI_AvatarIcon_Xiao
   side_icon: UI_AvatarIcon_Side_Xiao
   release: '2021-02-02'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 1
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Whirlwind Thrust
+      skill: Lemniscatic Wind Cycling
+      burst: Bane of All Evil
 - id: '10000103'
   name: Xilonen
   kind: character
@@ -569,6 +1325,18 @@
   icon: UI_AvatarIcon_Xilonen
   side_icon: UI_AvatarIcon_Side_Xilonen
   release: '2024-10-08'
+  kit:
+    scaling: def
+    scaling_counts:
+      def: 4
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: def_pct
+    talent_names:
+      normal: Ehecatl's Roar
+      skill: Yohual's Scratch
+      burst: Ocelotlicue Point!
 - id: '10000058'
   name: Yae Miko
   kind: character
@@ -578,6 +1346,18 @@
   icon: UI_AvatarIcon_Yae
   side_icon: UI_AvatarIcon_Side_Yae
   release: '2022-02-16'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 6
+    burst_cost: 90
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Spiritfox Sin-Eater
+      skill: 'Yakan Evocation: Sesshou Sakura'
+      burst: 'Great Secret Art: Tenko Kenshin'
 - id: '10000060'
   name: Yelan
   kind: character
@@ -587,6 +1367,18 @@
   icon: UI_AvatarIcon_Yelan
   side_icon: UI_AvatarIcon_Side_Yelan
   release: '2022-05-31'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 3
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Stealthy Bowshot
+      skill: Lingering Lifeline
+      burst: Depth-Clarion Dice
 - id: '10000049'
   name: Yoimiya
   kind: character
@@ -596,6 +1388,18 @@
   icon: UI_AvatarIcon_Yoimiya
   side_icon: UI_AvatarIcon_Side_Yoimiya
   release: '2021-08-10'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_rate
+    talent_names:
+      normal: Firework Flare-Up
+      skill: Niwabi Fire-Dance
+      burst: Ryuukin Saxifrage
 - id: '10000109'
   name: Yumemizuki Mizuki
   kind: character
@@ -605,6 +1409,19 @@
   icon: UI_AvatarIcon_Mizuki
   side_icon: UI_AvatarIcon_Side_Mizuki
   release: '2025-02-11'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+      em: 1
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Pure Heart, Pure Dreams
+      skill: Aisa Utamakura Pilgrimage
+      burst: Anraku Secret Spring Therapy
 - id: '10000030'
   name: Zhongli
   kind: character
@@ -614,6 +1431,19 @@
   icon: UI_AvatarIcon_Zhongli
   side_icon: UI_AvatarIcon_Side_Zhongli
   release: '2020-12-02'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      hp: 1
+    burst_cost: 40
+    heals: false
+    shields: true
+    ascension_stat: geo_dmg
+    talent_names:
+      normal: Rain of Stone
+      skill: Dominus Lapidis
+      burst: Planet Befall
 - id: '10000126'
   name: Zibai
   kind: character
@@ -623,6 +1453,18 @@
   icon: UI_AvatarIcon_Zibai
   side_icon: UI_AvatarIcon_Side_Zibai
   release: '2026-02-03'
+  kit:
+    scaling: def
+    scaling_counts:
+      def: 10
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: crit_dmg
+    talent_names:
+      normal: Golden Blade's Petaled Touch
+      skill: Heaven and Earth Made Manifest
+      burst: Tri-Sphere Eminence
 - id: '10000121'
   name: Aino
   kind: character
@@ -632,6 +1474,18 @@
   icon: UI_AvatarIcon_Aino
   side_icon: UI_AvatarIcon_Side_Aino
   release: '2025-09-09'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 50
+    heals: false
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Bish-Bash-Bosh Repair
+      skill: Musecatcher
+      burst: Precision Hydronic Cooler
 - id: '10000148'
   name: Alyosha
   kind: character
@@ -641,6 +1495,18 @@
   icon: UI_AvatarIcon_Alyosha
   side_icon: UI_AvatarIcon_Side_Alyosha
   release: '2026-08-11'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: energy_recharge
+    talent_names:
+      normal: Skirmishing Spear
+      skill: Thunderbolt Strike
+      burst: Hunter's Advance
 - id: '10000021'
   name: Amber
   kind: character
@@ -650,6 +1516,18 @@
   icon: UI_AvatarIcon_Ambor
   side_icon: UI_AvatarIcon_Side_Ambor
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Sharpshooter
+      skill: Explosive Puppet
+      burst: Fiery Rain
 - id: '10000014'
   name: Barbara
   kind: character
@@ -659,6 +1537,19 @@
   icon: UI_AvatarIcon_Barbara
   side_icon: UI_AvatarIcon_Side_Barbara
   release: '2020-09-15'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 3
+      atk: 1
+    burst_cost: 80
+    heals: true
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Whisper of Water
+      skill: Let the Show Begin♪
+      burst: Shining Miracle♪
 - id: '10000024'
   name: Beidou
   kind: character
@@ -668,6 +1559,19 @@
   icon: UI_AvatarIcon_Beidou
   side_icon: UI_AvatarIcon_Side_Beidou
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      hp: 1
+      atk: 3
+    burst_cost: 80
+    heals: false
+    shields: true
+    ascension_stat: electro_dmg
+    talent_names:
+      normal: Oceanborne
+      skill: Tidecaller
+      burst: Stormbreaker
 - id: '10000032'
   name: Bennett
   kind: character
@@ -677,6 +1581,19 @@
   icon: UI_AvatarIcon_Bennett
   side_icon: UI_AvatarIcon_Side_Bennett
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+      hp: 1
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: energy_recharge
+    talent_names:
+      normal: Strike of Fortune
+      skill: Passion Overload
+      burst: Fantastic Voyage
 - id: '10000072'
   name: Candace
   kind: character
@@ -686,6 +1603,18 @@
   icon: UI_AvatarIcon_Candace
   side_icon: UI_AvatarIcon_Side_Candace
   release: '2022-09-27'
+  kit:
+    scaling: hp
+    scaling_counts:
+      hp: 5
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Gleaming Spear - Guardian Stance
+      skill: 'Sacred Rite: Heron''s Sanctum'
+      burst: 'Sacred Rite: Wagtail''s Tide'
 - id: '10000088'
   name: Charlotte
   kind: character
@@ -695,6 +1624,18 @@
   icon: UI_AvatarIcon_Charlotte
   side_icon: UI_AvatarIcon_Side_Charlotte
   release: '2023-11-07'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 8
+    burst_cost: 80
+    heals: true
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Cool-Color Capture
+      skill: 'Framing: Freezing Point Composition'
+      burst: 'Still Photo: Comprehensive Confirmation'
 - id: '10000090'
   name: Chevreuse
   kind: character
@@ -704,6 +1645,19 @@
   icon: UI_AvatarIcon_Chevreuse
   side_icon: UI_AvatarIcon_Side_Chevreuse
   release: '2024-01-09'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 6
+      hp: 1
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Line Bayonet Thrust EX
+      skill: Short-Range Rapid Interdiction Fire
+      burst: Ring of Bursting Grenades
 - id: '10000036'
   name: Chongyun
   kind: character
@@ -713,6 +1667,18 @@
   icon: UI_AvatarIcon_Chongyun
   side_icon: UI_AvatarIcon_Side_Chongyun
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Demonbane
+      skill: 'Spirit Blade: Chonghua''s Layered Frost'
+      burst: 'Spirit Blade: Cloud-Parting Star'
 - id: '10000067'
   name: Collei
   kind: character
@@ -722,6 +1688,18 @@
   icon: UI_AvatarIcon_Collei
   side_icon: UI_AvatarIcon_Side_Collei
   release: '2022-08-24'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Supplicant's Bowmanship
+      skill: Floral Brush
+      burst: Trump-Card Kitty
 - id: '10000115'
   name: Dahlia
   kind: character
@@ -731,6 +1709,19 @@
   icon: UI_AvatarIcon_Dahlia
   side_icon: UI_AvatarIcon_Side_Dahlia
   release: '2025-06-17'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+      hp: 1
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Favonius Bladework - Ritual
+      skill: Immersive Ordinance
+      burst: Radiant Psalter
 - id: '10000039'
   name: Diona
   kind: character
@@ -740,6 +1731,19 @@
   icon: UI_AvatarIcon_Diona
   side_icon: UI_AvatarIcon_Side_Diona
   release: '2020-11-11'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      hp: 2
+    burst_cost: 80
+    heals: true
+    shields: true
+    ascension_stat: cryo_dmg
+    talent_names:
+      normal: Kätzlein Style
+      skill: Icy Paws
+      burst: Signature Mix
 - id: '10000068'
   name: Dori
   kind: character
@@ -749,6 +1753,19 @@
   icon: UI_AvatarIcon_Dori
   side_icon: UI_AvatarIcon_Side_Dori
   release: '2022-09-09'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      hp: 1
+    burst_cost: 80
+    heals: true
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Marvelous Sword-Dance (Modified)
+      skill: 'Spirit-Warding Lamp: Troubleshooter Cannon'
+      burst: Alcazarzaray's Exactitude
 - id: '10000076'
   name: Faruzan
   kind: character
@@ -758,6 +1775,18 @@
   icon: UI_AvatarIcon_Faruzan
   side_icon: UI_AvatarIcon_Side_Faruzan
   release: '2022-12-06'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Parthian Shot
+      skill: Wind Realm of Nasamjnin
+      burst: The Wind's Secret Ways
 - id: '10000031'
   name: Fischl
   kind: character
@@ -767,6 +1796,18 @@
   icon: UI_AvatarIcon_Fischl
   side_icon: UI_AvatarIcon_Side_Fischl
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Bolts of Downfall
+      skill: Nightrider
+      burst: Midnight Phantasmagoria
 - id: '10000085'
   name: Freminet
   kind: character
@@ -776,6 +1817,18 @@
   icon: UI_AvatarIcon_Freminet
   side_icon: UI_AvatarIcon_Side_Freminet
   release: '2023-09-05'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 9
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Flowing Eddies
+      skill: Pressurized Floe
+      burst: Shadowhunter's Ambush
 - id: '10000092'
   name: Gaming
   kind: character
@@ -785,6 +1838,19 @@
   icon: UI_AvatarIcon_Gaming
   side_icon: UI_AvatarIcon_Side_Gaming
   release: '2024-01-30'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+      hp: 1
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Stellar Rend
+      skill: Bestial Ascent
+      burst: Suanni's Gilded Dance
 - id: '10000055'
   name: Gorou
   kind: character
@@ -794,6 +1860,19 @@
   icon: UI_AvatarIcon_Gorou
   side_icon: UI_AvatarIcon_Side_Gorou
   release: '2021-12-14'
+  kit:
+    scaling: def
+    scaling_counts:
+      atk: 1
+      def: 2
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: geo_dmg
+    talent_names:
+      normal: Ripping Fang Fletching
+      skill: Inuzaka All-Round Defense
+      burst: 'Juuga: Forward Unto Victory'
 - id: '10000110'
   name: Iansan
   kind: character
@@ -803,6 +1882,18 @@
   icon: UI_AvatarIcon_Iansan
   side_icon: UI_AvatarIcon_Side_Iansan
   release: '2025-03-25'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Weighted Spike
+      skill: Thunderbolt Rush
+      burst: The Three Principles of Power
 - id: '10000113'
   name: Ifa
   kind: character
@@ -812,6 +1903,19 @@
   icon: UI_AvatarIcon_Ifa
   side_icon: UI_AvatarIcon_Side_Ifa
   release: '2025-05-06'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      em: 1
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Rite of Dispelling Winds
+      skill: Airborne Disease Prevention
+      burst: Compound Sedation Field
 - id: '10000127'
   name: Illuga
   kind: character
@@ -821,6 +1925,19 @@
   icon: UI_AvatarIcon_Illuga
   side_icon: UI_AvatarIcon_Side_Illuga
   release: '2026-02-03'
+  kit:
+    scaling: def
+    scaling_counts:
+      def: 3
+      em: 3
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Oathkeeper's Spear
+      skill: Dawnbearing Songbird
+      burst: Shadowless Reflection
 - id: '10000124'
   name: Jahoda
   kind: character
@@ -830,6 +1947,18 @@
   icon: UI_AvatarIcon_Jahoda
   side_icon: UI_AvatarIcon_Side_Jahoda
   release: '2025-12-02'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 8
+    burst_cost: 70
+    heals: true
+    shields: false
+    ascension_stat: healing_bonus
+    talent_names:
+      normal: Strike While the Arrow's Hot
+      skill: 'Savvy Strategy: Splitting the Spoils'
+      burst: 'Hidden Aces: Seven Tools of the Hunter'
 - id: '10000100'
   name: Kachina
   kind: character
@@ -839,6 +1968,18 @@
   icon: UI_AvatarIcon_Kachina
   side_icon: UI_AvatarIcon_Side_Kachina
   release: '2024-08-27'
+  kit:
+    scaling: def
+    scaling_counts:
+      def: 3
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: geo_dmg
+    talent_names:
+      normal: Cragbiter
+      skill: Go, Go Turbo Twirly!
+      burst: Time to Get Serious!
 - id: '10000015'
   name: Kaeya
   kind: character
@@ -848,6 +1989,18 @@
   icon: UI_AvatarIcon_Kaeya
   side_icon: UI_AvatarIcon_Side_Kaeya
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: energy_recharge
+    talent_names:
+      normal: Ceremonial Bladework
+      skill: Frostgnaw
+      burst: Glacial Waltz
 - id: '10000081'
   name: Kaveh
   kind: character
@@ -857,6 +2010,18 @@
   icon: UI_AvatarIcon_Kaveh
   side_icon: UI_AvatarIcon_Side_Kaveh
   release: '2023-05-02'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Schematic Setup
+      skill: Artistic Ingenuity
+      burst: Painted Dome
 - id: '10000061'
   name: Kirara
   kind: character
@@ -866,6 +2031,19 @@
   icon: UI_AvatarIcon_Momoka
   side_icon: UI_AvatarIcon_Side_Momoka
   release: '2023-05-23'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+      hp: 1
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Boxcutter
+      skill: Meow-teor Kick
+      burst: 'Secret Art: Surprise Dispatch'
 - id: '10000056'
   name: Kujou Sara
   kind: character
@@ -875,6 +2053,18 @@
   icon: UI_AvatarIcon_Sara
   side_icon: UI_AvatarIcon_Side_Sara
   release: '2021-09-01'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Tengu Bowmanship
+      skill: Tengu Stormcall
+      burst: 'Subjugation: Koukou Sendou'
 - id: '10000065'
   name: Kuki Shinobu
   kind: character
@@ -884,6 +2074,19 @@
   icon: UI_AvatarIcon_Shinobu
   side_icon: UI_AvatarIcon_Side_Shinobu
   release: '2022-06-21'
+  kit:
+    scaling: hp
+    scaling_counts:
+      atk: 2
+      hp: 3
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Shinobu's Shadowsword
+      skill: Sanctifying Ring
+      burst: Gyoei Narukami Kariyama Rite
 - id: '10000108'
   name: Lan Yan
   kind: character
@@ -893,6 +2096,18 @@
   icon: UI_AvatarIcon_Lanyan
   side_icon: UI_AvatarIcon_Side_Lanyan
   release: '2025-01-21'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Black Pheasant Strides on Water
+      skill: Swallow-Wisp Pinion Dance
+      burst: Lustrous Moonrise
 - id: '10000074'
   name: Layla
   kind: character
@@ -902,6 +2117,19 @@
   icon: UI_AvatarIcon_Layla
   side_icon: UI_AvatarIcon_Side_Layla
   release: '2022-11-18'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+      hp: 2
+    burst_cost: 40
+    heals: false
+    shields: true
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Sword of the Radiant Path
+      skill: Nights of Formal Focus
+      burst: Dream of the Star-Stream Shaker
 - id: '10000006'
   name: Lisa
   kind: character
@@ -911,6 +2139,18 @@
   icon: UI_AvatarIcon_Lisa
   side_icon: UI_AvatarIcon_Side_Lisa
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 6
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Lightning Touch
+      skill: Violet Arc
+      burst: Lightning Rose
 - id: '10000083'
   name: Lynette
   kind: character
@@ -920,6 +2160,19 @@
   icon: UI_AvatarIcon_Linette
   side_icon: UI_AvatarIcon_Side_Linette
   release: '2023-08-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+      hp: 1
+    burst_cost: 70
+    heals: true
+    shields: false
+    ascension_stat: anemo_dmg
+    talent_names:
+      normal: Rapid Ritesword
+      skill: Enigmatic Feint
+      burst: 'Magic Trick: Astonishing Shift'
 - id: '10000080'
   name: Mika
   kind: character
@@ -929,6 +2182,19 @@
   icon: UI_AvatarIcon_Mika
   side_icon: UI_AvatarIcon_Side_Mika
   release: '2023-03-21'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      hp: 2
+    burst_cost: 70
+    heals: true
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Spear of Favonius - Arrow's Passage
+      skill: Starfrost Swirl
+      burst: Skyfeather Song
 - id: '10000027'
   name: Ningguang
   kind: character
@@ -938,6 +2204,18 @@
   icon: UI_AvatarIcon_Ningguang
   side_icon: UI_AvatarIcon_Side_Ningguang
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: geo_dmg
+    talent_names:
+      normal: Sparkling Scatter
+      skill: Jade Screen
+      burst: Starshatter
 - id: '10000034'
   name: Noelle
   kind: character
@@ -947,6 +2225,19 @@
   icon: UI_AvatarIcon_Noel
   side_icon: UI_AvatarIcon_Side_Noel
   release: '2020-09-15'
+  kit:
+    scaling: def
+    scaling_counts:
+      def: 3
+      atk: 3
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: def_pct
+    talent_names:
+      normal: Favonius Bladework - Maid
+      skill: Breastplate
+      burst: Sweeping Time
 - id: '10000105'
   name: Ororon
   kind: character
@@ -956,6 +2247,18 @@
   icon: UI_AvatarIcon_Olorun
   side_icon: UI_AvatarIcon_Side_Olorun
   release: '2024-11-19'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Spiritvessel Snapshot
+      skill: Night's Sling
+      burst: Dark Voices Echo
 - id: '10000132'
   name: Prune
   kind: character
@@ -965,6 +2268,18 @@
   icon: UI_AvatarIcon_Prune
   side_icon: UI_AvatarIcon_Side_Prune
   release: '2026-05-19'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 70
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Badaboom! Hexbuster Hammer
+      skill: Ring-A-Ding-Ding! Hexhunter Chime
+      burst: The Bell Tolls! The Hunt Is On!
 - id: '10000020'
   name: Razor
   kind: character
@@ -974,6 +2289,18 @@
   icon: UI_AvatarIcon_Razor
   side_icon: UI_AvatarIcon_Side_Razor
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 4
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: physical_dmg
+    talent_names:
+      normal: Steel Fang
+      skill: Claw and Thunder
+      burst: Lightning Fang
 - id: '10000045'
   name: Rosaria
   kind: character
@@ -983,6 +2310,18 @@
   icon: UI_AvatarIcon_Rosaria
   side_icon: UI_AvatarIcon_Side_Rosaria
   release: '2021-04-06'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 60
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Spear of the Church
+      skill: Ravaging Confession
+      burst: Rites of Termination
 - id: '10000053'
   name: Sayu
   kind: character
@@ -992,6 +2331,18 @@
   icon: UI_AvatarIcon_Sayu
   side_icon: UI_AvatarIcon_Side_Sayu
   release: '2021-08-10'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 9
+    burst_cost: 80
+    heals: true
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Shuumatsuban Ninja Blade
+      skill: 'Yoohoo Art: Fuuin Dash'
+      burst: 'Yoohoo Art: Mujina Flurry'
 - id: '10000097'
   name: Sethos
   kind: character
@@ -1001,6 +2352,18 @@
   icon: UI_AvatarIcon_Sethos
   side_icon: UI_AvatarIcon_Side_Sethos
   release: '2024-06-04'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 1
+    burst_cost: 60
+    heals: true
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Royal Reed Archery
+      skill: 'Ancient Rite: The Thundering Sands'
+      burst: 'Secret Rite: Twilight Shadowpiercer'
 - id: '10000059'
   name: Shikanoin Heizou
   kind: character
@@ -1010,6 +2373,18 @@
   icon: UI_AvatarIcon_Heizo
   side_icon: UI_AvatarIcon_Side_Heizo
   release: '2022-07-13'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+    burst_cost: 40
+    heals: false
+    shields: false
+    ascension_stat: anemo_dmg
+    talent_names:
+      normal: Fudou Style Martial Arts
+      skill: Heartstopper Strike
+      burst: Windmuster Kick
 - id: '10000043'
   name: Sucrose
   kind: character
@@ -1019,6 +2394,18 @@
   icon: UI_AvatarIcon_Sucrose
   side_icon: UI_AvatarIcon_Side_Sucrose
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: anemo_dmg
+    talent_names:
+      normal: Wind Spirit Creation
+      skill: Astable Anemohypostasis Creation - 6308
+      burst: Forbidden Creation - Isomer 75 / Type II
 - id: '10000050'
   name: Thoma
   kind: character
@@ -1028,6 +2415,19 @@
   icon: UI_AvatarIcon_Tohma
   side_icon: UI_AvatarIcon_Side_Tohma
   release: '2021-11-02'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      hp: 2
+    burst_cost: 80
+    heals: false
+    shields: true
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Swiftshatter Spear
+      skill: Blazing Blessing
+      burst: Crimson Ooyoroi
 - id: '10000023'
   name: Xiangling
   kind: character
@@ -1037,6 +2437,18 @@
   icon: UI_AvatarIcon_Xiangling
   side_icon: UI_AvatarIcon_Side_Xiangling
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 5
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: elemental_mastery
+    talent_names:
+      normal: Dough-Fu
+      skill: Guoba Attack
+      burst: Pyronado
 - id: '10000025'
   name: Xingqiu
   kind: character
@@ -1046,6 +2458,18 @@
   icon: UI_AvatarIcon_Xingqiu
   side_icon: UI_AvatarIcon_Side_Xingqiu
   release: '2020-09-15'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Guhua Style
+      skill: 'Guhua Sword: Fatal Rainscreen'
+      burst: 'Guhua Sword: Raincutter'
 - id: '10000044'
   name: Xinyan
   kind: character
@@ -1055,6 +2479,19 @@
   icon: UI_AvatarIcon_Xinyan
   side_icon: UI_AvatarIcon_Side_Xinyan
   release: '2020-12-02'
+  kit:
+    scaling: def
+    scaling_counts:
+      atk: 2
+      def: 3
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: atk_pct
+    talent_names:
+      normal: Dance on Fire
+      skill: Sweeping Fervor
+      burst: Riff Revolution
 - id: '10000048'
   name: Yanfei
   kind: character
@@ -1064,6 +2501,18 @@
   icon: UI_AvatarIcon_Feiyan
   side_icon: UI_AvatarIcon_Side_Feiyan
   release: '2021-04-27'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 2
+    burst_cost: 80
+    heals: false
+    shields: false
+    ascension_stat: pyro_dmg
+    talent_names:
+      normal: Seal of Approval
+      skill: Signed Edict
+      burst: Done Deal
 - id: '10000077'
   name: Yaoyao
   kind: character
@@ -1073,6 +2522,19 @@
   icon: UI_AvatarIcon_Yaoyao
   side_icon: UI_AvatarIcon_Side_Yaoyao
   release: '2023-01-17'
+  kit:
+    scaling: atk
+    scaling_counts:
+      atk: 3
+      hp: 2
+    burst_cost: 80
+    heals: true
+    shields: false
+    ascension_stat: hp_pct
+    talent_names:
+      normal: Toss 'N' Turn Spear
+      skill: Raphanus Sky Cluster
+      burst: Moonjade Descent
 - id: '10000064'
   name: Yun Jin
   kind: character
@@ -1082,6 +2544,20 @@
   icon: UI_AvatarIcon_Yunjin
   side_icon: UI_AvatarIcon_Side_Yunjin
   release: '2022-01-05'
+  kit:
+    scaling: def
+    scaling_counts:
+      def: 3
+      hp: 1
+      atk: 1
+    burst_cost: 60
+    heals: false
+    shields: true
+    ascension_stat: energy_recharge
+    talent_names:
+      normal: Cloud-Grazing Strike
+      skill: Opening Flourish
+      burst: Cliffbreaker's Banner
 - id: '12516'
   name: A Teaspoon of Transcendence
   kind: weapon

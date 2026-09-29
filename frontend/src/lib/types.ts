@@ -197,11 +197,34 @@ export interface Character {
 	active_sets: { name: string; pieces: number }[];
 	total_crit_value: number;
 	stats: Record<string, string>;
+	talent_levels: { normal?: number; skill?: number; burst?: number };
+	build: BuildCheck;
+}
+
+export interface BuildCheck {
+	status: 'unbuilt' | 'early' | 'building' | 'built';
+	score: number;
+	grade: string;
+	findings: { severity: 'high' | 'medium' | 'low'; area: string; message: string }[];
+	good: string[];
+	profile: {
+		role: string;
+		scaling: string;
+		sands: string[];
+		goblet: string[];
+		circlet: string[];
+		energy_recharge: number;
+		sets: string[];
+		source: 'curated' | 'derived';
+		confidence: string;
+	};
 }
 
 export interface Roster {
 	source: string;
 	fetched_at: string;
+	adventure_rank: number | null;
+	next_steps: { character: string; area: string; message: string }[];
 	characters: Character[];
 }
 

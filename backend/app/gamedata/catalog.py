@@ -18,6 +18,7 @@ import yaml
 
 from app.pity.config import Track
 from app.pity.engine import Banner
+from app.recommend.build import Profile, derive_profile, profile_from_yaml
 
 
 @dataclass(frozen=True)
@@ -51,6 +52,7 @@ class Item:
     weapon_type: str | None = None
     icon: str | None = None
     side_icon: str | None = None
+    kit: dict | None = None  # characters: facts derived from game data (scaling, burst cost…)
 
 
 def _parse_time(value) -> datetime:
@@ -81,6 +83,13 @@ class Catalog:
     standard: list[StandardEntry] = field(default_factory=list)
     banners: list[BannerSpec] = field(default_factory=list)
     items: dict[str, Item] = field(default_factory=dict)
+    profiles: dict[str, Profile] = field(default_factory=dict)
+
+    def profile_for(self, name: str, element: str) -> Profile:
+        """Our curated profile if we have one, else one derived from game-data facts."""
+        item = self.items.get(name)
+        base = self.profiles.get(name) or derive_profile(item.kit if item else None)
+        return base.resolved(element)
 
     @classmethod
     def load(cls, data_dir: Path) -> Catalog:
@@ -120,10 +129,15 @@ class Catalog:
                 weapon_type=i.get("weapon_type"),
                 icon=i.get("icon"),
                 side_icon=i.get("side_icon"),
+                kit=i.get("kit"),
             )
             for i in items_raw
         }
-        return cls(standard=standard, banners=banners, items=items)
+        profiles = {
+            name: profile_from_yaml(data)
+            for name, data in (_read_yaml(data_dir / "profiles.yaml") or {}).items()
+        }
+        return cls(standard=standard, banners=banners, items=items, profiles=profiles)
 
     @cached_property
     def by_id(self) -> dict[str, Item]:

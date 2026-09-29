@@ -1,0 +1,377 @@
+# Our own character profiles: how each character is usually built.
+#
+# Written from game mechanics (what their talents scale on, energy needs) and general
+# experience. Not copied from guide sites. Characters without an entry get a profile
+# derived from game data (backend/app/recommend/build.py → derive_profile).
+#
+# role:        dps | sub_dps | support | healer | shielder
+# scaling:     atk | hp | def | em
+# key_talents: which talents are worth levelling (normal | skill | burst)
+# sands/goblet/circlet: acceptable main stats, best first. "element_dmg" = the character's element.
+# energy_recharge: rough ER target (%) for comfortable burst uptime
+# crit:        whether crit stats matter
+# sets:        good artifact sets, as suggestions only
+# confidence:  high | medium (medium = newer kit, review when the meta settles)
+
+Diluc:
+  role: dps
+  scaling: atk
+  key_talents: [skill, burst]
+  sands: [atk_pct, elemental_mastery]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 120
+  crit: true
+  sets: [Crimson Witch of Flames, Gladiator's Finale]
+  confidence: high
+
+Kaeya:
+  role: sub_dps
+  scaling: atk
+  key_talents: [skill, burst]
+  sands: [atk_pct, energy_recharge]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 140
+  crit: true
+  sets: [Blizzard Strayer, Emblem of Severed Fate]
+  confidence: high
+
+Barbara:
+  role: healer
+  scaling: hp
+  key_talents: [skill, burst]
+  sands: [hp_pct, energy_recharge]
+  goblet: [hp_pct]
+  circlet: [healing_bonus, hp_pct]
+  energy_recharge: 130
+  crit: false
+  sets: [Maiden Beloved, Ocean-Hued Clam]
+  confidence: high
+
+Yumemizuki Mizuki:
+  role: sub_dps
+  scaling: em
+  key_talents: [skill]
+  sands: [elemental_mastery]
+  goblet: [elemental_mastery, element_dmg]
+  circlet: [elemental_mastery, crit_rate, crit_dmg]
+  energy_recharge: 130
+  crit: false
+  sets: [Viridescent Venerer]
+  confidence: medium
+
+Lisa:
+  role: sub_dps
+  scaling: atk
+  key_talents: [burst]
+  sands: [atk_pct, energy_recharge, elemental_mastery]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 150
+  crit: true
+  sets: [Thundering Fury, Emblem of Severed Fate]
+  confidence: high
+
+Mona:
+  role: support
+  scaling: atk
+  key_talents: [burst]
+  sands: [energy_recharge, atk_pct]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 180
+  crit: true
+  sets: [Noblesse Oblige, Emblem of Severed Fate]
+  confidence: high
+
+Sucrose:
+  role: support
+  scaling: em
+  key_talents: []
+  sands: [elemental_mastery]
+  goblet: [elemental_mastery]
+  circlet: [elemental_mastery]
+  energy_recharge: 140
+  crit: false
+  sets: [Viridescent Venerer]
+  confidence: high
+
+Noelle:
+  role: dps
+  scaling: def
+  key_talents: [normal, burst]
+  sands: [def_pct]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 130
+  crit: true
+  sets: [Husk of Opulent Dreams]
+  confidence: high
+
+Xiangling:
+  role: sub_dps
+  scaling: atk
+  key_talents: [burst, skill]
+  sands: [energy_recharge, elemental_mastery, atk_pct]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 180
+  crit: true
+  sets: [Emblem of Severed Fate]
+  confidence: high
+
+Amber:
+  role: sub_dps
+  scaling: atk
+  key_talents: [burst]
+  sands: [atk_pct, energy_recharge]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 140
+  crit: true
+  sets: [Noblesse Oblige, Emblem of Severed Fate]
+  confidence: high
+
+Razor:
+  role: dps
+  scaling: atk
+  key_talents: [normal, burst, skill]
+  sands: [atk_pct]
+  goblet: [physical_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 120
+  crit: true
+  sets: [Pale Flame, Gladiator's Finale]
+  confidence: high
+
+Lynette:
+  role: sub_dps
+  scaling: atk
+  key_talents: [skill, burst]
+  sands: [atk_pct, energy_recharge]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 140
+  crit: true
+  sets: [Viridescent Venerer]
+  confidence: high
+
+Freminet:
+  role: dps
+  scaling: atk
+  key_talents: [skill, normal]
+  sands: [atk_pct]
+  goblet: [physical_dmg, element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 120
+  crit: true
+  sets: [Pale Flame, Blizzard Strayer]
+  confidence: high
+
+Layla:
+  role: shielder
+  scaling: hp
+  key_talents: [skill]
+  sands: [hp_pct, energy_recharge]
+  goblet: [hp_pct]
+  circlet: [hp_pct, crit_rate]
+  energy_recharge: 130
+  crit: false
+  sets: [Tenacity of the Millelith]
+  confidence: high
+
+Collei:
+  role: sub_dps
+  scaling: atk
+  key_talents: [burst, skill]
+  sands: [atk_pct, energy_recharge, elemental_mastery]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 150
+  crit: true
+  sets: [Deepwood Memories]
+  confidence: high
+
+Chongyun:
+  role: sub_dps
+  scaling: atk
+  key_talents: [skill, burst]
+  sands: [atk_pct, energy_recharge]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 130
+  crit: true
+  sets: [Noblesse Oblige, Blizzard Strayer]
+  confidence: high
+
+# The Traveler's build depends on their current element; keep this permissive.
+Traveler:
+  role: sub_dps
+  scaling: atk
+  key_talents: [skill, burst]
+  sands: [atk_pct, energy_recharge, hp_pct, elemental_mastery]
+  goblet: [element_dmg, hp_pct, atk_pct]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 150
+  crit: true
+  sets: [Emblem of Severed Fate, Noblesse Oblige]
+  confidence: medium
+
+Kachina:
+  role: sub_dps
+  scaling: def
+  key_talents: [skill]
+  sands: [def_pct]
+  goblet: [element_dmg, def_pct]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 140
+  crit: true
+  sets: []
+  confidence: medium
+
+# --- Popular characters (other players) ---------------------------------------------------
+
+Bennett:
+  role: healer
+  scaling: hp
+  key_talents: [burst]
+  sands: [energy_recharge, hp_pct]
+  goblet: [hp_pct]
+  circlet: [healing_bonus, hp_pct]
+  energy_recharge: 200
+  crit: false
+  sets: [Noblesse Oblige]
+  confidence: high
+
+Kaedehara Kazuha:
+  role: support
+  scaling: em
+  key_talents: [skill, burst]
+  sands: [elemental_mastery]
+  goblet: [elemental_mastery]
+  circlet: [elemental_mastery]
+  energy_recharge: 160
+  crit: false
+  sets: [Viridescent Venerer]
+  confidence: high
+
+Venti:
+  role: support
+  scaling: em
+  key_talents: [burst]
+  sands: [elemental_mastery, energy_recharge]
+  goblet: [elemental_mastery]
+  circlet: [elemental_mastery]
+  energy_recharge: 170
+  crit: false
+  sets: [Viridescent Venerer]
+  confidence: high
+
+Furina:
+  role: support
+  scaling: hp
+  key_talents: [skill, burst]
+  sands: [hp_pct, energy_recharge]
+  goblet: [hp_pct, element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 180
+  crit: true
+  sets: [Golden Troupe]
+  confidence: high
+
+Zhongli:
+  role: shielder
+  scaling: hp
+  key_talents: [skill]
+  sands: [hp_pct]
+  goblet: [hp_pct]
+  circlet: [hp_pct]
+  energy_recharge: 120
+  crit: false
+  sets: [Tenacity of the Millelith]
+  confidence: high
+
+Nahida:
+  role: sub_dps
+  scaling: em
+  key_talents: [skill, burst]
+  sands: [elemental_mastery]
+  goblet: [element_dmg, elemental_mastery]
+  circlet: [crit_rate, crit_dmg, elemental_mastery]
+  energy_recharge: 120
+  crit: true
+  sets: [Deepwood Memories, Gilded Dreams]
+  confidence: high
+
+Neuvillette:
+  role: dps
+  scaling: hp
+  key_talents: [normal, skill, burst]
+  sands: [hp_pct]
+  goblet: [element_dmg, hp_pct]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 120
+  crit: true
+  sets: [Marechaussee Hunter]
+  confidence: high
+
+Hu Tao:
+  role: dps
+  scaling: hp
+  key_talents: [normal, skill, burst]
+  sands: [hp_pct, elemental_mastery]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 110
+  crit: true
+  sets: [Crimson Witch of Flames, Shimenawa's Reminiscence]
+  confidence: high
+
+Yelan:
+  role: sub_dps
+  scaling: hp
+  key_talents: [burst, skill]
+  sands: [hp_pct, energy_recharge]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 150
+  crit: true
+  sets: [Emblem of Severed Fate]
+  confidence: high
+
+Xingqiu:
+  role: sub_dps
+  scaling: atk
+  key_talents: [burst, skill]
+  sands: [atk_pct, energy_recharge]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 160
+  crit: true
+  sets: [Emblem of Severed Fate, Noblesse Oblige]
+  confidence: high
+
+Fischl:
+  role: sub_dps
+  scaling: atk
+  key_talents: [skill, burst]
+  sands: [atk_pct, elemental_mastery]
+  goblet: [element_dmg]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 110
+  crit: true
+  sets: [Golden Troupe, Thundering Fury]
+  confidence: high
+
+Raiden Shogun:
+  role: dps
+  scaling: atk
+  key_talents: [burst, skill]
+  sands: [energy_recharge, atk_pct]
+  goblet: [element_dmg, atk_pct]
+  circlet: [crit_rate, crit_dmg]
+  energy_recharge: 250
+  crit: true
+  sets: [Emblem of Severed Fate]
+  confidence: high

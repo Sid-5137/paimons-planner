@@ -11,7 +11,7 @@
 	let error = $state<string | null>(null);
 	let element = $state<string>('');
 	let q = $state('');
-	let sort = $state<'level' | 'crit' | 'cons'>('level');
+	let sort = $state<'level' | 'needs' | 'crit' | 'cons'>('level');
 	let open = $state<string | null>(null);
 
 	$effect(() => {
@@ -35,6 +35,7 @@
 				(!element || c.element === element) &&
 				(!q || c.name.toLowerCase().includes(q.trim().toLowerCase()))
 		);
+		if (sort === 'needs') list = [...list].sort((a, b) => rankForWork(a) - rankForWork(b));
 		if (sort === 'crit') list = [...list].sort((a, b) => b.total_crit_value - a.total_crit_value);
 		if (sort === 'cons') list = [...list].sort((a, b) => b.constellation - a.constellation);
 		return list;
@@ -56,11 +57,35 @@
 	}
 
 	function talentText(c: Character): string {
-		return c.talents
-			.slice(0, 3)
-			.map((t) => t.level)
-			.join(' / ');
+		const t = c.talent_levels;
+		return [t.normal, t.skill, t.burst].map((v) => v ?? '?').join(' / ');
 	}
+
+	// Graded characters with the lowest score first; early/unbuilt ones last.
+	function rankForWork(c: Character): number {
+		return c.build.grade === '-' ? 1000 + (90 - c.level) : c.build.score;
+	}
+
+	const gradeClass: Record<string, string> = {
+		S: 'bg-linear-to-b from-r5 to-r5-deep text-night-950',
+		A: 'bg-gold-400/25 text-gold-200 ring-1 ring-gold-400/40',
+		B: 'bg-night-700 text-night-200 ring-1 ring-night-600',
+		C: 'bg-lost/15 text-lost ring-1 ring-lost/30',
+		D: 'bg-lost/25 text-lost ring-1 ring-lost/40'
+	};
+	const severityDot: Record<string, string> = {
+		high: 'bg-lost',
+		medium: 'bg-gold-400',
+		low: 'bg-night-400'
+	};
+	const ROLE: Record<string, string> = {
+		dps: 'Main damage dealer',
+		sub_dps: 'Off-field damage',
+		support: 'Support',
+		healer: 'Healer',
+		shielder: 'Shielder'
+	};
+	const iconFor = (name: string) => roster?.characters.find((c) => c.name === name);
 
 	function cvTone(cv: number): string {
 		if (cv >= 180) return 'text-r5';
@@ -100,6 +125,31 @@
 		{#each [0, 1, 2, 3, 4, 5] as i (i)}<div class="panel h-44 animate-pulse"></div>{/each}
 	</div>
 {:else}
+	{#if roster.next_steps.length}
+		<section class="parchment mt-6 p-5">
+			<h2 class="font-display text-xl text-ink">Your next upgrades</h2>
+			<p class="text-xs text-ink-soft">
+				The fixes worth the most right now, favouring the characters you use most.
+			</p>
+			<ol class="mt-3 grid gap-2 sm:grid-cols-2">
+				{#each roster.next_steps as step, i (i)}
+					{@const ch = iconFor(step.character)}
+					<li class="flex items-center gap-3 rounded-xl bg-parchment-deep/60 px-3 py-2">
+						<span class="font-display text-lg text-ink-soft">{i + 1}</span>
+						{#if ch}<ItemIcon
+								name={ch.name}
+								icon={ch.icon}
+								rarity={ch.rarity}
+								size={36}
+								round
+							/>{/if}
+						<span class="text-sm text-ink">{step.message}</span>
+					</li>
+				{/each}
+			</ol>
+		</section>
+	{/if}
+
 	<div class="panel mt-6 flex flex-wrap items-center gap-3 p-4">
 		<div class="flex flex-wrap gap-1.5">
 			<button
@@ -147,14 +197,32 @@
 							{c.weapon.name} · Lv {c.weapon.level} · R{c.weapon.refinement}
 						</p>
 					</div>
-					<div class="text-right">
-						<p class="font-display text-xl tabular-nums {cvTone(c.total_crit_value)}">
-							{c.total_crit_value.toFixed(0)}
-						</p>
-						<p class="text-[10px] text-night-400">crit value</p>
+					<div class="flex flex-col items-center">
+						{#if c.build.grade !== '-'}
+							<span
+								class="flex h-10 w-10 items-center justify-center rounded-xl font-display text-xl {gradeClass[
+									c.build.grade
+								]}">{c.build.grade}</span
+							>
+							<span class="mt-0.5 text-[10px] text-night-400">build</span>
+						{:else}
+							<span class="chip bg-night-800 text-night-400">
+								{c.build.status === 'early' ? 'Early' : 'Not built'}
+							</span>
+						{/if}
 					</div>
 				</button>
 
+				{#if c.build.grade !== '-' && c.build.findings.length}
+					<p class="flex items-start gap-2 px-4 pb-2 text-xs text-night-200">
+						<span
+							class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full {severityDot[
+								c.build.findings[0].severity
+							]}"
+						></span>
+						{c.build.findings[0].message}
+					</p>
+				{/if}
 				<div class="flex flex-wrap gap-1.5 px-4 pb-3">
 					{#each c.active_sets as s (s.name)}
 						<span class="chip bg-night-700/80 text-night-200">{s.pieces}pc {s.name}</span>
@@ -167,6 +235,48 @@
 
 				{#if open === c.id}
 					<div class="border-t border-gold-400/10 bg-night-900/40 p-4 text-xs">
+						{#if c.build.findings.length}
+							<p class="mb-1.5 font-semibold tracking-wider text-night-400 uppercase">
+								What to fix
+							</p>
+							<ul class="mb-3 space-y-1.5">
+								{#each c.build.findings as f, i (i)}
+									<li class="flex items-start gap-2 text-night-200">
+										<span class="mt-1 h-1.5 w-1.5 shrink-0 rounded-full {severityDot[f.severity]}"
+										></span>
+										{f.message}
+									</li>
+								{/each}
+							</ul>
+						{/if}
+						{#if c.build.good.length}
+							<ul class="mb-3 space-y-1 text-guaranteed">
+								{#each c.build.good as g, i (i)}<li>✓ {g}</li>{/each}
+							</ul>
+						{/if}
+						<div class="mb-3 rounded-lg bg-night-800/50 px-3 py-2 text-night-300">
+							<p>
+								<span class="text-gold-200"
+									>{ROLE[c.build.profile.role] ?? c.build.profile.role}</span
+								>
+								· scales on {c.build.profile.scaling.toUpperCase()} · Energy Recharge ~{c.build
+									.profile.energy_recharge}%
+							</p>
+							<p class="mt-1">
+								Sands {c.build.profile.sands.join(' / ')} · Goblet {c.build.profile.goblet.join(
+									' / '
+								)} · Circlet {c.build.profile.circlet.join(' / ')}
+							</p>
+							{#if c.build.profile.sets.length}
+								<p class="mt-1">Sets: {c.build.profile.sets.join(', ')}</p>
+							{/if}
+							<p class="mt-1 text-[10px] text-night-400">
+								{c.build.profile.source === 'curated'
+									? `Our profile${c.build.profile.confidence === 'medium' ? ' (still being reviewed)' : ''}`
+									: 'Worked out from game data; no hand-written profile yet'}
+								· total artifact crit value {c.total_crit_value.toFixed(0)}
+							</p>
+						</div>
 						<div class="grid grid-cols-4 gap-2">
 							{#each KEY_STATS as [key, label] (key)}
 								{#if c.stats[key]}
@@ -211,6 +321,7 @@
 		{/each}
 	</div>
 	<p class="mt-6 text-center text-xs text-night-400">
-		Crit value = 2 × Crit Rate + Crit DMG from artifact substats. Build advice comes next.
+		Grades come from our own checks: level, weapon, talents, artifact main stats, set bonus, Energy
+		Recharge and crit balance. Crit value = 2 × Crit Rate + Crit DMG from substats.
 	</p>
 {/if}
