@@ -148,7 +148,8 @@ export const api = {
 	) => request<WishlistItem>(`/api/accounts/${uid}/wishlist`, json('POST', body)),
 	removeWish: (uid: string, id: number) =>
 		request<void>(`/api/accounts/${uid}/wishlist/${id}`, { method: 'DELETE' }),
-	balance: (uid: string) => request<Balances>(`/api/accounts/${uid}/balance`),
+	balance: (uid: string, refresh = true) =>
+		request<Balances>(`/api/accounts/${uid}/balance?refresh=${refresh}`),
 	setBalance: (uid: string, body: { primogems?: number; crystals?: number }) =>
 		request<{ ok: boolean }>(`/api/accounts/${uid}/balance`, json('PUT', body)),
 	clearBalance: (uid: string, kind: 'primogem' | 'crystal') =>

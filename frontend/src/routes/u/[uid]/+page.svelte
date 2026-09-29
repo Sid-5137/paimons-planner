@@ -5,12 +5,13 @@
 	import { session } from '$lib/session.svelte';
 	import TrackCard from '$lib/components/TrackCard.svelte';
 	import TodayCard from '$lib/components/TodayCard.svelte';
-	import type { LiveStatus, Overview, TrackView } from '$lib/types';
+	import type { BalanceView, LiveStatus, Overview, TrackView } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
 	let data = $state<Overview | null>(null);
 	let error = $state<string | null>(null);
 	let live = $state<LiveStatus | null>(null);
+	let primos = $state<BalanceView | null>(null);
 
 	$effect(() => {
 		const current = uid;
@@ -26,6 +27,11 @@
 			.status(current)
 			.then((st) => (live = st.available ? st : null))
 			.catch(() => (live = null));
+		primos = null;
+		api
+			.balance(current)
+			.then((b) => (primos = b.primogems))
+			.catch(() => (primos = null));
 	});
 
 	let syncing = $state(false);
@@ -41,6 +47,8 @@
 			if (final.status === 'error') error = final.error?.message ?? 'Sync failed.';
 			data = await api.overview(uid);
 			api.status(uid).then((st) => (live = st.available ? st : null));
+			// The sync just read the primogem log; show the new balance.
+			api.balance(uid, false).then((b) => (primos = b.primogems));
 			await session.refresh();
 			syncStage = final.error && final.status === 'done' ? final.error.message : null;
 		} catch (e) {
@@ -116,7 +124,7 @@
 	</section>
 
 	{#if live}
-		<TodayCard status={live} />
+		<TodayCard status={live} primogems={primos} />
 	{/if}
 
 	{#if char?.stats && char.stats.five_count > 0}

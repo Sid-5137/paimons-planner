@@ -1,12 +1,13 @@
 <script lang="ts">
 	import { dailyIncome, timeAgo, untilText } from '$lib/format';
-	import type { LiveStatus } from '$lib/types';
+	import type { BalanceView, LiveStatus } from '$lib/types';
 
 	interface Props {
 		status: LiveStatus;
+		primogems?: BalanceView | null;
 	}
 
-	let { status }: Props = $props();
+	let { status, primogems = null }: Props = $props();
 	const n = $derived(status.notes);
 	const d = $derived(status.diary);
 	const avg = $derived(dailyIncome(d));
@@ -18,7 +19,18 @@
 		<h2 class="text-lg">Today</h2>
 		<span class="text-xs text-night-400">from HoYoLAB · {timeAgo(status.fetched_at ?? null)}</span>
 	</div>
-	<div class="grid grid-cols-2 gap-px bg-gold-400/10 sm:grid-cols-3 lg:grid-cols-6">
+	<div class="grid grid-cols-2 gap-px bg-gold-400/10 sm:grid-cols-3 lg:grid-cols-4">
+		{#if primogems?.value != null}
+			<div class="bg-night-850 px-4 py-3">
+				<p class="text-xs text-night-400">Primogems now</p>
+				<p class="font-display text-2xl text-gold-200 tabular-nums">
+					{primogems.value.toLocaleString()}
+				</p>
+				<p class="text-[11px] text-night-400">
+					≈ {Math.floor(primogems.value / 160)} pulls · from your primogem log
+				</p>
+			</div>
+		{/if}
 		{#if n}
 			<div class="bg-night-850 px-4 py-3">
 				<p class="text-xs text-night-400">Original Resin</p>
