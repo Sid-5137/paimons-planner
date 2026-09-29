@@ -66,6 +66,13 @@
 			<p class="mt-1 text-sm text-night-400">
 				{allPulls.toLocaleString()} wishes imported · updated {timeAgo(data.last_import_at)}
 			</p>
+			{#if data.full_history_detected}
+				<p
+					class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-guaranteed/10 px-3 py-1 text-xs text-guaranteed ring-1 ring-guaranteed/30"
+				>
+					✓ Your full wish history is here (new account), so every number below is exact
+				</p>
+			{/if}
 		</div>
 		<a href="/import" class="btn btn-ghost">Update wishes</a>
 	</section>

@@ -149,7 +149,7 @@ def account_wishes(
     limit: int = 50,
     offset: int = 0,
 ):
-    _, _, states = views.compute(session, account, catalog)
+    _, _, states, _ = views.compute(session, account, catalog)
     rows = [
         r
         for t, st in states.items()

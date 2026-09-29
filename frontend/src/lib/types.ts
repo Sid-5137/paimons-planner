@@ -96,6 +96,7 @@ export interface TrackView {
 
 export interface Overview extends AccountSummary {
 	server_time: string;
+	full_history_detected: boolean;
 	tracks: TrackView[];
 }
 

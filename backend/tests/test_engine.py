@@ -14,6 +14,7 @@ from app.pity.engine import (
     Tri,
     compute_states,
     dedupe_sorted,
+    history_looks_complete,
 )
 
 GAME = FakeGame()
@@ -209,6 +210,22 @@ def test_weapon_without_a_target_has_unknown_fate_points():
     state = weapon(seq, {}, complete=True)
     assert state.five_stars[0].outcome is Outcome.FEATURED
     assert state.fate_points is None
+
+
+# --- Full-history detection ---------------------------------------------------------------
+
+
+def test_new_account_history_is_detected_as_complete():
+    seq = Seq("100").four("Noelle").threes(19)
+    seq.threes(56, gacha_type="301")
+    assert history_looks_complete(seq.wishes)
+
+
+def test_history_is_not_complete_without_beginners_first():
+    seq = Seq("200").threes(5)
+    seq.four("Noelle", gacha_type="100").threes(19, gacha_type="100")
+    assert not history_looks_complete(seq.wishes)  # standard wishes came first
+    assert not history_looks_complete(Seq("100").threes(10).wishes)  # only 10 of 20
 
 
 # --- Imports & ordering -------------------------------------------------------------------

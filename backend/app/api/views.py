@@ -9,7 +9,14 @@ from sqlmodel import Session
 from app.gamedata.catalog import Catalog, RegionGameData
 from app.gamedata.regions import REGION_LABEL, utc_offset
 from app.pity.config import DEFAULT_RULES, FeaturedRule, Track
-from app.pity.engine import EngineInputs, TrackState, WishRow, compute_states
+from app.pity.engine import (
+    EngineInputs,
+    TrackOverride,
+    TrackState,
+    WishRow,
+    compute_states,
+    history_looks_complete,
+)
 from app.pity.stats import track_stats
 from app.storage import repository as repo
 from app.storage.models import Account
@@ -29,12 +36,18 @@ def server_now(region: str | None) -> datetime:
 
 
 def compute(s: Session, account: Account, catalog: Catalog):
+    """Returns (game data, engine inputs, states, whether full history was auto-detected)."""
     game = catalog.for_region(utc_offset(account.region))
-    inputs = EngineInputs(
-        targets=repo.targets(s, account.id), overrides=repo.track_overrides(s, account.id)
-    )
-    states = compute_states(repo.load_wishes(s, account.id), game, inputs)
-    return game, inputs, states
+    wishes = repo.load_wishes(s, account.id)
+    overrides = repo.track_overrides(s, account.id)
+    detected = history_looks_complete(wishes)
+    if detected:
+        # A user's explicit setting for a track still wins.
+        for track in Track:
+            overrides.setdefault(track, TrackOverride(history_complete=True))
+    inputs = EngineInputs(targets=repo.targets(s, account.id), overrides=overrides)
+    states = compute_states(wishes, game, inputs)
+    return game, inputs, states, detected
 
 
 def item_view(catalog: Catalog, name: str) -> dict:
@@ -172,11 +185,12 @@ def account_summary(s: Session, account: Account) -> dict:
 
 
 def overview(s: Session, account: Account, catalog: Catalog) -> dict:
-    game, inputs, states = compute(s, account, catalog)
+    game, inputs, states, detected = compute(s, account, catalog)
     now = server_now(account.region)
     return {
         **account_summary(s, account),
         "server_time": now.isoformat(sep=" "),
+        "full_history_detected": detected,
         "tracks": [
             track_view(t, states.get(t), game, inputs, catalog, now)
             for t in TRACK_ORDER

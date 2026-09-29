@@ -90,112 +90,131 @@
 		{/if}
 	</header>
 
-	<div class="grid gap-5 px-5 py-5 sm:grid-cols-[auto_1fr] sm:items-center">
-		<div class="mx-auto">
-			<PityRing pity={t.pity5} soft={t.soft_pity5} hard={t.hard_pity5} exact={t.pity5_exact} />
+	{#if t.track === 'beginner'}
+		<!-- A one-time 20-pull banner: progress matters, pity doesn't. -->
+		<div class="px-5 py-5">
+			<div class="mb-2 flex items-baseline justify-between text-sm">
+				<span class="text-gold-200">
+					{t.total_pulls >= 20 ? 'Completed' : 'In progress'}
+				</span>
+				<span class="text-night-300 tabular-nums">{Math.min(t.total_pulls, 20)} of 20 used</span>
+			</div>
+			<div class="h-2 overflow-hidden rounded-full bg-night-700">
+				<div
+					class="h-full rounded-full bg-linear-to-r from-gold-300 to-gold-500"
+					style="width:{Math.min(100, (t.total_pulls / 20) * 100)}%"
+				></div>
+			</div>
 		</div>
+	{:else}
+		<div class="grid gap-5 px-5 py-5 sm:grid-cols-[auto_1fr] sm:items-center">
+			<div class="mx-auto">
+				<PityRing pity={t.pity5} soft={t.soft_pity5} hard={t.hard_pity5} exact={t.pity5_exact} />
+			</div>
 
-		<div class="flex flex-col gap-4">
-			<p class="text-sm leading-snug text-gold-200">{pityHint(t)}</p>
+			<div class="flex flex-col gap-4">
+				<p class="text-sm leading-snug text-gold-200">{pityHint(t)}</p>
 
-			{#if t.guarantee !== null}
-				<div class="flex flex-wrap items-center gap-2">
-					<span class="text-xs tracking-wider text-night-400 uppercase">Next 5★</span>
-					{#if t.guarantee === 'yes'}
-						<span class="chip bg-guaranteed/15 text-guaranteed ring-1 ring-guaranteed/40">
-							Guaranteed featured
-						</span>
-					{:else if t.guarantee === 'no'}
-						<span class="chip bg-night-700 text-night-200 ring-1 ring-night-600">
-							{fiftyLabel(t.track)} chance
-						</span>
-					{:else}
-						<button class="chip bg-lost/10 text-lost ring-1 ring-lost/40" onclick={openEditor}>
-							Unknown · set it
-						</button>
-					{/if}
-				</div>
-			{/if}
-
-			{#if t.radiance}
-				<div class="flex flex-wrap items-center gap-3">
-					<span class="text-xs tracking-wider text-night-400 uppercase">Capturing Radiance</span>
-					<Pips
-						value={t.radiance.value}
-						max={t.radiance.max}
-						possible={t.radiance.possible}
-						label="Capturing Radiance counter"
-					/>
-					<span class="text-xs text-night-300">
-						{#if t.radiance.value === null}
-							somewhere {t.radiance.possible[0]}–{t.radiance.possible.at(-1)}
-						{:else if t.radiance.value >= t.radiance.max}
-							next 50/50 is a sure win
+				{#if t.guarantee !== null}
+					<div class="flex flex-wrap items-center gap-2">
+						<span class="text-xs tracking-wider text-night-400 uppercase">Next 5★</span>
+						{#if t.guarantee === 'yes'}
+							<span class="chip bg-guaranteed/15 text-guaranteed ring-1 ring-guaranteed/40">
+								Guaranteed featured
+							</span>
+						{:else if t.guarantee === 'no'}
+							<span class="chip bg-night-700 text-night-200 ring-1 ring-night-600">
+								{fiftyLabel(t.track)} chance
+							</span>
 						{:else}
-							{t.radiance.value} of {t.radiance.max}
+							<button class="chip bg-lost/10 text-lost ring-1 ring-lost/40" onclick={openEditor}>
+								Unknown · set it
+							</button>
 						{/if}
-					</span>
-				</div>
-			{/if}
+					</div>
+				{/if}
 
-			{#if usesTarget}
-				<div class="flex flex-col gap-2">
+				{#if t.radiance}
 					<div class="flex flex-wrap items-center gap-3">
-						<span class="text-xs tracking-wider text-night-400 uppercase">
-							{t.track === 'weapon' ? 'Epitomized Path' : 'Chronicled Path'}
-						</span>
-						<Pips value={t.fate_points} max={t.fate_points_max ?? 1} label="Fate points" />
+						<span class="text-xs tracking-wider text-night-400 uppercase">Capturing Radiance</span>
+						<Pips
+							value={t.radiance.value}
+							max={t.radiance.max}
+							possible={t.radiance.possible}
+							label="Capturing Radiance counter"
+						/>
 						<span class="text-xs text-night-300">
-							{t.fate_points === null
-								? 'set your target to track fate points'
-								: `${t.fate_points}/${t.fate_points_max} fate point`}
+							{#if t.radiance.value === null}
+								somewhere {t.radiance.possible[0]}–{t.radiance.possible.at(-1)}
+							{:else if t.radiance.value >= t.radiance.max}
+								next 50/50 is a sure win
+							{:else}
+								{t.radiance.value} of {t.radiance.max}
+							{/if}
 						</span>
 					</div>
-					{#each t.banners as b (b.id)}
-						<label class="flex items-center gap-2 text-sm">
-							<span class="text-night-300">Target</span>
-							<select
-								class="input max-w-64 py-1.5 text-sm {b.target ? '' : 'border-gold-400/60'}"
-								value={b.target ?? ''}
-								onchange={(e) => onTarget(b.id, e.currentTarget.value || null)}
-							>
-								<option value="">— choose your charted item —</option>
-								{#each b.featured5 as item (item.name)}
-									<option value={item.name}>{item.name}</option>
-								{/each}
-							</select>
-						</label>
-					{/each}
-				</div>
-			{/if}
+				{/if}
 
-			<!-- 4★ pity: ten segments -->
-			<div>
-				<div class="mb-1.5 flex items-baseline justify-between text-xs">
-					<span class="tracking-wider text-night-400 uppercase">4★ pity</span>
-					<span class="text-night-300 tabular-nums">
-						{t.pity4_exact ? '' : '≥'}{t.pity4}/{t.hard_pity4} · 4★ within {pity4Left}
-					</span>
-				</div>
-				<div class="grid grid-cols-10 gap-1">
-					{#each Array.from({ length: t.hard_pity4 }, (_, i) => i) as i (i)}
-						<span
-							class="h-2 rounded-full {i < t.pity4
-								? 'bg-linear-to-r from-r4 to-r4-deep'
-								: 'bg-night-700'}"
-						></span>
-					{/each}
+				{#if usesTarget}
+					<div class="flex flex-col gap-2">
+						<div class="flex flex-wrap items-center gap-3">
+							<span class="text-xs tracking-wider text-night-400 uppercase">
+								{t.track === 'weapon' ? 'Epitomized Path' : 'Chronicled Path'}
+							</span>
+							<Pips value={t.fate_points} max={t.fate_points_max ?? 1} label="Fate points" />
+							<span class="text-xs text-night-300">
+								{t.fate_points === null
+									? 'set your target to track fate points'
+									: `${t.fate_points}/${t.fate_points_max} fate point`}
+							</span>
+						</div>
+						{#each t.banners as b (b.id)}
+							<label class="flex items-center gap-2 text-sm">
+								<span class="text-night-300">Target</span>
+								<select
+									class="input max-w-64 py-1.5 text-sm {b.target ? '' : 'border-gold-400/60'}"
+									value={b.target ?? ''}
+									onchange={(e) => onTarget(b.id, e.currentTarget.value || null)}
+								>
+									<option value="">— choose your charted item —</option>
+									{#each b.featured5 as item (item.name)}
+										<option value={item.name}>{item.name}</option>
+									{/each}
+								</select>
+							</label>
+						{/each}
+					</div>
+				{/if}
+
+				<!-- 4★ pity: ten segments -->
+				<div>
+					<div class="mb-1.5 flex items-baseline justify-between text-xs">
+						<span class="tracking-wider text-night-400 uppercase">4★ pity</span>
+						<span class="text-night-300 tabular-nums">
+							{t.pity4_exact ? '' : '≥'}{t.pity4}/{t.hard_pity4} · 4★ within {pity4Left}
+						</span>
+					</div>
+					<div class="grid grid-cols-10 gap-1">
+						{#each Array.from({ length: t.hard_pity4 }, (_, i) => i) as i (i)}
+							<span
+								class="h-2 rounded-full {i < t.pity4
+									? 'bg-linear-to-r from-r4 to-r4-deep'
+									: 'bg-night-700'}"
+							></span>
+						{/each}
+					</div>
 				</div>
 			</div>
 		</div>
-	</div>
+	{/if}
 
 	<!-- Recent 5★ -->
 	<div class="border-t border-gold-400/10 px-5 py-4">
 		<div class="mb-3 flex items-center justify-between">
 			<span class="text-xs tracking-wider text-night-400 uppercase">Recent 5★</span>
 			<a href="/u/{uid}/history?track={t.track}" class="text-xs text-gold-400 hover:text-gold-200">
-				{t.total_pulls} pulls · history →
+				{t.total_pulls}
+				{t.total_pulls === 1 ? 'pull' : 'pulls'} · history →
 			</a>
 		</div>
 		{#if t.five_stars.length}

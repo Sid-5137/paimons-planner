@@ -128,6 +128,21 @@ def dedupe_sorted(wishes: Iterable[Wish]) -> list[Wish]:
     return sorted(by_id.values(), key=lambda w: int(w.id))
 
 
+BEGINNER_PULLS = 20
+
+
+def history_looks_complete(wishes: Iterable[Wish]) -> bool:
+    """True when the imported history must start at the account's very first wish.
+
+    Signal: all 20 Beginners' Wishes are present and they're the earliest wishes. Players use
+    that banner right after starting the game, so nothing can have been cut off before it.
+    """
+    ordered = dedupe_sorted(wishes)
+    if not ordered or ordered[0].track is not Track.BEGINNER:
+        return False
+    return sum(1 for w in ordered if w.track is Track.BEGINNER) >= BEGINNER_PULLS
+
+
 def pity_track(w: Wish, rules: GachaRules) -> Track:
     t = w.track
     if t is Track.BEGINNER and rules.beginner_shares_standard_pity:
