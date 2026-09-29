@@ -235,7 +235,7 @@
 					class="rounded-full px-4 py-1.5 text-sm {method === 'cookies'
 						? 'bg-gold-400/20 text-gold-200'
 						: 'text-night-300'}"
-					onclick={() => ((method = 'cookies'), reset())}>Google / Apple / other</button
+					onclick={() => ((method = 'cookies'), reset())}>I use Google / Apple / Facebook</button
 				>
 			</div>
 
@@ -308,48 +308,85 @@
 				</ul>
 			{:else}
 				<div class="mt-5 space-y-4 text-sm text-night-300">
-					<p>
-						If you sign in with Google, Apple or Facebook, there's no password to use here. Copy
-						your login cookies from HoYoLAB instead:
+					<p class="text-night-200">
+						Signed up with Google, Apple or Facebook? Give your HoYoverse account a password once
+						(about 2 minutes). Your usual login keeps working too.
 					</p>
 					<ol class="list-decimal space-y-1.5 pl-5">
 						<li>
 							Open <a
-								href="https://www.hoyolab.com"
+								href="https://account.hoyoverse.com/"
 								target="_blank"
 								rel="noopener"
-								class="text-gold-400 underline">hoyolab.com</a
-							> in Chrome or Edge and log in.
+								class="text-gold-400 underline">account.hoyoverse.com</a
+							> and log in the way you usually do.
 						</li>
 						<li>
-							Press <b class="text-gold-200">F12</b>, open the
-							<b class="text-gold-200">Application</b> tab, then
-							<b class="text-gold-200">Cookies → https://www.hoyolab.com</b>.
+							Go to <b class="text-gold-200">Account Security</b> and set a password. (Or on the
+							login screen: <b class="text-gold-200">Having problems? → Forgot password?</b>, enter
+							your email, then the code they send you.)
 						</li>
 						<li>
-							Copy each of these as <code class="text-gold-200">name=value</code>, one per line:
-							<span class="text-gold-200">
-								ltoken_v2, ltuid_v2, ltmid_v2, cookie_token_v2, account_id_v2, account_mid_v2</span
-							>.
+							Come back and use the <button
+								class="text-gold-400 underline"
+								onclick={() => ((method = 'password'), reset())}>Email & password</button
+							> tab.
 						</li>
 					</ol>
-					<textarea
-						class="input h-32 resize-none font-mono text-xs"
-						placeholder={'ltoken_v2=v2_…\nltuid_v2=…\ncookie_token_v2=v2_…'}
-						bind:value={cookieText}
-						spellcheck="false"
-						autocomplete="off"></textarea>
-					<button
-						class="btn btn-gold"
-						disabled={step === 'working' || cookieText.trim().length < 10}
-						onclick={linkWithCookies}
-					>
-						{step === 'working' ? 'Linking…' : 'Link with cookies'}
-					</button>
 					<p class="text-xs text-night-400">
-						Cookies expire after a while; if syncing stops working, paste fresh ones. They're stored
-						encrypted on this PC only.
+						This is HoYoverse's own password-reset flow; see their <a
+							href="https://support.hoyoverse.com/hc/en-us/articles/49686176595225-How-can-I-reset-my-password"
+							target="_blank"
+							rel="noopener"
+							class="underline">help article</a
+						>.
 					</p>
+
+					<details class="rounded-xl border border-night-600 bg-night-950/40 p-4">
+						<summary class="cursor-pointer text-night-200">
+							Advanced: link with browser cookies instead
+						</summary>
+						<div class="mt-3 space-y-4">
+							<ol class="list-decimal space-y-1.5 pl-5">
+								<li>
+									Open <a
+										href="https://www.hoyolab.com"
+										target="_blank"
+										rel="noopener"
+										class="text-gold-400 underline">hoyolab.com</a
+									> in Chrome or Edge and log in.
+								</li>
+								<li>
+									Press <b class="text-gold-200">F12</b>, open the
+									<b class="text-gold-200">Application</b> tab, then
+									<b class="text-gold-200">Cookies → https://www.hoyolab.com</b>.
+								</li>
+								<li>
+									Copy each of these as <code class="text-gold-200">name=value</code>, one per line:
+									<span class="text-gold-200">
+										ltoken_v2, ltuid_v2, ltmid_v2, cookie_token_v2, account_id_v2, account_mid_v2</span
+									>.
+								</li>
+							</ol>
+							<textarea
+								class="input h-32 resize-none font-mono text-xs"
+								placeholder={'ltoken_v2=v2_…\nltuid_v2=…\ncookie_token_v2=v2_…'}
+								bind:value={cookieText}
+								spellcheck="false"
+								autocomplete="off"></textarea>
+							<button
+								class="btn btn-gold"
+								disabled={step === 'working' || cookieText.trim().length < 10}
+								onclick={linkWithCookies}
+							>
+								{step === 'working' ? 'Linking…' : 'Link with cookies'}
+							</button>
+							<p class="text-xs text-night-400">
+								Cookies expire after a while; if syncing stops working, paste fresh ones. They're
+								stored encrypted on this PC only.
+							</p>
+						</div>
+					</details>
 				</div>
 			{/if}
 		{/if}
