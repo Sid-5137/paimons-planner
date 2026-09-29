@@ -164,6 +164,33 @@ def targeted_curve(
     return Curve(np.minimum(cdf, 1.0))
 
 
+def effective_hard(curve) -> int:
+    """First pull count at which a hit is certain (77 on the weapon banner, not 80)."""
+    return next(n for n in range(1, curve.hard + 1) if curve.prob(n) >= 1.0)
+
+
+def character_worst_case(
+    copies: int, start: CharacterStart | None = None, rules: GachaRules = DEFAULT_RULES
+) -> int:
+    """Most pulls the goal can take: every 50/50 lost, every 5★ at hard pity."""
+    start = start or CharacterStart()
+    hard = effective_hard(rules.tracks[Track.CHARACTER].five)
+    first = max(1, hard - start.pity) + (0 if start.guaranteed else hard)
+    return first + (copies - 1) * 2 * hard
+
+
+def targeted_worst_case(
+    track: Track, copies: int, start: TargetedStart | None = None, rules: GachaRules = DEFAULT_RULES
+) -> int:
+    start = start or TargetedStart()
+    tr = rules.tracks[track]
+    hard = effective_hard(tr.five)
+    per_copy = (tr.fate_points_max + 1) * hard
+    banked = start.fate_points >= tr.fate_points_max
+    first = max(1, hard - start.pity) + (0 if banked else tr.fate_points_max * hard)
+    return first + (copies - 1) * per_copy
+
+
 def sequential(first: Curve, second: Curve) -> Curve:
     """Goal A then goal B from one shared pull budget (e.g. a character, then their weapon)."""
     cdf = np.convolve(first.pmf, second.pmf).cumsum()

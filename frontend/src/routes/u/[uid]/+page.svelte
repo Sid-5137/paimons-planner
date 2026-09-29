@@ -1,0 +1,120 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { api, ApiError } from '$lib/api';
+	import { luckPhrase, pct, timeAgo } from '$lib/format';
+	import { session } from '$lib/session.svelte';
+	import TrackCard from '$lib/components/TrackCard.svelte';
+	import type { Overview, TrackView } from '$lib/types';
+
+	const uid = $derived(page.params.uid ?? '');
+	let data = $state<Overview | null>(null);
+	let error = $state<string | null>(null);
+
+	$effect(() => {
+		const current = uid;
+		session.select(current);
+		data = null;
+		error = null;
+		api
+			.overview(current)
+			.then((o) => (data = o))
+			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load your data.'));
+	});
+
+	async function update(fn: () => Promise<Overview>) {
+		try {
+			data = await fn();
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Could not save.';
+		}
+	}
+
+	const visible = $derived(
+		(data?.tracks ?? []).filter(
+			(t) =>
+				t.track === 'character' ||
+				t.track === 'weapon' ||
+				t.total_pulls > 0 ||
+				(t.track === 'chronicled' && t.banners.length > 0)
+		)
+	);
+	const char = $derived(data?.tracks.find((t) => t.track === 'character') as TrackView | undefined);
+	const allFives = $derived(visible.reduce((n, t) => n + (t.stats?.five_count ?? 0), 0));
+	const allPulls = $derived(visible.reduce((n, t) => n + t.total_pulls, 0));
+</script>
+
+<svelte:head><title>Dashboard · Paimon's Planner</title></svelte:head>
+
+{#if error}
+	<div class="panel p-6 text-lost">
+		{error}
+		<a href="/import" class="ml-2 text-gold-400 underline">Import wishes</a>
+	</div>
+{:else if !data}
+	<div class="grid gap-5 lg:grid-cols-2">
+		{#each [0, 1] as i (i)}
+			<div class="panel h-96 animate-pulse"></div>
+		{/each}
+	</div>
+{:else}
+	<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
+		<div>
+			<p class="text-xs font-semibold tracking-[0.25em] text-gold-400 uppercase">
+				{data.region_label} · UID {data.uid}
+			</p>
+			<h1 class="mt-1 text-3xl sm:text-4xl">Your banners</h1>
+			<p class="mt-1 text-sm text-night-400">
+				{allPulls.toLocaleString()} wishes imported · updated {timeAgo(data.last_import_at)}
+			</p>
+		</div>
+		<a href="/import" class="btn btn-ghost">Update wishes</a>
+	</section>
+
+	{#if char?.stats && char.stats.five_count > 0}
+		<section class="parchment mb-6 grid grid-cols-2 gap-4 px-6 py-5 sm:grid-cols-4">
+			<div>
+				<p class="text-xs font-semibold tracking-wider text-ink-soft uppercase">5★ found</p>
+				<p class="font-display text-3xl">{allFives}</p>
+			</div>
+			<div>
+				<p class="text-xs font-semibold tracking-wider text-ink-soft uppercase">
+					Avg. pity (char.)
+				</p>
+				<p class="font-display text-3xl">{char.stats.avg_pity5?.toFixed(1) ?? '—'}</p>
+			</div>
+			<div>
+				<p class="text-xs font-semibold tracking-wider text-ink-soft uppercase">50/50 record</p>
+				<p class="font-display text-3xl">
+					{char.stats.fifty_fifty_won}–{char.stats.fifty_fifty_lost}
+				</p>
+			</div>
+			<div>
+				<p class="text-xs font-semibold tracking-wider text-ink-soft uppercase">Luck</p>
+				<p class="text-sm leading-snug font-semibold">{luckPhrase(char.stats.pity_luck)}</p>
+				{#if char.stats.fifty_fifty_luck !== null}
+					<p class="text-xs text-ink-soft">
+						50/50s: luckier than {pct(char.stats.fifty_fifty_luck)}
+					</p>
+				{/if}
+			</div>
+		</section>
+	{/if}
+
+	<div class="grid gap-5 lg:grid-cols-2">
+		{#each visible as t (t.track)}
+			<TrackCard
+				{t}
+				uid={data.uid}
+				onTarget={(bannerId, target) => update(() => api.setTarget(data!.uid, bannerId, target))}
+				onOverride={(body) => update(() => api.setTrack(data!.uid, t.track, body))}
+			/>
+		{/each}
+	</div>
+
+	<p class="mt-8 text-center text-xs text-night-400">
+		Pity rules are community-verified, not official. <a
+			href="/u/{data.uid}/planner"
+			class="text-gold-400 underline">Plan your next pulls →</a
+		>
+	</p>
+{/if}

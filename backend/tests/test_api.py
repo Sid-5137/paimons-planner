@@ -139,3 +139,12 @@ def test_planner(client):
     assert 0 < plan["probability"] < 1
     assert plan["pulls_for"]["50"] <= plan["pulls_for"]["90"]
     assert plan["curve"][0] == {"pulls": 0, "p": 0.0}
+    # Guaranteed at pity 70: the character is certain within 20 pulls; the weapon then takes at
+    # most two 5★ at the weapon banner's effective hard pity of 77.
+    assert plan["worst_case_pulls"] == 20 + 2 * 77
+
+
+def test_planner_worst_case_accounts_for_starting_pity(client):
+    body = {"goal": "character", "character_start": {"pity": 16}}
+    plan = client.post("/api/planner", json=body).json()
+    assert plan["worst_case_pulls"] == 180 - 16

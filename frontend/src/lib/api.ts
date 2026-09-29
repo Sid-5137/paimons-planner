@@ -1,0 +1,129 @@
+import type {
+	AccountSummary,
+	ImportStatus,
+	Meta,
+	Overview,
+	PlanResult,
+	TrackId,
+	WishRow
+} from './types';
+
+const KEY_STORAGE = 'pp.profileKey';
+
+export class ApiError extends Error {
+	constructor(
+		public status: number,
+		public code: string,
+		message: string
+	) {
+		super(message);
+	}
+}
+
+function storage(): Storage | null {
+	try {
+		return window.localStorage;
+	} catch {
+		return null;
+	}
+}
+
+let meta: Promise<Meta> | null = null;
+
+/** Hosted mode identifies a browser by a private profile key; local mode needs none. */
+async function profileHeaders(): Promise<Record<string, string>> {
+	const m = await getMeta();
+	if (m.mode === 'local') return {};
+	let key = storage()?.getItem(KEY_STORAGE) ?? null;
+	if (!key) {
+		const res = await fetch('/api/profile', { method: 'POST' });
+		key = (await res.json()).key as string;
+		storage()?.setItem(KEY_STORAGE, key);
+	}
+	return { 'X-Profile-Key': key };
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+	const headers = { ...(await profileHeaders()), ...(init.headers as Record<string, string>) };
+	let res: Response;
+	try {
+		res = await fetch(path, { ...init, headers });
+	} catch {
+		throw new ApiError(0, 'offline', "Can't reach the Paimon's Planner server. Is it running?");
+	}
+	if (res.status === 204) return undefined as T;
+	const body = await res.json().catch(() => ({}));
+	if (!res.ok) {
+		const message = body.message ?? body.detail ?? `Request failed (${res.status})`;
+		throw new ApiError(res.status, body.code ?? 'error', String(message));
+	}
+	return body as T;
+}
+
+function json(method: string, data: unknown): RequestInit {
+	return {
+		method,
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify(data)
+	};
+}
+
+export function getMeta(): Promise<Meta> {
+	meta ??= fetch('/api/meta')
+		.then((r) => r.json() as Promise<Meta>)
+		.catch((e) => {
+			meta = null;
+			throw new ApiError(0, 'offline', "Can't reach the Paimon's Planner server. Is it running?");
+		});
+	return meta;
+}
+
+export const api = {
+	accounts: () => request<AccountSummary[]>('/api/accounts'),
+	overview: (uid: string) => request<Overview>(`/api/accounts/${uid}/overview`),
+	wishes: (
+		uid: string,
+		params: { track?: TrackId | ''; min_rank?: number; q?: string; limit?: number; offset?: number }
+	) => {
+		const qs = new URLSearchParams();
+		for (const [k, v] of Object.entries(params)) {
+			if (v !== undefined && v !== '' && v !== null) qs.set(k, String(v));
+		}
+		return request<{ total: number; items: WishRow[] }>(`/api/accounts/${uid}/wishes?${qs}`);
+	},
+	startImport: (url: string) => request<{ id: string }>('/api/imports', json('POST', { url })),
+	importStatus: (id: string) => request<ImportStatus>(`/api/imports/${id}`),
+	importUigf: (file: File) => {
+		const form = new FormData();
+		form.append('file', file);
+		return request<{
+			accounts: { uid: string; records: number; added: number; skipped: number }[];
+		}>('/api/imports/uigf', { method: 'POST', body: form });
+	},
+	setTarget: (uid: string, banner_id: string, target: string | null) =>
+		request<Overview>(`/api/accounts/${uid}/targets`, json('PUT', { banner_id, target })),
+	setTrack: (
+		uid: string,
+		track: TrackId,
+		body: { history_complete: boolean; guarantee: 'yes' | 'no' | null; radiance: number | null }
+	) => request<Overview>(`/api/accounts/${uid}/tracks/${track}`, json('PUT', body)),
+	deleteAccount: (uid: string) => request<void>(`/api/accounts/${uid}`, { method: 'DELETE' }),
+	exportUrl: (uid: string) => `/api/accounts/${uid}/export`,
+	plan: (body: unknown) => request<PlanResult>('/api/planner', json('POST', body))
+};
+
+export async function downloadExport(uid: string): Promise<void> {
+	const headers = await profileHeaders();
+	const res = await fetch(api.exportUrl(uid), { headers });
+	if (!res.ok) throw new ApiError(res.status, 'export', 'Export failed.');
+	const blob = await res.blob();
+	const a = document.createElement('a');
+	a.href = URL.createObjectURL(blob);
+	a.download = `paimons-planner_uigf_${uid}.json`;
+	a.click();
+	URL.revokeObjectURL(a.href);
+}
+
+export function iconUrl(icon: string | null | undefined): string | null {
+	return icon ? `/api/icons/${icon}.png` : null;
+}

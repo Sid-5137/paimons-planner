@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -55,9 +55,13 @@ def _mount_frontend(app: FastAPI, build_dir: Path) -> None:
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "Not found")
         candidate = (build_dir / path).resolve()
         if path and candidate.is_file() and build_dir.resolve() in candidate.parents:
-            return FileResponse(candidate)
+            # Scripts are served as text so `irm … | iex` receives a string.
+            media = "text/plain; charset=utf-8" if candidate.suffix == ".ps1" else None
+            return FileResponse(candidate, media_type=media)
         return FileResponse(index)
 
 

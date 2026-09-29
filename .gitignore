@@ -28,3 +28,7 @@ frontend/playwright-report/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local Claude Code preview config (machine-specific paths)
+.claude/launch.json
+.claude/dev-frontend.cmd

@@ -1,0 +1,336 @@
+<script lang="ts">
+	import { page } from '$app/state';
+	import { api, ApiError } from '$lib/api';
+	import { pct } from '$lib/format';
+	import ProbabilityChart from '$lib/components/ProbabilityChart.svelte';
+	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import type { Overview, PlanResult, TrackView } from '$lib/types';
+
+	type Goal = 'character' | 'weapon' | 'character_then_weapon' | 'chronicled';
+	const uid = $derived(page.params.uid ?? '');
+
+	let overview = $state<Overview | null>(null);
+	let goal = $state<Goal>('character');
+	let constellation = $state(0); // C0 = 1 copy
+	let refinement = $state(1); // R1 = 1 copy
+
+	let primogems = $state(0);
+	let fates = $state(0);
+	let starglitter = $state(0);
+	let income = $state<'f2p' | 'welkin' | 'custom'>('f2p');
+	let customDaily = $state(100);
+	let days = $state(0);
+	let extra = $state(0);
+
+	// Starting state, prefilled from the dashboard.
+	let charPity = $state(0);
+	let charGuaranteed = $state(false);
+	let radiance = $state(0);
+	let weaponPity = $state(0);
+	let weaponGuaranteed = $state(false);
+	let fatePoints = $state(0);
+	let chronPity = $state(0);
+	let chronFate = $state(0);
+	let assumptions = $state<string[]>([]);
+
+	let result = $state<PlanResult | null>(null);
+	let error = $state<string | null>(null);
+
+	const INCOME = { f2p: 90, welkin: 180 };
+	const daily = $derived(income === 'custom' ? customDaily : INCOME[income]);
+
+	function prefill(o: Overview) {
+		const find = (id: string) => o.tracks.find((t) => t.track === id) as TrackView | undefined;
+		const c = find('character');
+		const w = find('weapon');
+		const ch = find('chronicled');
+		const notes: string[] = [];
+		if (c) {
+			charPity = Math.min(89, c.pity5);
+			charGuaranteed = c.guarantee === 'yes';
+			if (c.guarantee === 'unknown')
+				notes.push('character guarantee is unknown, so we assume a 50/50');
+			if (c.radiance) {
+				radiance = c.radiance.value ?? c.radiance.possible[0];
+				if (c.radiance.value === null)
+					notes.push(`Capturing Radiance counter assumed ${radiance} (lowest possible)`);
+			}
+			days = Math.floor(c.banners[0]?.days_left ?? 0);
+		}
+		if (w) {
+			weaponPity = Math.min(79, w.pity5);
+			weaponGuaranteed = w.guarantee === 'yes';
+			fatePoints = w.fate_points ?? 0;
+		}
+		if (ch) {
+			chronPity = Math.min(89, ch.pity5);
+			chronFate = ch.fate_points ?? 0;
+		}
+		if (c && !c.pity5_exact) notes.push('character pity may be higher than shown');
+		assumptions = notes;
+	}
+
+	$effect(() => {
+		const current = uid;
+		api
+			.overview(current)
+			.then((o) => {
+				overview = o;
+				prefill(o);
+			})
+			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load your data.'));
+	});
+
+	// Recalculate on any change, debounced.
+	let debounce: ReturnType<typeof setTimeout>;
+	$effect(() => {
+		const body = {
+			goal,
+			copies: goal === 'chronicled' ? 1 : constellation + 1,
+			weapon_copies: refinement,
+			character_start: { pity: charPity, guaranteed: charGuaranteed, radiance },
+			weapon_start: { pity: weaponPity, guaranteed: weaponGuaranteed, fate_points: fatePoints },
+			chronicled_start: { pity: chronPity, guaranteed: false, fate_points: chronFate },
+			budget: {
+				primogems: Math.max(0, primogems || 0),
+				fates: Math.max(0, fates || 0),
+				starglitter: Math.max(0, starglitter || 0),
+				daily_primogems: Math.max(0, daily || 0),
+				days: Math.max(0, days || 0),
+				extra_primogems: Math.max(0, extra || 0)
+			}
+		};
+		clearTimeout(debounce);
+		debounce = setTimeout(async () => {
+			try {
+				result = await api.plan(body);
+				error = null;
+			} catch (e) {
+				error = e instanceof ApiError ? e.message : 'Could not calculate.';
+			}
+		}, 250);
+		return () => clearTimeout(debounce);
+	});
+
+	const charBanners = $derived(
+		overview?.tracks.find((t) => t.track === 'character')?.banners ?? []
+	);
+	const weaponBanner = $derived(overview?.tracks.find((t) => t.track === 'weapon')?.banners[0]);
+
+	const verdict = $derived.by(() => {
+		if (!result) return '';
+		const p = result.probability;
+		const need50 = result.pulls_for['50'];
+		if (p >= 0.99) return "You're set. Even bad luck won't stop you.";
+		if (p >= 0.9) return 'Very likely. You are in good shape.';
+		if (p >= 0.6) return 'Likely, but not certain.';
+		if (p >= 0.4) return "It's a coin flip.";
+		const more = Math.max(0, need50 - result.available_pulls);
+		return `Unlikely with this budget. About ${more} more pulls would get you to 50%.`;
+	});
+
+	const goals: { id: Goal; label: string }[] = [
+		{ id: 'character', label: 'Character' },
+		{ id: 'weapon', label: 'Weapon' },
+		{ id: 'character_then_weapon', label: 'Character + weapon' },
+		{ id: 'chronicled', label: 'Chronicled' }
+	];
+	const usesChar = $derived(goal === 'character' || goal === 'character_then_weapon');
+	const usesWeapon = $derived(goal === 'weapon' || goal === 'character_then_weapon');
+</script>
+
+<svelte:head><title>Planner · Paimon's Planner</title></svelte:head>
+
+<h1 class="text-3xl sm:text-4xl">Wish planner</h1>
+<p class="mt-1 text-sm text-night-400">
+	Your exact odds, from your current pity and what you'll have saved by banner end.
+</p>
+
+<div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+	<!-- Inputs -->
+	<div class="flex flex-col gap-5">
+		<section class="panel p-5">
+			<h2 class="mb-3 text-lg">What do you want?</h2>
+			<div class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-2 xl:grid-cols-4">
+				{#each goals as g (g.id)}
+					<button
+						class="rounded-xl border px-3 py-2 text-sm transition {goal === g.id
+							? 'border-gold-400/60 bg-gold-400/15 text-gold-200'
+							: 'border-night-600 text-night-300 hover:border-gold-400/30'}"
+						onclick={() => (goal = g.id)}>{g.label}</button
+					>
+				{/each}
+			</div>
+
+			{#if usesChar && charBanners.length}
+				<div class="mt-4 flex items-center gap-2">
+					{#each charBanners.flatMap((b) => b.featured5) as item (item.name)}
+						<ItemIcon name={item.name} icon={item.icon} rarity={5} size={36} round />
+					{/each}
+					<span class="text-xs text-night-400">on the current banners</span>
+				</div>
+			{/if}
+
+			<div class="mt-4 grid gap-4 sm:grid-cols-2">
+				{#if usesChar}
+					<label>
+						<span class="label">Constellation</span>
+						<select class="input" bind:value={constellation}>
+							{#each [0, 1, 2, 3, 4, 5, 6] as c (c)}
+								<option value={c}>C{c} ({c + 1} {c ? 'copies' : 'copy'})</option>
+							{/each}
+						</select>
+					</label>
+				{/if}
+				{#if usesWeapon}
+					<label>
+						<span class="label"
+							>Refinement {weaponBanner?.target ? `· ${weaponBanner.target}` : ''}</span
+						>
+						<select class="input" bind:value={refinement}>
+							{#each [1, 2, 3, 4, 5] as r (r)}<option value={r}>R{r}</option>{/each}
+						</select>
+					</label>
+				{/if}
+			</div>
+		</section>
+
+		<section class="panel p-5">
+			<h2 class="mb-3 text-lg">What you have</h2>
+			<div class="grid gap-4 sm:grid-cols-3">
+				<label
+					><span class="label">Primogems</span>
+					<input class="input" type="number" min="0" step="160" bind:value={primogems} /></label
+				>
+				<label
+					><span class="label">Intertwined Fates</span>
+					<input class="input" type="number" min="0" bind:value={fates} /></label
+				>
+				<label
+					><span class="label">Starglitter</span>
+					<input class="input" type="number" min="0" step="5" bind:value={starglitter} /></label
+				>
+			</div>
+			<div class="mt-4 grid gap-4 sm:grid-cols-3">
+				<label>
+					<span class="label">Daily income</span>
+					<select class="input" bind:value={income}>
+						<option value="f2p">Free-to-play (~90/day)</option>
+						<option value="welkin">With Welkin (~180/day)</option>
+						<option value="custom">Custom</option>
+					</select>
+				</label>
+				{#if income === 'custom'}
+					<label
+						><span class="label">Primogems / day</span>
+						<input class="input" type="number" min="0" bind:value={customDaily} /></label
+					>
+				{/if}
+				<label
+					><span class="label">Days left</span>
+					<input class="input" type="number" min="0" max="365" bind:value={days} /></label
+				>
+				<label
+					><span class="label">Extra primogems</span>
+					<input class="input" type="number" min="0" step="100" bind:value={extra} /></label
+				>
+			</div>
+			<p class="mt-3 text-xs text-night-400">
+				Daily income averages commissions, events and Abyss/Theater rewards. "Days left" defaults to
+				the time left on the current banner.
+			</p>
+		</section>
+
+		<details class="panel p-5">
+			<summary class="cursor-pointer text-sm text-gold-200">
+				Starting pity (from your history)
+			</summary>
+			<div class="mt-4 grid gap-4 sm:grid-cols-3">
+				{#if usesChar}
+					<label
+						><span class="label">Character pity</span>
+						<input class="input" type="number" min="0" max="89" bind:value={charPity} /></label
+					>
+					<label class="flex items-end gap-2 pb-2.5 text-sm">
+						<input type="checkbox" class="accent-gold-400" bind:checked={charGuaranteed} /> Guaranteed
+					</label>
+					<label
+						><span class="label">Radiance counter</span>
+						<select class="input" bind:value={radiance}>
+							{#each [0, 1, 2, 3] as v (v)}<option value={v}>{v}</option>{/each}
+						</select></label
+					>
+				{/if}
+				{#if usesWeapon}
+					<label
+						><span class="label">Weapon pity</span>
+						<input class="input" type="number" min="0" max="79" bind:value={weaponPity} /></label
+					>
+					<label class="flex items-end gap-2 pb-2.5 text-sm">
+						<input type="checkbox" class="accent-gold-400" bind:checked={weaponGuaranteed} /> Featured
+						guaranteed
+					</label>
+					<label
+						><span class="label">Fate points</span>
+						<select class="input" bind:value={fatePoints}>
+							<option value={0}>0</option><option value={1}>1</option>
+						</select></label
+					>
+				{/if}
+				{#if goal === 'chronicled'}
+					<label
+						><span class="label">Chronicled pity</span>
+						<input class="input" type="number" min="0" max="89" bind:value={chronPity} /></label
+					>
+					<label
+						><span class="label">Fate points</span>
+						<select class="input" bind:value={chronFate}>
+							<option value={0}>0</option><option value={1}>1</option>
+						</select></label
+					>
+				{/if}
+			</div>
+			{#if assumptions.length}
+				<p class="mt-3 text-xs text-night-400">Assumed: {assumptions.join('; ')}.</p>
+			{/if}
+		</details>
+	</div>
+
+	<!-- Result -->
+	<section class="panel flex flex-col p-6 lg:sticky lg:top-24 lg:self-start">
+		{#if error}
+			<p class="text-lost">{error}</p>
+		{:else if result}
+			<p class="text-xs font-semibold tracking-[0.25em] text-night-400 uppercase">Your chance</p>
+			<p class="font-display text-7xl leading-none text-gold-200 tabular-nums">
+				{pct(result.probability)}
+			</p>
+			<p class="mt-3 text-night-200">{verdict}</p>
+
+			<div class="mt-5 grid grid-cols-3 gap-3 text-center">
+				<div class="rounded-xl bg-night-800/70 px-3 py-3">
+					<p class="font-display text-2xl text-gold-200">{result.available_pulls}</p>
+					<p class="text-[11px] text-night-400">pulls you'll have</p>
+				</div>
+				<div class="rounded-xl bg-night-800/70 px-3 py-3">
+					<p class="font-display text-2xl text-gold-200">{result.pulls_for['50']}</p>
+					<p class="text-[11px] text-night-400">pulls for 50%</p>
+				</div>
+				<div class="rounded-xl bg-night-800/70 px-3 py-3">
+					<p class="font-display text-2xl text-gold-200">{result.pulls_for['90']}</p>
+					<p class="text-[11px] text-night-400">pulls for 90%</p>
+				</div>
+			</div>
+
+			<div class="mt-6">
+				<ProbabilityChart points={result.curve} marker={result.available_pulls} />
+			</div>
+			<p class="mt-3 text-xs text-night-400">
+				Worst case: {result.worst_case_pulls} pulls · average {Math.round(result.expected_pulls)}.
+				The dashed line is your budget.
+			</p>
+		{:else}
+			<div class="h-64 animate-pulse rounded-xl bg-night-800/50"></div>
+		{/if}
+	</section>
+</div>

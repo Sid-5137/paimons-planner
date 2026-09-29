@@ -17,8 +17,10 @@ from app.pity.planner import (
     Curve,
     TargetedStart,
     character_curve,
+    character_worst_case,
     sequential,
     targeted_curve,
+    targeted_worst_case,
 )
 from app.services.imports import import_uigf_file, run_api_import
 from app.settings import settings
@@ -270,14 +272,20 @@ def plan(body: PlanRequest):
     curve: Curve
     if body.goal == "character":
         curve = character_curve(body.copies, char)
+        worst = character_worst_case(body.copies, char)
     elif body.goal == "weapon":
         curve = targeted_curve(Track.WEAPON, body.weapon_copies, weapon)
+        worst = targeted_worst_case(Track.WEAPON, body.weapon_copies, weapon)
     elif body.goal == "chronicled":
         curve = targeted_curve(Track.CHRONICLED, body.copies, chron)
+        worst = targeted_worst_case(Track.CHRONICLED, body.copies, chron)
     else:
         curve = sequential(
             character_curve(body.copies, char),
             targeted_curve(Track.WEAPON, body.weapon_copies, weapon),
+        )
+        worst = character_worst_case(body.copies, char) + targeted_worst_case(
+            Track.WEAPON, body.weapon_copies, weapon
         )
 
     b = body.budget
@@ -294,7 +302,7 @@ def plan(body: PlanRequest):
         "available_pulls": pulls,
         "probability": curve.within(pulls),
         "expected_pulls": curve.expected,
-        "worst_case_pulls": horizon,
+        "worst_case_pulls": worst,
         "pulls_for": {str(q): curve.pulls_for(q / 100) for q in (25, 50, 75, 90, 99)},
         "curve": points,
     }
