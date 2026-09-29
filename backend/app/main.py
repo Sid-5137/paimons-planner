@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -14,6 +15,7 @@ from app.api.routes import router
 from app.gamedata.catalog import Catalog
 from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
+from app.services.scheduler import auto_sync_loop
 from app.settings import Settings, settings
 from app.sources.gacha_log import GachaLogClient, Throttle
 from app.sources.hoyolab import LoginFlows
@@ -37,9 +39,15 @@ def create_app(
         app.state.gacha_client = GachaLogClient(client, Throttle(cfg.hoyo_min_interval))
         app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
         app.state.login_flows = LoginFlows()
+        app.state.syncing = set()
+        auto_sync = None
+        if cfg.auto_sync_hours > 0:
+            auto_sync = asyncio.create_task(auto_sync_loop(app, cfg.auto_sync_hours))
         try:
             yield
         finally:
+            if auto_sync is not None:
+                auto_sync.cancel()
             if http is None:
                 await client.aclose()
 

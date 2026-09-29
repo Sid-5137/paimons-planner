@@ -14,6 +14,7 @@ from app.sources.common import ImportedWish
 
 from .models import (
     Account,
+    AccountStatus,
     BannerTarget,
     HoyolabLink,
     ImportRun,
@@ -86,7 +87,7 @@ def get_or_create_account(s: Session, profile_id: str, uid: str, region: str | N
 
 
 def delete_account(s: Session, account: Account) -> None:
-    for model in (WishRecord, BannerTarget, TrackSetting, RosterSnapshot):
+    for model in (WishRecord, BannerTarget, TrackSetting, RosterSnapshot, AccountStatus):
         s.exec(delete(model).where(model.account_id == account.id))
     s.exec(delete(ImportRun).where(ImportRun.account_id == account.id))
     s.delete(account)
@@ -282,3 +283,21 @@ def save_roster(s: Session, account_id: int, source: str, data: str) -> None:
 
 def get_roster(s: Session, account_id: int, source: str = "hoyolab") -> RosterSnapshot | None:
     return s.get(RosterSnapshot, (account_id, source))
+
+
+# --- Live status --------------------------------------------------------------------------
+
+
+def save_status(s: Session, account_id: int, data: str) -> None:
+    row = s.get(AccountStatus, account_id) or AccountStatus(account_id=account_id, data=data)
+    row.data, row.fetched_at = data, utcnow()
+    s.add(row)
+    s.commit()
+
+
+def get_status(s: Session, account_id: int) -> AccountStatus | None:
+    return s.get(AccountStatus, account_id)
+
+
+def all_links(s: Session) -> list[HoyolabLink]:
+    return list(s.exec(select(HoyolabLink)).all())

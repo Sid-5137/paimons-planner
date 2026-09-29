@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
-	import { pct } from '$lib/format';
+	import { dailyIncome, pct, timeAgo } from '$lib/format';
 	import ProbabilityChart from '$lib/components/ProbabilityChart.svelte';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
-	import type { Overview, PlanResult, TrackView } from '$lib/types';
+	import type { LiveStatus, Overview, PlanResult, TrackView } from '$lib/types';
 
 	type Goal = 'character' | 'weapon' | 'character_then_weapon' | 'chronicled';
 	const uid = $derived(page.params.uid ?? '');
@@ -17,7 +17,11 @@
 	let primogems = $state(0);
 	let fates = $state(0);
 	let starglitter = $state(0);
-	let income = $state<'f2p' | 'welkin' | 'custom'>('f2p');
+	let income = $state<'mine' | 'f2p' | 'welkin' | 'custom'>('f2p');
+	let myAvg = $state<number | null>(null);
+	let diary = $state<LiveStatus['diary'] | null>(null);
+	let earnedSince = $state<number | null>(null);
+	let savedAt = $state<string | null>(null);
 	let customDaily = $state(100);
 	let days = $state(0);
 	let extra = $state(0);
@@ -37,7 +41,66 @@
 	let error = $state<string | null>(null);
 
 	const INCOME = { f2p: 90, welkin: 180 };
-	const daily = $derived(income === 'custom' ? customDaily : INCOME[income]);
+	const daily = $derived(
+		income === 'custom' ? customDaily : income === 'mine' ? (myAvg ?? 0) : INCOME[income]
+	);
+
+	// Your balance can't be read from HoYoLAB, so remember what you typed and add what the
+	// traveler's diary says you've earned since.
+	interface SavedBalance {
+		primogems: number;
+		fates: number;
+		starglitter: number;
+		saved_at: string;
+		month: number | null;
+		month_total: number | null;
+	}
+	const balanceKey = (u: string) => `pp.balance.${u}`;
+
+	function readSaved(u: string): SavedBalance | null {
+		try {
+			const raw = localStorage.getItem(balanceKey(u));
+			return raw ? (JSON.parse(raw) as SavedBalance) : null;
+		} catch {
+			return null;
+		}
+	}
+
+	function saveBalance() {
+		try {
+			const b: SavedBalance = {
+				primogems: Math.max(0, primogems || 0),
+				fates: Math.max(0, fates || 0),
+				starglitter: Math.max(0, starglitter || 0),
+				saved_at: new Date().toISOString(),
+				month: diary?.month ?? null,
+				month_total: diary?.month_primogems ?? null
+			};
+			localStorage.setItem(balanceKey(uid), JSON.stringify(b));
+			savedAt = b.saved_at;
+		} catch {
+			/* private mode: nothing to remember */
+		}
+	}
+
+	function restoreBalance(u: string) {
+		const b = readSaved(u);
+		if (!b) return;
+		primogems = b.primogems;
+		fates = b.fates;
+		starglitter = b.starglitter;
+		savedAt = b.saved_at;
+		if (!diary || b.month_total === null || b.month === null || diary.month === null) return;
+		let earned: number | null = null;
+		if (b.month === diary.month) earned = diary.month_primogems - b.month_total;
+		else if ((b.month % 12) + 1 === diary.month)
+			earned = diary.last_month_primogems - b.month_total + diary.month_primogems;
+		if (earned && earned > 0) {
+			earnedSince = earned;
+			primogems += earned;
+			saveBalance(); // roll the baseline forward so it's never counted twice
+		}
+	}
 
 	function prefill(o: Overview) {
 		const find = (id: string) => o.tracks.find((t) => t.track === id) as TrackView | undefined;
@@ -72,11 +135,15 @@
 
 	$effect(() => {
 		const current = uid;
-		api
-			.overview(current)
-			.then((o) => {
+		Promise.all([api.overview(current), api.status(current).catch(() => null)])
+			.then(([o, st]) => {
 				overview = o;
 				prefill(o);
+				diary = st?.diary ?? null;
+				myAvg = dailyIncome(st?.diary);
+				// A first month is full of one-off rewards; only default to it with a full past month.
+				if (myAvg && (st?.diary?.last_month_primogems ?? 0) > 0) income = 'mine';
+				restoreBalance(current);
 			})
 			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load your data.'));
 	});
@@ -200,21 +267,48 @@
 			<div class="grid gap-4 sm:grid-cols-3">
 				<label
 					><span class="label">Primogems</span>
-					<input class="input" type="number" min="0" step="160" bind:value={primogems} /></label
+					<input
+						class="input"
+						type="number"
+						min="0"
+						step="160"
+						bind:value={primogems}
+						oninput={saveBalance}
+					/></label
 				>
 				<label
 					><span class="label">Intertwined Fates</span>
-					<input class="input" type="number" min="0" bind:value={fates} /></label
+					<input
+						class="input"
+						type="number"
+						min="0"
+						bind:value={fates}
+						oninput={saveBalance}
+					/></label
 				>
 				<label
 					><span class="label">Starglitter</span>
-					<input class="input" type="number" min="0" step="5" bind:value={starglitter} /></label
+					<input
+						class="input"
+						type="number"
+						min="0"
+						step="5"
+						bind:value={starglitter}
+						oninput={saveBalance}
+					/></label
 				>
 			</div>
 			<div class="mt-4 grid gap-4 sm:grid-cols-3">
 				<label>
 					<span class="label">Daily income</span>
 					<select class="input" bind:value={income}>
+						{#if myAvg}
+							<option value="mine"
+								>Your real average (~{myAvg}/day){diary?.last_month_primogems
+									? ''
+									: ', inflated by new-account rewards'}</option
+							>
+						{/if}
 						<option value="f2p">Free-to-play (~90/day)</option>
 						<option value="welkin">With Welkin (~180/day)</option>
 						<option value="custom">Custom</option>
@@ -239,6 +333,15 @@
 				Daily income averages commissions, events and Abyss/Theater rewards. "Days left" defaults to
 				the time left on the current banner.
 			</p>
+			{#if earnedSince}
+				<p class="mt-2 text-xs text-guaranteed">
+					Primogems include +{earnedSince.toLocaleString()} earned since you last entered them ({timeAgo(
+						savedAt
+					)}), from your HoYoLAB diary. Spending isn't tracked, so adjust if you spent some.
+				</p>
+			{:else if savedAt}
+				<p class="mt-2 text-xs text-night-400">Remembered from {timeAgo(savedAt)}.</p>
+			{/if}
 		</section>
 
 		<details class="panel p-5">

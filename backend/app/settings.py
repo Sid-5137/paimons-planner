@@ -20,6 +20,8 @@ class Settings:
     cors_origins: tuple[str, ...]
     # Minimum seconds between two requests to HoYoverse, shared by every import in the process.
     hoyo_min_interval: float
+    # Re-sync linked accounts this often while the app runs (0 turns auto-sync off).
+    auto_sync_hours: float
 
 
 def load_settings() -> Settings:
@@ -37,6 +39,7 @@ def load_settings() -> Settings:
             if o.strip()
         ),
         hoyo_min_interval=float(env("PP_HOYO_MIN_INTERVAL", "0.35")),
+        auto_sync_hours=float(env("PP_AUTO_SYNC_HOURS", "6")),
     )
 
 

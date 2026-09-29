@@ -91,6 +91,7 @@ async def run_link_sync(
     run_id: str,
     profile_id: str,
     link_id: int,
+    busy: set[int] | None = None,
 ) -> None:
     async def job() -> None:
         with Session(engine) as s:
@@ -159,6 +160,10 @@ async def run_link_sync(
                 except SourceError as exc:
                     problems.append(exc)
 
+            if hoyolab.can_fetch_roster(state["cookies"]):
+                _update_run(engine, run_id, stage=f"UID {uid}: reading resin and income")
+                await _save_status(engine, profile_id, uid, state["cookies"])
+
         with Session(engine) as s:
             link = s.get(HoyolabLink, link_id)
             if link is not None:
@@ -173,7 +178,42 @@ async def run_link_sync(
                 engine, run_id, error_code=problems[0].code, error_message=problems[0].message
             )
 
-    await run_job(engine, run_id, job)
+    if busy is not None:
+        if link_id in busy:
+            _update_run(engine, run_id, status="done", stage="Already syncing")
+            return
+        busy.add(link_id)
+    try:
+        await run_job(engine, run_id, job)
+    finally:
+        if busy is not None:
+            busy.discard(link_id)
+
+
+async def _save_status(engine: Engine, profile_id: str, uid: str, cookies: dict[str, str]) -> None:
+    try:
+        status = await hoyolab.fetch_status(cookies, uid)
+    except Exception as exc:  # noqa: BLE001  (status is a bonus; never fail a sync on it)
+        log.warning("Status fetch failed: %s", type(exc).__name__)
+        return
+    with Session(engine) as s:
+        account = repo.get_account(s, profile_id, uid)
+        if account is not None:
+            repo.save_status(s, account.id, json.dumps(status))
+
+
+async def refresh_status(engine: Engine, box: SecretBox, profile_id: str, uid: str) -> None:
+    """On-demand status refresh for a linked UID (resin changes by the minute)."""
+    with Session(engine) as s:
+        account = repo.get_account(s, profile_id, uid)
+        link = s.get(HoyolabLink, account.link_id) if account and account.link_id else None
+        if link is None:
+            return
+        try:
+            cookies = box.open(link.cookies_encrypted)
+        except ValueError:
+            return
+    await _save_status(engine, profile_id, uid, cookies)
 
 
 async def _roster_with_refresh(cookies: dict[str, str], uid: str, save) -> list[dict[str, Any]]:

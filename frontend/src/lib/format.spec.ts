@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { luckPhrase, outcomeLabel, pct, pityHint, shortDate, timeAgo, timeLeft } from './format';
+import {
+	dailyIncome,
+	luckPhrase,
+	outcomeLabel,
+	pct,
+	pityHint,
+	shortDate,
+	timeAgo,
+	timeLeft,
+	untilText
+} from './format';
 
 const char = { soft_pity5: 74, hard_pity5: 90 };
 
@@ -48,5 +58,20 @@ describe('time helpers', () => {
 	});
 	it('formats server-local dates without converting', () => {
 		expect(shortDate('2026-09-01 23:59:00')).toBe('Sep 1, 2026');
+	});
+});
+
+describe('live status helpers', () => {
+	it('formats countdowns', () => {
+		const now = new Date('2026-09-30T10:00:00Z');
+		expect(untilText('2026-09-30T13:12:00Z', now)).toBe('in 3h 12m');
+		expect(untilText('2026-09-30T10:25:00Z', now)).toBe('in 25m');
+		expect(untilText('2026-09-30T09:00:00Z', now)).toBe('now');
+	});
+	it('averages diary income over this and last month', () => {
+		const now = new Date(2026, 8, 30); // Sep 30; August has 31 days
+		expect(dailyIncome({ month_primogems: 3000, last_month_primogems: 3100 }, now)).toBe(100);
+		expect(dailyIncome({ month_primogems: 3000, last_month_primogems: 0 }, now)).toBe(100);
+		expect(dailyIncome(undefined, now)).toBeNull();
 	});
 });

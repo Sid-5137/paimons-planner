@@ -436,3 +436,64 @@ async def _maybe_await(value):
     if hasattr(value, "__await__"):
         return await value
     return value
+
+
+# --- Live status: real-time notes + traveler's diary --------------------------------------
+
+
+async def fetch_status(cookies: dict[str, str], uid: str) -> dict[str, Any]:
+    """Resin, commissions, realm currency etc. plus this month's primogem income.
+
+    Never flips HoYoLAB privacy switches for the user (autoauth=False); if notes are hidden
+    we say how to turn them on instead. Each half fails independently.
+    """
+    from datetime import UTC, datetime
+
+    client = make_client(cookies)
+    now = datetime.now(UTC)
+    out: dict[str, Any] = {"fetched_at": now.isoformat().replace("+00:00", "Z")}
+
+    def at(delta) -> str | None:
+        if delta is None:
+            return None
+        return (now + delta).isoformat().replace("+00:00", "Z")
+
+    try:
+        n = await client.get_genshin_notes(int(uid), autoauth=False)
+        out["notes"] = {
+            "resin": n.current_resin,
+            "max_resin": n.max_resin,
+            "resin_full_at": at(n.remaining_resin_recovery_time),
+            "commissions_done": n.completed_commissions,
+            "commissions_total": n.max_commissions,
+            "commission_reward_claimed": n.claimed_commission_reward,
+            "weekly_boss_discounts_left": n.remaining_resin_discounts,
+            "weekly_boss_discounts_max": n.max_resin_discounts,
+            "realm_currency": n.current_realm_currency,
+            "max_realm_currency": n.max_realm_currency,
+            "realm_full_at": at(n.remaining_realm_currency_recovery_time),
+            "expeditions_done": sum(1 for e in n.expeditions if e.finished),
+            "expeditions_active": len(n.expeditions),
+            "max_expeditions": n.max_expeditions,
+            "transformer_ready_at": at(n.remaining_transformer_recovery_time),
+        }
+    except genshin.errors.GenshinException as exc:
+        hidden = isinstance(exc, genshin.errors.DataNotPublic) or "not enabled" in str(exc)
+        out["notes_error"] = (
+            "Turn on 'Real-Time Notes' in HoYoLAB → Battle Chronicle → Settings to see resin "
+            "and commissions here."
+            if hidden
+            else friendly_error(exc).message
+        )
+    try:
+        d = await client.get_genshin_diary(int(uid))
+        out["diary"] = {
+            "month": getattr(d, "month", None),
+            "month_primogems": d.data.current_primogems,
+            "last_month_primogems": d.data.last_primogems,
+            "month_mora": d.data.current_mora,
+            "today_primogems": d.day_data.current_primogems,
+        }
+    except genshin.errors.GenshinException as exc:
+        out["diary_error"] = friendly_error(exc).message
+    return out

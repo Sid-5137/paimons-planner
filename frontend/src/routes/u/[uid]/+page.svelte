@@ -4,11 +4,13 @@
 	import { luckPhrase, pct, timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
 	import TrackCard from '$lib/components/TrackCard.svelte';
-	import type { Overview, TrackView } from '$lib/types';
+	import TodayCard from '$lib/components/TodayCard.svelte';
+	import type { LiveStatus, Overview, TrackView } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
 	let data = $state<Overview | null>(null);
 	let error = $state<string | null>(null);
+	let live = $state<LiveStatus | null>(null);
 
 	$effect(() => {
 		const current = uid;
@@ -19,6 +21,11 @@
 			.overview(current)
 			.then((o) => (data = o))
 			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load your data.'));
+		live = null;
+		api
+			.status(current)
+			.then((st) => (live = st.available ? st : null))
+			.catch(() => (live = null));
 	});
 
 	let syncing = $state(false);
@@ -33,6 +40,7 @@
 			const final = await waitForRun(id, (s) => (syncStage = s.stage));
 			if (final.status === 'error') error = final.error?.message ?? 'Sync failed.';
 			data = await api.overview(uid);
+			api.status(uid).then((st) => (live = st.available ? st : null));
 			await session.refresh();
 			syncStage = final.error && final.status === 'done' ? final.error.message : null;
 		} catch (e) {
@@ -106,6 +114,10 @@
 			<a href="/link" class="btn btn-ghost">Link account to auto-update</a>
 		{/if}
 	</section>
+
+	{#if live}
+		<TodayCard status={live} />
+	{/if}
 
 	{#if char?.stats && char.stats.five_count > 0}
 		<section class="parchment mb-6 grid grid-cols-2 gap-4 px-6 py-5 sm:grid-cols-4">

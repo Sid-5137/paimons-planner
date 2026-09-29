@@ -37,6 +37,7 @@ def client(tmp_path, fake):
         db_path=tmp_path / "test.db",
         frontend_dir=tmp_path / "no-frontend",
         hoyo_min_interval=0,
+        auto_sync_hours=0,
         mode="local",
     )
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake))

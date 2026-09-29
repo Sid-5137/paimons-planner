@@ -204,3 +204,35 @@ export interface Roster {
 	fetched_at: string;
 	characters: Character[];
 }
+
+export interface LiveStatus {
+	available: boolean;
+	linked: boolean;
+	fetched_at?: string;
+	notes?: {
+		resin: number;
+		max_resin: number;
+		resin_full_at: string | null;
+		commissions_done: number;
+		commissions_total: number;
+		commission_reward_claimed: boolean;
+		weekly_boss_discounts_left: number;
+		weekly_boss_discounts_max: number;
+		realm_currency: number;
+		max_realm_currency: number;
+		realm_full_at: string | null;
+		expeditions_done: number;
+		expeditions_active: number;
+		max_expeditions: number;
+		transformer_ready_at: string | null;
+	};
+	notes_error?: string;
+	diary?: {
+		month: number | null;
+		month_primogems: number;
+		last_month_primogems: number;
+		month_mora: number;
+		today_primogems: number;
+	};
+	diary_error?: string;
+}

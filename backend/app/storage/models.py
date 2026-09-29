@@ -98,6 +98,14 @@ class RosterSnapshot(SQLModel, table=True):
     data: str  # JSON
 
 
+class AccountStatus(SQLModel, table=True):
+    """Latest live status for a UID: real-time notes and traveler's diary (JSON)."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    fetched_at: datetime = Field(default_factory=utcnow)
+    data: str
+
+
 class TrackSetting(SQLModel, table=True):
     """What the user told us about state before their earliest imported wish."""
 

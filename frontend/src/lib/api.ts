@@ -1,5 +1,6 @@
 import type {
 	AccountSummary,
+	LiveStatus,
 	LinkInfo,
 	LoginResponse,
 	Roster,
@@ -125,7 +126,8 @@ export const api = {
 		request<{ status: 'linked'; link: LinkInfo }>('/api/link/cookies', json('POST', { cookies })),
 	syncLink: (id: number) => request<{ id: string }>(`/api/link/${id}/sync`, { method: 'POST' }),
 	unlink: (id: number) => request<void>(`/api/link/${id}`, { method: 'DELETE' }),
-	characters: (uid: string) => request<Roster>(`/api/accounts/${uid}/characters`)
+	characters: (uid: string) => request<Roster>(`/api/accounts/${uid}/characters`),
+	status: (uid: string) => request<LiveStatus>(`/api/accounts/${uid}/status`)
 };
 
 export async function downloadExport(uid: string): Promise<void> {

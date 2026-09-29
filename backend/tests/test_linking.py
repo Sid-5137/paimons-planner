@@ -234,7 +234,16 @@ def linked_client(client, monkeypatch):
 
     monkeypatch.setattr(hoyolab, "genshin_accounts", accounts)
     monkeypatch.setattr(hoyolab, "wish_authkey", authkey)
+
+    async def status(cookies, uid):
+        return {
+            "fetched_at": "2026-09-30T00:00:00Z",
+            "notes": {"resin": 120, "max_resin": 200, "commissions_done": 4},
+            "diary": {"month_primogems": 3200, "last_month_primogems": 9000},
+        }
+
     monkeypatch.setattr(hoyolab, "fetch_roster", roster)
+    monkeypatch.setattr(hoyolab, "fetch_status", status)
     return client
 
 
@@ -271,3 +280,44 @@ def test_cookie_link_sync_and_characters(linked_client):
 def test_bad_cookies_are_rejected(linked_client):
     r = linked_client.post("/api/link/cookies", json={"cookies": "_ga=1; foo=bar; baz=qux"})
     assert r.status_code == 400 and r.json()["code"] == "bad_cookies"
+
+
+def test_sync_stores_live_status_and_endpoint_serves_it(linked_client):
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
+    c.post(f"/api/link/{link['id']}/sync")
+    status = c.get(f"/api/accounts/{UID}/status", params={"refresh": "false"}).json()
+    assert status["available"] and status["linked"]
+    assert status["notes"]["resin"] == 120
+    assert status["diary"]["month_primogems"] == 3200
+
+
+def test_auto_sync_only_runs_due_links(linked_client):
+    from app.services.scheduler import sync_due_links
+
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    c.post("/api/link/cookies", json={"cookies": cookies})
+    app = c.app
+    assert c.portal.call(sync_due_links, app, 6.0) == 1  # never synced → due
+    assert c.get("/api/accounts").json()[0]["wish_count"] == 80
+    assert c.portal.call(sync_due_links, app, 6.0) == 0  # just synced → not due
+
+
+def test_status_never_changes_privacy_settings(monkeypatch):
+    calls = {}
+
+    class FakeClient:
+        async def get_genshin_notes(self, uid, *, autoauth=True):
+            calls["autoauth"] = autoauth
+            raise genshin.errors.DataNotPublic({"retcode": 10102, "message": "hidden"})
+
+        async def get_genshin_diary(self, uid):
+            raise genshin.errors.GenshinException({"retcode": -1, "message": "x"})
+
+    monkeypatch.setattr(hoyolab, "make_client", lambda *a, **k: FakeClient())
+    out = run(hoyolab.fetch_status({"ltoken_v2": "x", "ltuid_v2": "1"}, UID))
+    assert calls["autoauth"] is False
+    assert "Real-Time Notes" in out["notes_error"]
+    assert "diary_error" in out and "notes" not in out

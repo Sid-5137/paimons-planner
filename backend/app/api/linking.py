@@ -99,6 +99,8 @@ async def sync_link(
         box = linking.require_box(box)
     except SourceError as exc:
         return _error(exc)
+    if link_id in request.app.state.syncing:
+        return _error(SourceError("busy", "A sync for this account is already running."), 409)
     run = repo.create_import_run(session, profile.id, "hoyolab")
     background.add_task(
         linking.run_link_sync,
@@ -108,6 +110,7 @@ async def sync_link(
         run.id,
         profile.id,
         link_id,
+        request.app.state.syncing,
     )
     return {"id": run.id}
 
@@ -198,3 +201,32 @@ def characters(account: AccountDep, session: SessionDep, catalog: CatalogDep):
         "fetched_at": fetched.isoformat().replace("+00:00", "Z") + ("" if fetched.tzinfo else "Z"),
         "characters": [character_view(c, catalog) for c in roster],
     }
+
+
+# --- Live status --------------------------------------------------------------------------
+
+STATUS_MAX_AGE_SECONDS = 10 * 60
+
+
+@router.get("/accounts/{uid}/status")
+async def account_status(
+    account: AccountDep, session: SessionDep, request: Request, refresh: bool = True
+):
+    """Resin, commissions and this month's primogem income. Refreshed when older than 10 min."""
+    from datetime import UTC, datetime
+
+    row = repo.get_status(session, account.id)
+    fetched = row.fetched_at if row else None
+    if fetched is not None and fetched.tzinfo is None:
+        fetched = fetched.replace(tzinfo=UTC)
+    stale = (
+        fetched is None or (datetime.now(UTC) - fetched).total_seconds() > STATUS_MAX_AGE_SECONDS
+    )
+    box = request.app.state.secret_box
+    if refresh and stale and account.link_id and box is not None:
+        await linking.refresh_status(get_engine(), box, account.profile_id, account.uid)
+        session.expire_all()
+        row = repo.get_status(session, account.id)
+    if row is None:
+        return {"available": False, "linked": account.link_id is not None}
+    return {"available": True, "linked": account.link_id is not None, **json.loads(row.data)}

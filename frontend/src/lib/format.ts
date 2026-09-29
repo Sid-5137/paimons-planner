@@ -118,3 +118,26 @@ export const elementColor: Record<string, string> = {
 	Cryo: 'var(--color-cryo)',
 	Geo: 'var(--color-geo)'
 };
+
+/** "in 3h 12m" / "in 25m" / "now" for an ISO time. */
+export function untilText(iso: string | null | undefined, now: Date = new Date()): string {
+	if (!iso) return '';
+	const minutes = Math.round((new Date(iso).getTime() - now.getTime()) / 60000);
+	if (minutes <= 0) return 'now';
+	const h = Math.floor(minutes / 60);
+	const m = minutes % 60;
+	return h ? `in ${h}h ${m}m` : `in ${m}m`;
+}
+
+/** Average primogems per day from the diary: this month so far plus all of last month. */
+export function dailyIncome(
+	diary: { month_primogems: number; last_month_primogems: number } | undefined,
+	now: Date = new Date()
+): number | null {
+	if (!diary) return null;
+	const day = now.getDate();
+	const daysLastMonth = new Date(now.getFullYear(), now.getMonth(), 0).getDate();
+	const total = diary.month_primogems + diary.last_month_primogems;
+	const days = day + (diary.last_month_primogems > 0 ? daysLastMonth : 0);
+	return days > 0 ? Math.round(total / days) : null;
+}
