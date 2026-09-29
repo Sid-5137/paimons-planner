@@ -84,6 +84,8 @@ class Catalog:
     banners: list[BannerSpec] = field(default_factory=list)
     items: dict[str, Item] = field(default_factory=dict)
     profiles: dict[str, Profile] = field(default_factory=dict)
+    party_rules: dict[str, list] = field(default_factory=dict)
+    support_value: dict[str, int] = field(default_factory=dict)
 
     def profile_for(self, name: str, element: str) -> Profile:
         """Our curated profile if we have one, else one derived from game-data facts."""
@@ -137,7 +139,16 @@ class Catalog:
             name: profile_from_yaml(data)
             for name, data in (_read_yaml(data_dir / "profiles.yaml") or {}).items()
         }
-        return cls(standard=standard, banners=banners, items=items, profiles=profiles)
+        rules = _read_yaml(data_dir / "party_rules.yaml") or {}
+        support = rules.pop("support_value", {}) or {}
+        return cls(
+            standard=standard,
+            banners=banners,
+            items=items,
+            profiles=profiles,
+            party_rules=rules,
+            support_value=support,
+        )
 
     @cached_property
     def by_id(self) -> dict[str, Item]:

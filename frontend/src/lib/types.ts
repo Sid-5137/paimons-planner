@@ -259,3 +259,48 @@ export interface LiveStatus {
 	};
 	diary_error?: string;
 }
+
+export interface TeamMemberRef {
+	name: string;
+	icon: string | null;
+	element: string | null;
+	rarity: number;
+	owned: boolean;
+}
+
+export interface TeamView {
+	members: TeamMemberRef[];
+	score: number;
+	label: string;
+	pros: string[];
+	cons: string[];
+}
+
+export interface Addition extends TeamMemberRef {
+	delta: number;
+	replaces: string[];
+	on_banner: boolean;
+	after: TeamView;
+}
+
+export interface TeamsResponse {
+	fetched_at: string;
+	teams: TeamView[];
+	best_additions: Addition[];
+	current_banner: Addition[];
+	banner_pair: { names: string[]; delta: number; replaces: string[]; after: TeamView } | null;
+}
+
+export interface WhatIf {
+	before: TeamView | null;
+	after: TeamView | null;
+	delta: number;
+	replaces: string[];
+}
+
+export interface CatalogCharacter {
+	name: string;
+	element: string | null;
+	rarity: number;
+	icon: string | null;
+}

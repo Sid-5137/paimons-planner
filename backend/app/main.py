@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.linking import router as linking_router
 from app.api.routes import router
+from app.api.teams import router as teams_router
 from app.gamedata.catalog import Catalog
 from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
@@ -60,6 +61,7 @@ def create_app(
     )
     app.include_router(router)
     app.include_router(linking_router)
+    app.include_router(teams_router)
     _mount_frontend(app, cfg.frontend_dir)
     return app
 

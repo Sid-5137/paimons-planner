@@ -321,3 +321,17 @@ def test_status_never_changes_privacy_settings(monkeypatch):
     assert calls["autoauth"] is False
     assert "Real-Time Notes" in out["notes_error"]
     assert "diary_error" in out and "notes" not in out
+
+
+def test_teams_endpoints_respond(linked_client):
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
+    c.post(f"/api/link/{link['id']}/sync")
+    teams = c.get(f"/api/accounts/{UID}/teams").json()
+    assert teams["teams"] == []  # one character can't make a team
+    assert set(teams) >= {"teams", "best_additions", "current_banner", "banner_pair"}
+    w = c.get(f"/api/accounts/{UID}/teams/whatif", params={"names": ["Bennett"]}).json()
+    assert w["after"] is None
+    chars = c.get("/api/catalog/characters").json()
+    assert any(ch["name"] == "Furina" for ch in chars)

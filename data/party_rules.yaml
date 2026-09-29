@@ -1,0 +1,102 @@
+# Team rules we add by hand, on top of the facts extracted from each character's own game
+# text (items.yaml → kit.team: Moonsign, Nightsoul, Lunar/Stellar converters and needs).
+# Written in our own words from the kits' mechanics. The engine is backend/app/recommend/teams.py.
+#
+# kinds:
+#   needs_swirl_partner          Anemo kit that needs Pyro/Hydro/Electro/Cryo teammates to swirl
+#   needs_healer                 kit needs teammates' HP to change
+#   only_elements                kit's key effect needs every teammate to be one of `elements`
+#   needs_elements               wants at least `at_least` teammates of any of `elements`
+#   element_count                bonus with at least `at_least` members of `element` (self included)
+#   any                          satisfied if any of `rules` is
+
+Sucrose:
+  - {kind: needs_swirl_partner}
+Kaedehara Kazuha:
+  - {kind: needs_swirl_partner}
+Venti:
+  - {kind: needs_swirl_partner}
+Yumemizuki Mizuki:
+  - {kind: needs_swirl_partner}
+Lynette:
+  - {kind: needs_swirl_partner}
+Shikanoin Heizou:
+  - {kind: needs_swirl_partner}
+Sayu:
+  - {kind: needs_swirl_partner}
+Ifa:
+  - {kind: needs_swirl_partner}
+Vesna:
+  - {kind: needs_elements, elements: [Cryo], at_least: 1,
+     reason: "Vesna turns Cryo Swirl into Stellar Swirl, so she wants a Cryo teammate."}
+
+Furina:
+  - {kind: needs_healer,
+     reason: "Furina's Fanfare builds when teammates' HP goes up and down; pair her with a healer."}
+
+Chevreuse:
+  - {kind: only_elements, elements: [Pyro, Electro],
+     reason: "Chevreuse's big buff needs a team of only Pyro and Electro characters."}
+Nilou:
+  - {kind: only_elements, elements: [Hydro, Dendro],
+     reason: "Nilou's Bountiful Cores need a team of only Hydro and Dendro characters."}
+Gorou:
+  - {kind: element_count, element: Geo, at_least: 3,
+     reason: "Gorou's buffs grow with the number of Geo teammates."}
+
+Varka:
+  - kind: any
+    reason: "Varka wants two Anemo characters, or a pair of the same element among Pyro, Hydro, Electro or Cryo."
+    rules:
+      - {kind: element_count, element: Anemo, at_least: 2}
+      - {kind: element_count, element: Pyro, at_least: 2}
+      - {kind: element_count, element: Hydro, at_least: 2}
+      - {kind: element_count, element: Electro, at_least: 2}
+      - {kind: element_count, element: Cryo, at_least: 2}
+Zibai:
+  - {kind: needs_elements, elements: [Geo, Hydro], at_least: 1,
+     reason: "Zibai gains DEF from Geo teammates and Elemental Mastery from Hydro teammates."}
+Chasca:
+  - {kind: needs_elements, elements: [Pyro, Hydro, Electro, Cryo], at_least: 2,
+     reason: "Chasca's special shots take the elements of Pyro, Hydro, Electro and Cryo teammates."}
+Xilonen:
+  - {kind: needs_elements, elements: [Pyro, Hydro, Electro, Cryo], at_least: 2,
+     reason: "Xilonen's Source Samples shred the elements of her Pyro, Hydro, Electro and Cryo teammates."}
+
+# How much a character raises the team's damage or safety when built, 0–10 (our estimate).
+# Characters not listed get 3.
+support_value:
+  Bennett: 10
+  Furina: 10
+  Kaedehara Kazuha: 9
+  Xilonen: 9
+  Citlali: 9
+  Xianyun: 8
+  Faruzan: 8
+  Shenhe: 8
+  Venti: 8
+  Mona: 7
+  Yelan: 7
+  Nahida: 7
+  Nilou: 7
+  Chevreuse: 7
+  Sucrose: 6
+  Zhongli: 6
+  Xingqiu: 6
+  Yun Jin: 6
+  Gorou: 6
+  Kujou Sara: 6
+  Yumemizuki Mizuki: 5
+  Kuki Shinobu: 5
+  Lynette: 4
+  Lisa: 4
+  Layla: 3
+  Diona: 3
+  Barbara: 3
+  Noelle: 3
+  Amber: 3
+  Xiangling: 3
+  Traveler: 3
+  Kaeya: 2
+  Diluc: 1
+  Razor: 1

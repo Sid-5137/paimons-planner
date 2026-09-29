@@ -1,5 +1,8 @@
 import type {
 	AccountSummary,
+	CatalogCharacter,
+	TeamsResponse,
+	WhatIf,
 	LiveStatus,
 	LinkInfo,
 	LoginResponse,
@@ -127,7 +130,13 @@ export const api = {
 	syncLink: (id: number) => request<{ id: string }>(`/api/link/${id}/sync`, { method: 'POST' }),
 	unlink: (id: number) => request<void>(`/api/link/${id}`, { method: 'DELETE' }),
 	characters: (uid: string) => request<Roster>(`/api/accounts/${uid}/characters`),
-	status: (uid: string) => request<LiveStatus>(`/api/accounts/${uid}/status`)
+	status: (uid: string) => request<LiveStatus>(`/api/accounts/${uid}/status`),
+	teams: (uid: string) => request<TeamsResponse>(`/api/accounts/${uid}/teams`),
+	whatIf: (uid: string, names: string[]) =>
+		request<WhatIf>(
+			`/api/accounts/${uid}/teams/whatif?${names.map((n) => `names=${encodeURIComponent(n)}`).join('&')}`
+		),
+	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters')
 };
 
 export async function downloadExport(uid: string): Promise<void> {

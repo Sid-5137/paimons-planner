@@ -18,6 +18,7 @@ Hand-maintained corrections live in data/banner_patches.yaml and are applied las
 
 from __future__ import annotations
 
+import re
 import sys
 import time
 from datetime import UTC, datetime, timedelta
@@ -99,6 +100,72 @@ def _scaling_of(fmt: str) -> list[str]:
     return found
 
 
+_TAGS = re.compile(r"<[^>]+>|\{LINK#[^}]*\}|\{/LINK\}")
+# Reaction a converter works on → the special reaction it becomes.
+_BASE = r"(Electro-Charged|Bloom|Hydro Crystallize|Cryo Swirl|Superconduct)"
+_TARGET = r"(Lunar-\w+|Stellar[- ]\w+)"
+_CONVERSIONS = (
+    # "When a party member triggers an Electro-Charged reaction, it will be converted into ..."
+    re.compile(
+        rf"triggers? (?:an? )?{_BASE}(?: or (?:a )?{_BASE})?(?: reactions?)?, it "
+        rf"(?:will be converted into the|will be changed to a|becomes a) {_TARGET}"
+    ),
+    # "When a Bloom reaction is triggered by a party member, it will be converted into ..."
+    re.compile(
+        rf"When an? {_BASE} reaction is triggered by a party member, it will be converted "
+        rf"into the {_TARGET}()"
+    ),
+)
+_SPECIAL = re.compile(r"(Lunar-(?:Charged|Bloom|Crystallize)|Stellar Swirl|Stellar-Conduct)")
+
+
+def team_facts(avatar: dict) -> dict:
+    """Party-level mechanics stated in the character's own passive and skill text.
+
+    See docs/research/team-mechanics.md. Only facts; how much they matter is up to
+    backend/app/recommend/teams.py.
+    """
+    depot = avatar.get("SkillDepot") or {}
+    parts = [t.get("Description", "") for t in depot.get("Inherents") or []]
+    parts += [t.get("Description", "") for t in (depot.get("Skills") or [])]
+    parts.append((depot.get("EnergySkill") or {}).get("Description", ""))
+    text = _TAGS.sub("", " ".join(parts))
+    enables: set[str] = set()
+    for pattern in _CONVERSIONS:
+        for m in pattern.finditer(text):
+            groups = [g for g in m.groups() if g]
+            target = next(g for g in groups if g.startswith(("Lunar", "Stellar")))
+            if target.startswith("Stellar"):
+                # A Stellar converter handles each base reaction it names.
+                enables.update(
+                    "Stellar-Swirl" if src == "Cryo Swirl" else "Stellar-Conduct"
+                    for src in groups
+                    if src in ("Cryo Swirl", "Superconduct")
+                )
+            else:
+                enables.add(target)
+    if avatar.get("Name") == "Columbina":
+        enables.update({"Lunar-Charged", "Lunar-Bloom", "Lunar-Crystallize"})
+    mentions: dict[str, int] = {}
+    for m in _SPECIAL.finditer(text):
+        key = m.group(1).replace("Stellar Swirl", "Stellar-Swirl")
+        mentions[key] = mentions.get(key, 0) + 1
+    related = sorted(r for r, n in mentions.items() if n >= 2 and r not in enables)
+    # Kits released with these reactions (6.0+) depend on them; older kits were only
+    # updated to work with them.
+    built_for_them = (avatar.get("BeginTime") or "") >= "2025-09-10"
+    return {
+        "moonsign": "party's Moonsign will increase by 1 level" in text,
+        "ascendant_gleam": "Ascendant Gleam" in text,
+        "nightsoul": "Nightsoul's Blessing" in text,
+        "enables": sorted(enables),
+        "wants_reactions": related if built_for_them else [],
+        "works_with_reactions": [] if built_for_them else related,
+        "hexerei_member": (avatar.get("FetterInfo") or {}).get("Native") == "Hexenzirkel",
+        "wants_hexerei": "Hexerei character" in text,
+    }
+
+
 def kit_facts(avatar: dict, promotes: dict[int, dict]) -> dict:
     """Facts derived from game data: what the kit scales on, burst cost, healing, shields."""
     depot = avatar.get("SkillDepot") or {}
@@ -142,6 +209,7 @@ def kit_facts(avatar: dict, promotes: dict[int, dict]) -> dict:
         "heals": heals,
         "shields": shields,
         "ascension_stat": ascension,
+        "team": team_facts(avatar),
         "talent_names": {
             "normal": skills[0]["Name"] if skills else None,
             "skill": skills[1]["Name"] if len(skills) > 1 else None,

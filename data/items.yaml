@@ -20,6 +20,15 @@
     heals: false
     shields: false
     ascension_stat: geo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Favonius Bladework - Weiss
       skill: 'Abiogenesis: Solar Isotoma'
@@ -42,6 +51,15 @@
     heals: false
     shields: false
     ascension_stat: dendro_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Abductive Reasoning
       skill: 'Universality: An Elaboration on Form'
@@ -63,6 +81,15 @@
     heals: false
     shields: false
     ascension_stat: cryo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Rapid Fire
       skill: Frozen Wilds
@@ -84,6 +111,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Fight Club Legend
       skill: 'Masatsu Zetsugi: Akaushi Burst!'
@@ -105,6 +141,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Invitation to a Beheading
       skill: All Is Ash
@@ -127,6 +172,15 @@
     heals: true
     shields: true
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: The Classics of Acupuncture
       skill: Universal Diagnosis
@@ -148,6 +202,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Phantom Feather Flurry
       skill: Spirit Reins, Shadow Hunt
@@ -170,6 +233,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Weaving Blade
       skill: Fluttering Hasode
@@ -192,6 +264,15 @@
     heals: false
     shields: true
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Shadow-Stealing Spirit Vessel
       skill: Dawnfrost Darkstar
@@ -213,6 +294,15 @@
     heals: true
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Oath of Hunting Shadows
       skill: Hunter's Vigil
@@ -234,6 +324,18 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables:
+      - Lunar-Bloom
+      - Lunar-Charged
+      - Lunar-Crystallize
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Moondew Cascade
       skill: Eternal Tides
@@ -255,6 +357,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Invoker's Spear
       skill: 'Secret Rite: Chasmic Soulfarer'
@@ -277,6 +388,15 @@
     heals: false
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Sandstorm Assault
       skill: Molten Inferno
@@ -298,6 +418,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Tempered Sword
       skill: Searing Onslaught
@@ -319,6 +448,15 @@
     heals: true
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: true
+      wants_hexerei: false
     talent_names:
       normal: Radiant Wingslash
       skill: 'Binary Form: Convergence and Division'
@@ -340,6 +478,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Shadow-Hunting Spear (Custom)
       skill: Fragrance Extraction
@@ -361,6 +508,15 @@
     heals: true
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Kitchen Skills
       skill: Low-Temperature Cooking
@@ -382,6 +538,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Favonius Bladework - Edel
       skill: Icetide Vortex
@@ -403,6 +568,16 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables:
+      - Lunar-Charged
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Pocztowy Demonspear
       skill: 'Ancient Rite: Arcane Light'
@@ -424,6 +599,15 @@
     heals: true
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Soloist's Solicitation
       skill: Salon Solitaire
@@ -445,6 +629,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Liutian Archery
       skill: Trail of the Qilin
@@ -467,6 +660,15 @@
     heals: true
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Secret Spear of Wangsheng
       skill: Guide to Afterlife
@@ -488,6 +690,16 @@
     heals: false
     shields: true
     ascension_stat: crit_rate
+    team:
+      moonsign: true
+      ascendant_gleam: false
+      nightsoul: false
+      enables:
+      - Lunar-Charged
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Cyclonic Duster
       skill: 'Cleaning Mode: Carrier Frequency'
@@ -509,6 +721,15 @@
     heals: true
     shields: false
     ascension_stat: healing_bonus
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Favonius Bladework
       skill: Gale Blade
@@ -530,6 +751,15 @@
     heals: false
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Garyuu Bladework
       skill: Chihayaburu
@@ -551,6 +781,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: 'Kamisato Art: Kabuki'
       skill: 'Kamisato Art: Hyouka'
@@ -572,6 +811,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: 'Kamisato Art: Marobashi'
       skill: 'Kamisato Art: Kyouka'
@@ -593,6 +841,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Yunlai Swordsmanship
       skill: Stellar Restoration
@@ -614,6 +871,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Nightsun Style
       skill: 'Canopy Hunter: Riding High'
@@ -635,6 +901,15 @@
     heals: false
     shields: false
     ascension_stat: pyro_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Kaboom!
       skill: Jumpy Dumpty
@@ -657,6 +932,16 @@
     heals: false
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables:
+      - Lunar-Bloom
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Peregrination of Linnunrata
       skill: 'Runo: Dawnless Rest of Karsikko'
@@ -678,6 +963,16 @@
     heals: true
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables:
+      - Lunar-Crystallize
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Capture Protocol
       skill: 'Countermeasure: Lumi''s Battle Cry!'
@@ -699,6 +994,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Spear of Favonius — Broken Oath
       skill: Unforeseen Strike
@@ -720,6 +1024,15 @@
     heals: true
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Card Force Translocation
       skill: Bewildering Lights
@@ -741,6 +1054,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Flames Weave Life
       skill: The Named Moment
@@ -762,6 +1084,15 @@
     heals: false
     shields: false
     ascension_stat: energy_recharge
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Ripple of Fate
       skill: Mirror Reflection of Doom
@@ -783,6 +1114,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Cooling Treatment
       skill: Surfshark Wavebreaker
@@ -805,6 +1145,15 @@
     heals: false
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Akara
       skill: All Schemes to Know
@@ -826,6 +1175,16 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions:
+      - Lunar-Crystallize
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Blunt Refusal
       skill: Ceremonial Crystalshot
@@ -848,6 +1207,16 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables:
+      - Lunar-Bloom
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Striking Serpent
       skill: 'Senet Strategy: Dance of a Thousand Nights'
@@ -870,6 +1239,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: As Water Seeks Equilibrium
       skill: O Tears, I Shall Repay
@@ -891,6 +1269,15 @@
     heals: false
     shields: true
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: true
+      wants_hexerei: true
     talent_names:
       normal: Allegoria
       skill: 'Revelation: Uncreated Light'
@@ -912,6 +1299,15 @@
     heals: false
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Dance of Samser
       skill: Dance of Haftkarsvar
@@ -933,6 +1329,17 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables:
+      - Stellar-Conduct
+      - Stellar-Swirl
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Snow Swan Variation
       skill: 'Adagio: Phantom Night Dancers'
@@ -954,6 +1361,15 @@
     heals: true
     shields: false
     ascension_stat: healing_bonus
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Ancient Sword Art
       skill: 'Adeptus Art: Herald of Frost'
@@ -975,6 +1391,15 @@
     heals: false
     shields: false
     ascension_stat: energy_recharge
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Origin
       skill: 'Transcendence: Baleful Omen'
@@ -996,6 +1421,17 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables:
+      - Stellar-Conduct
+      - Stellar-Swirl
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: 'Formule Phenomenale: Self-Evident Proposition'
       skill: 'Formule Phenomenale: Differential Analysis'
@@ -1018,6 +1454,15 @@
     heals: true
     shields: false
     ascension_stat: hydro_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: The Shape of Water
       skill: Kurage's Oath
@@ -1039,6 +1484,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Dawnstar Piercer
       skill: Spring Spirit Summoning
@@ -1060,6 +1514,15 @@
     heals: true
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Targeted Treatment
       skill: Rebound Hydrotherapy
@@ -1081,6 +1544,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: 'Havoc: Sunder'
       skill: 'Havoc: Warp'
@@ -1102,6 +1574,15 @@
     heals: false
     shields: false
     ascension_stat: hydro_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Cutting Torrent
       skill: 'Foul Legacy: Raging Tide'
@@ -1123,6 +1604,15 @@
     heals: false
     shields: false
     ascension_stat: dendro_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Khanda Barrier-Buster
       skill: Vijnana-Phala Mine
@@ -1144,6 +1634,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: By the Horns
       skill: Riding the Night-Rainbow
@@ -1165,6 +1664,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: 'Favonius Bladework: Dancing Radiance'
       skill: Windbound Execution
@@ -1186,6 +1694,15 @@
     heals: false
     shields: false
     ascension_stat: energy_recharge
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Divine Marksmanship
       skill: Skyward Sonnet
@@ -1207,6 +1724,16 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables:
+      - Stellar-Swirl
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Vila Blade Dance
       skill: The Art of Victory
@@ -1228,6 +1755,16 @@
     heals: true
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions:
+      - Stellar-Swirl
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Psyshkhwe Arietta
       skill: 'Rechitativ: Sonorous Dawn'
@@ -1249,6 +1786,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Yuuban Meigen
       skill: 'Hanega: Song of the Wind'
@@ -1270,6 +1816,15 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Forceful Fists of Frost
       skill: Icefang Rush
@@ -1291,6 +1846,15 @@
     heals: true
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Word of Wind and Flower
       skill: White Clouds at Dawn
@@ -1312,6 +1876,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Whirlwind Thrust
       skill: Lemniscatic Wind Cycling
@@ -1333,6 +1906,15 @@
     heals: true
     shields: false
     ascension_stat: def_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Ehecatl's Roar
       skill: Yohual's Scratch
@@ -1354,6 +1936,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Spiritfox Sin-Eater
       skill: 'Yakan Evocation: Sesshou Sakura'
@@ -1375,6 +1966,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Stealthy Bowshot
       skill: Lingering Lifeline
@@ -1396,6 +1996,15 @@
     heals: false
     shields: false
     ascension_stat: crit_rate
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Firework Flare-Up
       skill: Niwabi Fire-Dance
@@ -1418,6 +2027,16 @@
     heals: true
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions:
+      - Stellar-Swirl
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Pure Heart, Pure Dreams
       skill: Aisa Utamakura Pilgrimage
@@ -1440,6 +2059,15 @@
     heals: false
     shields: true
     ascension_stat: geo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Rain of Stone
       skill: Dominus Lapidis
@@ -1461,6 +2089,16 @@
     heals: false
     shields: false
     ascension_stat: crit_dmg
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables:
+      - Lunar-Crystallize
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Golden Blade's Petaled Touch
       skill: Heaven and Earth Made Manifest
@@ -1482,6 +2120,15 @@
     heals: false
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Bish-Bash-Bosh Repair
       skill: Musecatcher
@@ -1503,6 +2150,16 @@
     heals: false
     shields: false
     ascension_stat: energy_recharge
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions:
+      - Stellar-Conduct
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Skirmishing Spear
       skill: Thunderbolt Strike
@@ -1524,6 +2181,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Sharpshooter
       skill: Explosive Puppet
@@ -1546,6 +2212,15 @@
     heals: true
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Whisper of Water
       skill: Let the Show Begin♪
@@ -1568,6 +2243,15 @@
     heals: false
     shields: true
     ascension_stat: electro_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Oceanborne
       skill: Tidecaller
@@ -1590,6 +2274,15 @@
     heals: true
     shields: false
     ascension_stat: energy_recharge
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Strike of Fortune
       skill: Passion Overload
@@ -1611,6 +2304,15 @@
     heals: false
     shields: true
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Gleaming Spear - Guardian Stance
       skill: 'Sacred Rite: Heron''s Sanctum'
@@ -1632,6 +2334,15 @@
     heals: true
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Cool-Color Capture
       skill: 'Framing: Freezing Point Composition'
@@ -1654,6 +2365,15 @@
     heals: true
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Line Bayonet Thrust EX
       skill: Short-Range Rapid Interdiction Fire
@@ -1675,6 +2395,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Demonbane
       skill: 'Spirit Blade: Chonghua''s Layered Frost'
@@ -1696,6 +2425,16 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions:
+      - Lunar-Bloom
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Supplicant's Bowmanship
       skill: Floral Brush
@@ -1718,6 +2457,15 @@
     heals: false
     shields: true
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Favonius Bladework - Ritual
       skill: Immersive Ordinance
@@ -1740,6 +2488,15 @@
     heals: true
     shields: true
     ascension_stat: cryo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Kätzlein Style
       skill: Icy Paws
@@ -1762,6 +2519,15 @@
     heals: true
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Marvelous Sword-Dance (Modified)
       skill: 'Spirit-Warding Lamp: Troubleshooter Cannon'
@@ -1783,6 +2549,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Parthian Shot
       skill: Wind Realm of Nasamjnin
@@ -1804,6 +2579,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Bolts of Downfall
       skill: Nightrider
@@ -1825,6 +2609,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Flowing Eddies
       skill: Pressurized Floe
@@ -1847,6 +2640,15 @@
     heals: true
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Stellar Rend
       skill: Bestial Ascent
@@ -1869,6 +2671,15 @@
     heals: false
     shields: false
     ascension_stat: geo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Ripping Fang Fletching
       skill: Inuzaka All-Round Defense
@@ -1890,6 +2701,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Weighted Spike
       skill: Thunderbolt Rush
@@ -1912,6 +2732,15 @@
     heals: true
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Rite of Dispelling Winds
       skill: Airborne Disease Prevention
@@ -1934,6 +2763,16 @@
     heals: false
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables: []
+      wants_reactions:
+      - Lunar-Crystallize
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Oathkeeper's Spear
       skill: Dawnbearing Songbird
@@ -1955,6 +2794,15 @@
     heals: true
     shields: false
     ascension_stat: healing_bonus
+    team:
+      moonsign: true
+      ascendant_gleam: true
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Strike While the Arrow's Hot
       skill: 'Savvy Strategy: Splitting the Spoils'
@@ -1976,6 +2824,15 @@
     heals: false
     shields: false
     ascension_stat: geo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Cragbiter
       skill: Go, Go Turbo Twirly!
@@ -1997,6 +2854,15 @@
     heals: false
     shields: false
     ascension_stat: energy_recharge
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Ceremonial Bladework
       skill: Frostgnaw
@@ -2018,6 +2884,15 @@
     heals: false
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Schematic Setup
       skill: Artistic Ingenuity
@@ -2040,6 +2915,15 @@
     heals: false
     shields: true
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Boxcutter
       skill: Meow-teor Kick
@@ -2061,6 +2945,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Tengu Bowmanship
       skill: Tengu Stormcall
@@ -2083,6 +2976,15 @@
     heals: true
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Shinobu's Shadowsword
       skill: Sanctifying Ring
@@ -2104,6 +3006,15 @@
     heals: false
     shields: true
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Black Pheasant Strides on Water
       skill: Swallow-Wisp Pinion Dance
@@ -2126,6 +3037,15 @@
     heals: false
     shields: true
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Sword of the Radiant Path
       skill: Nights of Formal Focus
@@ -2147,6 +3067,15 @@
     heals: false
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Lightning Touch
       skill: Violet Arc
@@ -2169,6 +3098,15 @@
     heals: true
     shields: false
     ascension_stat: anemo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Rapid Ritesword
       skill: Enigmatic Feint
@@ -2191,6 +3129,15 @@
     heals: true
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Spear of Favonius - Arrow's Passage
       skill: Starfrost Swirl
@@ -2212,6 +3159,15 @@
     heals: false
     shields: false
     ascension_stat: geo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Sparkling Scatter
       skill: Jade Screen
@@ -2234,6 +3190,15 @@
     heals: true
     shields: false
     ascension_stat: def_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Favonius Bladework - Maid
       skill: Breastplate
@@ -2255,6 +3220,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: true
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Spiritvessel Snapshot
       skill: Night's Sling
@@ -2276,6 +3250,16 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions:
+      - Stellar-Swirl
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Badaboom! Hexbuster Hammer
       skill: Ring-A-Ding-Ding! Hexhunter Chime
@@ -2297,6 +3281,15 @@
     heals: false
     shields: false
     ascension_stat: physical_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Steel Fang
       skill: Claw and Thunder
@@ -2318,6 +3311,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Spear of the Church
       skill: Ravaging Confession
@@ -2339,6 +3341,15 @@
     heals: true
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Shuumatsuban Ninja Blade
       skill: 'Yoohoo Art: Fuuin Dash'
@@ -2360,6 +3371,15 @@
     heals: true
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Royal Reed Archery
       skill: 'Ancient Rite: The Thundering Sands'
@@ -2381,6 +3401,15 @@
     heals: false
     shields: false
     ascension_stat: anemo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Fudou Style Martial Arts
       skill: Heartstopper Strike
@@ -2402,6 +3431,15 @@
     heals: false
     shields: false
     ascension_stat: anemo_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Wind Spirit Creation
       skill: Astable Anemohypostasis Creation - 6308
@@ -2424,6 +3462,15 @@
     heals: false
     shields: true
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Swiftshatter Spear
       skill: Blazing Blessing
@@ -2445,6 +3492,15 @@
     heals: false
     shields: false
     ascension_stat: elemental_mastery
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Dough-Fu
       skill: Guoba Attack
@@ -2466,6 +3522,15 @@
     heals: false
     shields: false
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Guhua Style
       skill: 'Guhua Sword: Fatal Rainscreen'
@@ -2488,6 +3553,15 @@
     heals: false
     shields: true
     ascension_stat: atk_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Dance on Fire
       skill: Sweeping Fervor
@@ -2509,6 +3583,15 @@
     heals: false
     shields: false
     ascension_stat: pyro_dmg
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Seal of Approval
       skill: Signed Edict
@@ -2531,6 +3614,15 @@
     heals: true
     shields: false
     ascension_stat: hp_pct
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Toss 'N' Turn Spear
       skill: Raphanus Sky Cluster
@@ -2554,6 +3646,15 @@
     heals: false
     shields: true
     ascension_stat: energy_recharge
+    team:
+      moonsign: false
+      ascendant_gleam: false
+      nightsoul: false
+      enables: []
+      wants_reactions: []
+      works_with_reactions: []
+      hexerei_member: false
+      wants_hexerei: false
     talent_names:
       normal: Cloud-Grazing Strike
       skill: Opening Flourish

@@ -19,6 +19,7 @@
 			? [
 					{ href: `/u/${uid}`, label: 'Dashboard' },
 					{ href: `/u/${uid}/characters`, label: 'Characters' },
+					{ href: `/u/${uid}/teams`, label: 'Teams' },
 					{ href: `/u/${uid}/history`, label: 'History' },
 					{ href: `/u/${uid}/planner`, label: 'Planner' },
 					{ href: '/link', label: 'Account' },
@@ -63,14 +64,18 @@
 					/>
 					<circle cx="16" cy="16" r="3.2" fill="#0b1020" />
 				</svg>
-				<span class="font-display text-lg tracking-wide text-gold-200">Paimon's Planner</span>
+				<span class="font-display text-lg tracking-wide whitespace-nowrap text-gold-200"
+					>Paimon's Planner</span
+				>
 			</a>
 
 			<nav class="ml-auto hidden items-center gap-1 md:flex" aria-label="Main">
 				{#each links as l (l.href)}
 					<a
 						href={l.href}
-						class="rounded-full px-3.5 py-1.5 text-sm transition {active(l.href)
+						class="rounded-full px-2.5 py-1.5 text-sm whitespace-nowrap transition lg:px-3.5 {active(
+							l.href
+						)
 							? 'bg-gold-400/15 text-gold-200'
 							: 'text-night-300 hover:text-gold-200'}"
 						aria-current={active(l.href) ? 'page' : undefined}>{l.label}</a
@@ -80,7 +85,7 @@
 
 			{#if session.accounts.length > 1 && uid}
 				<select
-					class="input hidden w-auto py-1.5 text-sm md:block"
+					class="input hidden w-auto py-1.5 text-sm xl:block"
 					value={uid}
 					onchange={(e) => switchAccount(e.currentTarget.value)}
 					aria-label="Account"
@@ -90,7 +95,7 @@
 					{/each}
 				</select>
 			{:else if uid}
-				<span class="hidden text-xs text-night-400 md:block">UID {uid}</span>
+				<span class="hidden text-xs whitespace-nowrap text-night-400 xl:block">UID {uid}</span>
 			{/if}
 
 			<button
