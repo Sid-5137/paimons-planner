@@ -4,16 +4,19 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
-from app.api.views import banner_view, server_now
+from app.api.views import banner_view, compute, server_now
 from app.gamedata.regions import utc_offset
 from app.pity.config import Track
 from app.pity.schedule import project_versions
+from app.services.balance import compute_balance
+from app.services.linking import sync_currency_logs
 from app.storage import repository as repo
-from app.storage.models import WishlistEntry
+from app.storage.db import get_engine
+from app.storage.models import HoyolabLink, WishlistEntry
 
 router = APIRouter(prefix="/api")
 
@@ -125,3 +128,87 @@ def add_to_wishlist(
 def remove_from_wishlist(entry_id: int, account: AccountDep, session: SessionDep):
     if not repo.delete_wishlist(session, account.id, entry_id):
         raise HTTPException(404, "Not on your wishlist.")
+
+
+# --- Balances (primogems, Genesis Crystals) -----------------------------------------------
+
+_LOG_REFRESHED: dict[int, float] = {}
+LOG_MAX_AGE_SECONDS = 10 * 60
+
+
+def _balance_view(bal) -> dict:
+    return {
+        "value": bal.value,
+        "source": bal.source,
+        "as_of": bal.as_of.isoformat().replace("+00:00", "Z") if bal.as_of else None,
+        "entries": bal.entries,
+        "needs_anchor": bal.needs_anchor,
+        "note": bal.note,
+        "log_total": bal.log_total,
+    }
+
+
+@router.get("/accounts/{uid}/balance")
+async def balance(
+    account: AccountDep,
+    session: SessionDep,
+    catalog: CatalogDep,
+    request: Request,
+    refresh: bool = True,
+):
+    """Current primogems and Genesis Crystals, worked out from the transaction log."""
+    import time as _time
+
+    box = request.app.state.secret_box
+    fresh = _time.monotonic() - _LOG_REFRESHED.get(account.id, -1e9) < LOG_MAX_AGE_SECONDS
+    if refresh and not fresh and account.link_id and box is not None:
+        link = session.get(HoyolabLink, account.link_id)
+        if link is not None:
+            try:
+                cookies = box.open(link.cookies_encrypted)
+                await sync_currency_logs(get_engine(), account.profile_id, account.uid, cookies)
+                _LOG_REFRESHED[account.id] = _time.monotonic()
+            except ValueError:
+                pass
+        session.expire_all()
+
+    _, _, _, full = compute(session, account, catalog)
+    first_wish = min((r.time for r in repo.load_records(session, account.id)), default=None)
+    first_wish_utc = (
+        first_wish - timedelta(hours=utc_offset(account.region)) if first_wish else None
+    )
+    out = {"linked": account.link_id is not None}
+    for kind, key in (("primogem", "primogems"), ("crystal", "crystals")):
+        entries = [(e.time, e.amount) for e in repo.currency_log(session, account.id, kind)]
+        anchor = repo.get_anchor(session, account.id, kind)
+        bal = compute_balance(
+            entries,
+            (anchor.balance, anchor.at) if anchor else None,
+            first_wish_utc,
+            full_history=full,
+        )
+        out[key] = _balance_view(bal)
+    return out
+
+
+class BalanceIn(BaseModel):
+    primogems: int | None = Field(default=None, ge=0, le=10_000_000)
+    crystals: int | None = Field(default=None, ge=0, le=10_000_000)
+
+
+@router.put("/accounts/{uid}/balance")
+def set_balance(body: BalanceIn, account: AccountDep, session: SessionDep):
+    """Remember what the player says they have now; later log entries adjust it."""
+    if body.primogems is not None:
+        repo.set_anchor(session, account.id, "primogem", body.primogems)
+    if body.crystals is not None:
+        repo.set_anchor(session, account.id, "crystal", body.crystals)
+    return {"ok": True}
+
+
+@router.delete("/accounts/{uid}/balance/{kind}", status_code=204)
+def clear_balance(kind: str, account: AccountDep, session: SessionDep):
+    """Forget a typed balance so the log's own total is used again."""
+    if kind not in ("primogem", "crystal"):
+        raise HTTPException(404)
+    repo.clear_anchor(session, account.id, kind)

@@ -1,5 +1,6 @@
 import type {
 	AccountSummary,
+	Balances,
 	Schedule,
 	WishlistItem,
 	CatalogCharacter,
@@ -146,7 +147,12 @@ export const api = {
 		body: { name: string; copies: number; target_label: string | null; target_date: string | null }
 	) => request<WishlistItem>(`/api/accounts/${uid}/wishlist`, json('POST', body)),
 	removeWish: (uid: string, id: number) =>
-		request<void>(`/api/accounts/${uid}/wishlist/${id}`, { method: 'DELETE' })
+		request<void>(`/api/accounts/${uid}/wishlist/${id}`, { method: 'DELETE' }),
+	balance: (uid: string) => request<Balances>(`/api/accounts/${uid}/balance`),
+	setBalance: (uid: string, body: { primogems?: number; crystals?: number }) =>
+		request<{ ok: boolean }>(`/api/accounts/${uid}/balance`, json('PUT', body)),
+	clearBalance: (uid: string, kind: 'primogem' | 'crystal') =>
+		request<void>(`/api/accounts/${uid}/balance/${kind}`, { method: 'DELETE' })
 };
 
 export async function downloadExport(uid: string): Promise<void> {

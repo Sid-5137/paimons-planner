@@ -19,3 +19,12 @@ Sources: genshin.py master `86193a8` (seriaati/genshin.py), hoyo-buddy `c36d83e`
   - It needs the HoYoLAB privacy setting "Character Details" (`DataNotPublic` / retcode 10102 otherwise).
 - **Token sensitivity:** authkey < ltoken_v2 < cookie_token_v2 < **stoken (treat like the password)**.
 - **Hosted mode:** logins from datacenter IPs risk `-3104`/`-3006` blocks, and hoyo-buddy uses a residential proxy. Prefer the cookie fallback for the Friends beta, or keep password login local-only.
+
+## Update 2026-09-30: transaction logs
+- `fetch_authkey(auth_appid="csc")` works for global accounts.
+- The log endpoints are now on `public-operation-hk4e-sg.hoyoverse.com/common/hk4e_self_help_query/User/` (`GetPrimogemLog`, `GetCrystalLog`, `GetResinLog`).
+  - Parameters: `authkey_ver=1`, `sign_type=2`, `authkey`, `lang`, `end_id`, `size=20`.
+  - Each entry has `id`, `add_num` ("+5"/"-160"), `reason` and a server-local `datetime`.
+- genshin.py's old `hk4e-api-os.hoyoverse.com` route returns 504.
+- The owner's new account returned 1,195 primogem entries reaching back to day 1, so the balance is exact.
+- There is no fate or Starglitter log.

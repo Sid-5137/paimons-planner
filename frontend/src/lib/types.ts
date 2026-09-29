@@ -335,3 +335,19 @@ export interface WishlistItem {
 	target_date: string | null;
 	days_left: number | null;
 }
+
+export interface BalanceView {
+	value: number | null;
+	source: 'log' | 'anchor' | null;
+	as_of: string | null;
+	entries: number;
+	needs_anchor: boolean;
+	note: string;
+	log_total: number | null;
+}
+
+export interface Balances {
+	linked: boolean;
+	primogems: BalanceView;
+	crystals: BalanceView;
+}

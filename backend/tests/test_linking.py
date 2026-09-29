@@ -243,7 +243,12 @@ def linked_client(client, monkeypatch):
         }
 
     monkeypatch.setattr(hoyolab, "fetch_roster", roster)
+
+    async def no_log(cookies, uid, kind, known, page_delay=0.3, utc_offset_hours=8):
+        return []
+
     monkeypatch.setattr(hoyolab, "fetch_status", status)
+    monkeypatch.setattr(hoyolab, "fetch_currency_log", no_log)  # tests never touch the network
     return client
 
 
@@ -363,3 +368,29 @@ def test_schedule_and_wishlist(linked_client):
     assert [e["name"] for e in c.get(f"/api/accounts/{UID}/wishlist").json()] == ["Furina"]
     assert c.delete(f"/api/accounts/{UID}/wishlist/{entry['id']}").status_code == 204
     assert c.get(f"/api/accounts/{UID}/wishlist").json() == []
+
+
+def test_balance_endpoint_with_anchor(linked_client, monkeypatch):
+    from datetime import UTC, datetime, timedelta
+
+    now = datetime.now(UTC)
+
+    async def fake_log(cookies, uid, kind, known, page_delay=0.3, utc_offset_hours=8):
+        if kind != "primogem":
+            return []
+        return [
+            {"id": "1", "time": now - timedelta(days=2), "amount": 1600, "reason": "Quest"},
+            {"id": "2", "time": now + timedelta(seconds=5), "amount": -160, "reason": "Shop"},
+        ]
+
+    monkeypatch.setattr(hoyolab, "fetch_currency_log", fake_log)
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
+    c.post(f"/api/link/{link['id']}/sync")
+    b = c.get(f"/api/accounts/{UID}/balance", params={"refresh": "false"}).json()
+    assert b["primogems"]["needs_anchor"] and b["primogems"]["entries"] == 2  # not a new account
+    assert c.put(f"/api/accounts/{UID}/balance", json={"primogems": 3000}).status_code == 200
+    b = c.get(f"/api/accounts/{UID}/balance", params={"refresh": "false"}).json()
+    assert b["primogems"]["value"] == 3000 - 160
+    assert b["primogems"]["source"] == "anchor"

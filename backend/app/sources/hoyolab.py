@@ -497,3 +497,80 @@ async def fetch_status(cookies: dict[str, str], uid: str) -> dict[str, Any]:
     except genshin.errors.GenshinException as exc:
         out["diary_error"] = friendly_error(exc).message
     return out
+
+
+# --- Transaction logs (primogems, Genesis Crystals, resin) ---------------------------------
+
+
+# genshin.py still points at hk4e-api-os.hoyoverse.com (now 504s); the log moved here.
+SELF_HELP_URL = {
+    "global": "https://public-operation-hk4e-sg.hoyoverse.com/common/hk4e_self_help_query/User/",
+}
+LOG_ENDPOINT = {"primogem": "GetPrimogemLog", "crystal": "GetCrystalLog", "resin": "GetResinLog"}
+
+
+async def fetch_currency_log(
+    cookies: dict[str, str],
+    uid: str,
+    kind: str,
+    known_ids: set[str],
+    page_delay: float = 0.3,
+    utc_offset_hours: float = 8,
+) -> list[dict[str, Any]]:
+    """New transaction-log entries for `kind`, newest first, stopping at a stored id.
+
+    Uses a separate read-only authkey for the in-game transaction history ("csc").
+    """
+    import asyncio
+    from datetime import UTC, datetime, timedelta
+
+    import httpx
+
+    try:
+        authkey = await make_client(cookies).fetch_authkey(int(uid), auth_appid="csc")
+    except genshin.errors.GenshinException as exc:
+        raise friendly_error(exc) from None
+    url = SELF_HELP_URL["global"] + LOG_ENDPOINT[kind]
+    offset = timedelta(hours=utc_offset_hours)
+    out: list[dict[str, Any]] = []
+    end_id = "0"
+    async with httpx.AsyncClient(timeout=25) as http:
+        for _ in range(500):  # hard stop: 10,000 entries
+            params = {
+                "authkey_ver": "1",
+                "sign_type": "2",
+                "authkey": authkey,
+                "lang": "en",
+                "end_id": end_id,
+                "size": "20",
+            }
+            try:
+                resp = await http.get(url, params=params)
+                body = resp.json()
+            except (httpx.HTTPError, ValueError):
+                raise SourceError(
+                    "network", "Couldn't read your primogem log right now. Try again later."
+                ) from None
+            if body.get("retcode") != 0:
+                raise SourceError(
+                    "log_error", f"HoYoverse refused the primogem log ({body.get('retcode')})."
+                )
+            page = (body.get("data") or {}).get("list") or []
+            for t in page:
+                tid = str(t["id"])
+                if tid in known_ids:
+                    return out
+                local = datetime.strptime(t["datetime"], "%Y-%m-%d %H:%M:%S")
+                out.append(
+                    {
+                        "id": tid,
+                        "time": (local - offset).replace(tzinfo=UTC),
+                        "amount": int(str(t["add_num"]).replace("+", "")),
+                        "reason": str(t.get("reason", "")),
+                    }
+                )
+            if len(page) < 20:
+                break
+            end_id = str(page[-1]["id"])
+            await asyncio.sleep(page_delay)
+    return out

@@ -9,7 +9,7 @@ from typing import Any
 from sqlalchemy import Engine
 from sqlmodel import Session
 
-from app.gamedata.regions import REGION_LABEL, region_for_uid
+from app.gamedata.regions import REGION_LABEL, region_for_uid, utc_offset
 from app.secret_box import SecretBox
 from app.services.imports import _update_run, import_wishes, run_job
 from app.sources import hoyolab
@@ -163,6 +163,9 @@ async def run_link_sync(
             if hoyolab.can_fetch_roster(state["cookies"]):
                 _update_run(engine, run_id, stage=f"UID {uid}: reading resin and income")
                 await _save_status(engine, profile_id, uid, state["cookies"])
+            if hoyolab.can_fetch_wishes(state["cookies"]):
+                _update_run(engine, run_id, stage=f"UID {uid}: reading your primogem log")
+                await sync_currency_logs(engine, profile_id, uid, state["cookies"])
 
         with Session(engine) as s:
             link = s.get(HoyolabLink, link_id)
@@ -200,6 +203,28 @@ async def _save_status(engine: Engine, profile_id: str, uid: str, cookies: dict[
         account = repo.get_account(s, profile_id, uid)
         if account is not None:
             repo.save_status(s, account.id, json.dumps(status))
+
+
+async def sync_currency_logs(
+    engine: Engine, profile_id: str, uid: str, cookies: dict[str, str]
+) -> None:
+    """Fetch new primogem and Genesis Crystal log entries. Never fails a sync."""
+    for kind in ("primogem", "crystal"):
+        with Session(engine) as s:
+            account = repo.get_account(s, profile_id, uid)
+            if account is None:
+                return
+            known = repo.currency_log_ids(s, account.id, kind)
+            offset = utc_offset(account.region)
+        try:
+            entries = await hoyolab.fetch_currency_log(
+                cookies, uid, kind, known, utc_offset_hours=offset
+            )
+        except Exception as exc:  # noqa: BLE001
+            log.warning("Currency log (%s) failed: %s", kind, type(exc).__name__)
+            continue
+        with Session(engine) as s:
+            repo.add_currency_log(s, account.id, kind, entries)
 
 
 async def refresh_status(engine: Engine, box: SecretBox, profile_id: str, uid: str) -> None:

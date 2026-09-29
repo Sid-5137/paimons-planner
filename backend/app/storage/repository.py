@@ -15,7 +15,9 @@ from app.sources.common import ImportedWish
 from .models import (
     Account,
     AccountStatus,
+    BalanceAnchor,
     BannerTarget,
+    CurrencyLogEntry,
     HoyolabLink,
     ImportRun,
     Profile,
@@ -95,6 +97,8 @@ def delete_account(s: Session, account: Account) -> None:
         RosterSnapshot,
         AccountStatus,
         WishlistEntry,
+        CurrencyLogEntry,
+        BalanceAnchor,
     ):
         s.exec(delete(model).where(model.account_id == account.id))
     s.exec(delete(ImportRun).where(ImportRun.account_id == account.id))
@@ -338,3 +342,70 @@ def delete_wishlist(s: Session, account_id: int, entry_id: int) -> bool:
     s.delete(entry)
     s.commit()
     return True
+
+
+# --- Currency logs and balances ------------------------------------------------------------
+
+
+def currency_log_ids(s: Session, account_id: int, kind: str) -> set[str]:
+    return set(
+        s.exec(
+            select(CurrencyLogEntry.id).where(
+                CurrencyLogEntry.account_id == account_id, CurrencyLogEntry.kind == kind
+            )
+        ).all()
+    )
+
+
+def add_currency_log(s: Session, account_id: int, kind: str, entries: list[dict]) -> int:
+    known = currency_log_ids(s, account_id, kind)
+    added = 0
+    for e in entries:
+        if e["id"] in known:
+            continue
+        known.add(e["id"])
+        s.add(
+            CurrencyLogEntry(
+                account_id=account_id,
+                kind=kind,
+                id=e["id"],
+                time=e["time"],
+                amount=e["amount"],
+                reason=e["reason"],
+            )
+        )
+        added += 1
+    s.commit()
+    return added
+
+
+def currency_log(s: Session, account_id: int, kind: str) -> list[CurrencyLogEntry]:
+    return list(
+        s.exec(
+            select(CurrencyLogEntry).where(
+                CurrencyLogEntry.account_id == account_id, CurrencyLogEntry.kind == kind
+            )
+        ).all()
+    )
+
+
+def get_anchor(s: Session, account_id: int, kind: str) -> BalanceAnchor | None:
+    return s.get(BalanceAnchor, (account_id, kind))
+
+
+def set_anchor(s: Session, account_id: int, kind: str, balance: int) -> BalanceAnchor:
+    row = s.get(BalanceAnchor, (account_id, kind)) or BalanceAnchor(
+        account_id=account_id, kind=kind, balance=balance
+    )
+    row.balance, row.at = balance, utcnow()
+    s.add(row)
+    s.commit()
+    s.refresh(row)
+    return row
+
+
+def clear_anchor(s: Session, account_id: int, kind: str) -> None:
+    row = s.get(BalanceAnchor, (account_id, kind))
+    if row is not None:
+        s.delete(row)
+        s.commit()

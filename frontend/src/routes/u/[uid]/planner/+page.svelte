@@ -5,7 +5,7 @@
 	import ProbabilityChart from '$lib/components/ProbabilityChart.svelte';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
 	import Wishlist from '$lib/components/Wishlist.svelte';
-	import type { LiveStatus, Overview, PlanResult, TrackView } from '$lib/types';
+	import type { Balances, LiveStatus, Overview, PlanResult, TrackView } from '$lib/types';
 
 	type Goal = 'character' | 'weapon' | 'character_then_weapon' | 'chronicled';
 	const uid = $derived(page.params.uid ?? '');
@@ -22,6 +22,8 @@
 	let myAvg = $state<number | null>(null);
 	let diary = $state<LiveStatus['diary'] | null>(null);
 	let earnedSince = $state<number | null>(null);
+	let balances = $state<Balances | null>(null);
+	let primoSource = $state<'log' | 'anchor' | null>(null);
 	let savedAt = $state<string | null>(null);
 	let customDaily = $state(100);
 	let days = $state(0);
@@ -84,6 +86,37 @@
 		}
 	}
 
+	// Typing here is for "what if" planning. A known balance (from the log, or one the player
+	// explicitly saved) is never overwritten by keystrokes.
+	let primoEdited = $state(false);
+	function onPrimosInput() {
+		if (balances?.primogems.value != null) primoEdited = true;
+		else saveBalance();
+	}
+
+	function resetPrimos() {
+		if (balances?.primogems.value != null) primogems = balances.primogems.value;
+		primoEdited = false;
+	}
+
+	async function saveAsBalance() {
+		await api.setBalance(uid, { primogems: Math.max(0, primogems || 0) });
+		balances = await api.balance(uid);
+		primoSource = balances.primogems.source;
+		primoEdited = false;
+	}
+
+	async function useLogTotal() {
+		await api.clearBalance(uid, 'primogem');
+		const bal = await api.balance(uid);
+		balances = bal;
+		if (bal.primogems.value != null) {
+			primogems = bal.primogems.value;
+			primoSource = bal.primogems.source;
+			primoEdited = false;
+		}
+	}
+
 	function restoreBalance(u: string) {
 		const b = readSaved(u);
 		if (!b) return;
@@ -136,8 +169,12 @@
 
 	$effect(() => {
 		const current = uid;
-		Promise.all([api.overview(current), api.status(current).catch(() => null)])
-			.then(([o, st]) => {
+		Promise.all([
+			api.overview(current),
+			api.status(current).catch(() => null),
+			api.balance(current).catch(() => null)
+		])
+			.then(([o, st, bal]) => {
 				overview = o;
 				prefill(o);
 				diary = st?.diary ?? null;
@@ -145,6 +182,13 @@
 				// A first month is full of one-off rewards; only default to it with a full past month.
 				if (myAvg && (st?.diary?.last_month_primogems ?? 0) > 0) income = 'mine';
 				restoreBalance(current);
+				balances = bal;
+				// The transaction log beats anything remembered in this browser.
+				if (bal?.primogems.value != null) {
+					primogems = bal.primogems.value;
+					primoSource = bal.primogems.source;
+					earnedSince = null;
+				}
 			})
 			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load your data.'));
 	});
@@ -287,7 +331,7 @@
 						min="0"
 						step="160"
 						bind:value={primogems}
-						oninput={saveBalance}
+						oninput={onPrimosInput}
 					/></label
 				>
 				<label
@@ -347,7 +391,38 @@
 				Daily income averages commissions, events and Abyss/Theater rewards. "Days left" defaults to
 				the time left on the current banner.
 			</p>
-			{#if earnedSince}
+			{#if primoEdited && balances?.primogems.value != null}
+				<p class="mt-2 text-xs text-gold-200">
+					Planning with {(primogems || 0).toLocaleString()} primogems; your balance is
+					{balances.primogems.value.toLocaleString()}.
+					<button class="underline" onclick={resetPrimos}>Reset</button>
+					{#if balances.primogems.source === 'anchor'}
+						· <button class="underline" onclick={saveAsBalance}>Save as my balance</button>
+					{/if}
+				</p>
+			{:else if primoSource === 'log'}
+				<p class="mt-2 text-xs text-guaranteed">
+					✓ Primogems come from your in-game primogem log (every change since your account started).
+					Fates and Starglitter aren't logged, so enter those yourself.
+				</p>
+			{:else if primoSource === 'anchor'}
+				<p class="mt-2 text-xs text-guaranteed">
+					✓ Primogems: the balance you saved, kept up to date from your primogem log.
+				</p>
+				{#if balances?.primogems.log_total != null && balances.primogems.log_total !== primogems}
+					<p class="mt-1 text-xs text-gold-200">
+						Your full primogem log adds up to {balances.primogems.log_total.toLocaleString()}.
+						<button class="underline" onclick={useLogTotal}>Use that instead</button>
+					</p>
+				{/if}
+			{:else if balances?.primogems.needs_anchor && balances.linked}
+				<p class="mt-2 text-xs text-gold-200">
+					Your primogem log doesn't reach back to your account's start. Type your current primogems
+					and
+					<button class="underline" onclick={saveAsBalance}>save it as your balance</button>; we'll
+					keep it up to date from the log after that.
+				</p>
+			{:else if earnedSince}
 				<p class="mt-2 text-xs text-guaranteed">
 					Primogems include +{earnedSince.toLocaleString()} earned since you last entered them ({timeAgo(
 						savedAt

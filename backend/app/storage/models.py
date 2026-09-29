@@ -119,6 +119,28 @@ class WishlistEntry(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utcnow)
 
 
+class CurrencyLogEntry(SQLModel, table=True):
+    """One line of the in-game transaction log (primogems, Genesis Crystals, resin)."""
+
+    __tablename__ = "currencylog"
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    kind: str = Field(primary_key=True)  # primogem | crystal | resin
+    id: str = Field(primary_key=True)
+    time: datetime
+    amount: int
+    reason: str
+
+
+class BalanceAnchor(SQLModel, table=True):
+    """A balance the player told us, so later log entries can keep it up to date."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    kind: str = Field(primary_key=True)
+    balance: int
+    at: datetime = Field(default_factory=utcnow)
+
+
 class TrackSetting(SQLModel, table=True):
     """What the user told us about state before their earliest imported wish."""
 
