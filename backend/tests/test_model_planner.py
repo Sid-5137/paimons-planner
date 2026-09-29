@@ -1,0 +1,115 @@
+import numpy as np
+import pytest
+
+from app.pity.config import DEFAULT_RULES, Track
+from app.pity.model import effective_fifty_fifty_rate, expected_pulls, hit_probs, pulls_pmf
+from app.pity.planner import (
+    Budget,
+    CharacterStart,
+    TargetedStart,
+    character_curve,
+    sequential,
+    targeted_curve,
+)
+from app.pity.stats import binomial_luck, pity_luck
+
+CHAR = DEFAULT_RULES.tracks[Track.CHARACTER]
+WEAPON = DEFAULT_RULES.tracks[Track.WEAPON]
+
+
+@pytest.mark.parametrize("curve", [CHAR.five, WEAPON.five, CHAR.four, WEAPON.four])
+def test_distribution_sums_to_one_and_hits_hard_pity(curve):
+    assert hit_probs(curve)[-1] == 1.0
+    assert pulls_pmf(curve).sum() == pytest.approx(1.0)
+    assert pulls_pmf(curve, start_pity=curve.hard - 1)[1] == 1.0
+
+
+def test_expected_pulls_match_consolidated_rates():
+    # Community consolidated rates: ~1.6% (character) and ~1.85% (weapon).
+    assert expected_pulls(CHAR.five) == pytest.approx(62.30, abs=0.01)
+    assert expected_pulls(WEAPON.five) == pytest.approx(53.25, abs=0.01)
+
+
+def test_radiance_consolidated_rate_is_about_55_percent():
+    # Official: 55% consolidated featured rate on a 50/50. The community counter model
+    # gives ~54.5%; the tiny base trigger chance accounts for the rest.
+    rate = effective_fifty_fifty_rate(DEFAULT_RULES.radiance)
+    assert rate == pytest.approx(0.55, abs=0.006)
+
+
+def test_character_curve_bounds():
+    one = character_curve(1)
+    assert one.within(0) == 0.0
+    assert one.within(180) == pytest.approx(1.0)
+    assert one.within(89) < 1.0
+    assert np.all(np.diff(one.cdf) >= -1e-12)
+    guaranteed = character_curve(1, CharacterStart(guaranteed=True))
+    assert guaranteed.within(90) == pytest.approx(1.0)
+    assert character_curve(1, CharacterStart(pity=89, guaranteed=True)).within(1) == 1.0
+
+
+def test_weapon_curve_bounds():
+    assert targeted_curve(Track.WEAPON, 1).within(160) == pytest.approx(1.0)
+    banked = targeted_curve(Track.WEAPON, 1, TargetedStart(fate_points=1))
+    assert banked.within(80) == pytest.approx(1.0)
+
+
+def test_sequential_is_harder_than_either_goal():
+    a, b = character_curve(1), targeted_curve(Track.WEAPON, 1)
+    both = sequential(a, b)
+    for n in (50, 100, 200, 300):
+        assert both.within(n) <= min(a.within(n), b.within(n)) + 1e-12
+    assert both.within(340) == pytest.approx(1.0)
+
+
+def _simulate_character(copies: int, trials: int, seed: int) -> np.ndarray:
+    """Vectorized Monte Carlo of the character banner; returns pulls used per trial."""
+    rng = np.random.default_rng(seed)
+    rad = DEFAULT_RULES.radiance
+    probs = hit_probs(CHAR.five)
+    trigger = np.array([rad.trigger_chance(c) for c in range(rad.max_counter + 1)])
+    pity = np.zeros(trials, dtype=int)
+    guaranteed = np.zeros(trials, dtype=bool)
+    counter = np.zeros(trials, dtype=int)
+    got = np.zeros(trials, dtype=int)
+    used = np.zeros(trials, dtype=int)
+    for _ in range(copies * 180):
+        active = got < copies
+        if not active.any():
+            break
+        used[active] += 1
+        hit = active & (rng.random(trials) < probs[pity])
+        pity = np.where(hit, 0, np.where(active, pity + 1, pity))
+        fifty = hit & ~guaranteed
+        radiance = fifty & (rng.random(trials) < trigger[counter])
+        natural_win = fifty & ~radiance & (rng.random(trials) < rad.base_win)
+        lost = fifty & ~radiance & ~natural_win
+        counter = np.where(radiance, rad.reset_to, counter)
+        counter = np.where(natural_win, np.maximum(counter - 1, 0), counter)
+        counter = np.where(lost, np.minimum(counter + 1, rad.max_counter), counter)
+        featured = hit & ~lost
+        guaranteed = np.where(featured, False, np.where(lost, True, guaranteed))
+        got += featured
+    return used
+
+
+def test_dp_matches_monte_carlo():
+    copies = 2
+    used = _simulate_character(copies, trials=200_000, seed=7)
+    curve = character_curve(copies)
+    for n in (100, 150, 200, 250):
+        assert curve.within(n) == pytest.approx((used <= n).mean(), abs=0.006)
+    assert curve.expected == pytest.approx(used.mean(), rel=0.01)
+
+
+def test_budget_pulls():
+    budget = Budget(primogems=1600, fates=5, starglitter=12, daily_primogems=150, days=10)
+    assert budget.pulls() == 5 + (1600 + 1500) // 160 + 2
+
+
+def test_luck_percentiles():
+    assert pity_luck([10], CHAR.five) == pytest.approx(0.994**10, abs=0.01)  # P(needing more)
+    assert pity_luck([90], CHAR.five) < 0.1
+    assert pity_luck([62, 63, 61], CHAR.five) == pytest.approx(0.5, abs=0.2)
+    assert binomial_luck(5, 5, 0.5) > 0.9
+    assert binomial_luck(0, 5, 0.5) < 0.1

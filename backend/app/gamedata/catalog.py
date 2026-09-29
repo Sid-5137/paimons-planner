@@ -1,0 +1,198 @@
+"""Game data loaded from data/*.yaml.
+
+Banner times in the data files are either absolute (with a UTC offset, e.g. version
+updates that roll out worldwide at once) or server-local (no offset, e.g. phase-2
+banners that open at 18:00 on every server). `for_region` turns them all into the
+server-local time that wish records use.
+"""
+
+from __future__ import annotations
+
+import bisect
+from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta, timezone
+from functools import cached_property
+from pathlib import Path
+
+import yaml
+
+from app.pity.config import Track
+from app.pity.engine import Banner
+
+
+@dataclass(frozen=True)
+class StandardEntry:
+    name: str
+    kind: str  # "character" | "weapon"
+    since: date | None = None  # joined the standard pool (server-local date)
+    until: date | None = None  # left it
+
+
+@dataclass(frozen=True)
+class BannerSpec:
+    id: str
+    gacha_type: str  # "301" | "400" | "302" | "500" | "200"
+    version: str
+    phase: int | None
+    start: datetime  # aware = absolute instant; naive = server-local
+    end: datetime
+    featured5: tuple[str, ...]
+    featured4: tuple[str, ...] = ()
+    name: str | None = None
+
+
+@dataclass(frozen=True)
+class Item:
+    name: str
+    kind: str  # "character" | "weapon"
+    rarity: int
+    id: str | None = None
+    element: str | None = None
+    weapon_type: str | None = None
+    icon: str | None = None
+    side_icon: str | None = None
+
+
+def _parse_time(value) -> datetime:
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, date):
+        return datetime(value.year, value.month, value.day)
+    return datetime.fromisoformat(str(value).replace(" ", "T", 1))
+
+
+def _parse_date(value) -> date | None:
+    if value is None:
+        return None
+    if isinstance(value, date):
+        return value if not isinstance(value, datetime) else value.date()
+    return date.fromisoformat(str(value))
+
+
+def _read_yaml(path: Path):
+    if not path.exists():
+        return None
+    with path.open(encoding="utf-8") as f:
+        return yaml.safe_load(f)
+
+
+@dataclass
+class Catalog:
+    standard: list[StandardEntry] = field(default_factory=list)
+    banners: list[BannerSpec] = field(default_factory=list)
+    items: dict[str, Item] = field(default_factory=dict)
+
+    @classmethod
+    def load(cls, data_dir: Path) -> Catalog:
+        std_raw = _read_yaml(data_dir / "standard_pool.yaml") or {}
+        standard = [
+            StandardEntry(
+                name=e["name"],
+                kind=kind,
+                since=_parse_date(e.get("since")),
+                until=_parse_date(e.get("until")),
+            )
+            for kind, key in (("character", "characters"), ("weapon", "weapons"))
+            for e in std_raw.get(key, []) or []
+        ]
+        banners = [
+            BannerSpec(
+                id=str(b["id"]),
+                gacha_type=str(b["gacha_type"]),
+                version=str(b.get("version", "")),
+                phase=b.get("phase"),
+                start=_parse_time(b["start"]),
+                end=_parse_time(b["end"]),
+                featured5=tuple(b.get("featured5") or ()),
+                featured4=tuple(b.get("featured4") or ()),
+                name=b.get("name"),
+            )
+            for b in (_read_yaml(data_dir / "banners.yaml") or [])
+        ]
+        items_raw = _read_yaml(data_dir / "items.yaml") or []
+        items = {
+            i["name"]: Item(
+                name=i["name"],
+                kind=i["kind"],
+                rarity=int(i["rarity"]),
+                id=str(i["id"]) if i.get("id") is not None else None,
+                element=i.get("element"),
+                weapon_type=i.get("weapon_type"),
+                icon=i.get("icon"),
+                side_icon=i.get("side_icon"),
+            )
+            for i in items_raw
+        }
+        return cls(standard=standard, banners=banners, items=items)
+
+    @cached_property
+    def by_id(self) -> dict[str, Item]:
+        return {i.id: i for i in self.items.values() if i.id}
+
+    def for_region(self, utc_offset_hours: float) -> RegionGameData:
+        return RegionGameData(self, timezone(timedelta(hours=utc_offset_hours)))
+
+
+class RegionGameData:
+    """Implements the engine's GameData protocol in one server's local time."""
+
+    def __init__(self, catalog: Catalog, tz: timezone):
+        self.catalog = catalog
+        self.tz = tz
+        self._standard: dict[str, list[StandardEntry]] = {}
+        for e in catalog.standard:
+            self._standard.setdefault(e.name, []).append(e)
+
+    def local(self, t: datetime) -> datetime:
+        if t.tzinfo is None:
+            return t
+        return t.astimezone(self.tz).replace(tzinfo=None)
+
+    @cached_property
+    def _by_type(self) -> dict[str, tuple[list[datetime], list[Banner]]]:
+        grouped: dict[str, list[Banner]] = {}
+        for b in self.catalog.banners:
+            grouped.setdefault(b.gacha_type, []).append(
+                Banner(
+                    id=b.id,
+                    gacha_type=b.gacha_type,
+                    start=self.local(b.start),
+                    end=self.local(b.end),
+                    featured5=b.featured5,
+                    featured4=b.featured4,
+                )
+            )
+        out = {}
+        for gacha_type, items in grouped.items():
+            items.sort(key=lambda b: b.start)
+            out[gacha_type] = ([b.start for b in items], items)
+        return out
+
+    def is_standard_five(self, name: str, when: datetime) -> bool:
+        day = when.date()
+        for e in self._standard.get(name, ()):
+            if (e.since is None or day >= e.since) and (e.until is None or day < e.until):
+                return True
+        return False
+
+    def banner_at(self, gacha_type: str, when: datetime) -> Banner | None:
+        starts, items = self._by_type.get(gacha_type, ([], []))
+        i = bisect.bisect_right(starts, when) - 1
+        if i >= 0 and items[i].start <= when <= items[i].end:
+            return items[i]
+        return None
+
+    def active(self, track: Track, when: datetime) -> list[Banner]:
+        return [
+            b
+            for _, items in self._by_type.values()
+            for b in items
+            if b.track is track and b.start <= when <= b.end
+        ]
+
+    def banner(self, banner_id: str) -> Banner | None:
+        for _, items in self._by_type.values():
+            for b in items:
+                if b.id == banner_id:
+                    return b
+        return None

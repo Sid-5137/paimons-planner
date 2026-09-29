@@ -1,0 +1,189 @@
+"""Exact DP for "what are my odds of getting X within N pulls?".
+
+Each planner walks a Markov chain over the banner state one pull at a time and records
+the probability that the goal has been reached after every pull, so one run gives the
+whole probability-vs-pulls curve.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from .config import DEFAULT_RULES, GachaRules, Track
+from .model import hit_probs
+
+
+@dataclass(frozen=True)
+class CharacterStart:
+    pity: int = 0
+    guaranteed: bool = False
+    radiance: int = 0
+
+
+@dataclass(frozen=True)
+class TargetedStart:
+    """Weapon (Epitomized Path) or Chronicled (Chronicled Path) banner."""
+
+    pity: int = 0
+    guaranteed: bool = False  # weapon only: next 5★ is one of the featured weapons
+    fate_points: int = 0
+
+
+@dataclass(frozen=True)
+class Curve:
+    """cdf[n] = P(goal reached within n pulls). cdf[-1] is 1 (the goal is always reachable)."""
+
+    cdf: np.ndarray
+
+    def within(self, pulls: int) -> float:
+        if pulls < 0:
+            return 0.0
+        return float(self.cdf[min(pulls, len(self.cdf) - 1)])
+
+    def pulls_for(self, prob: float) -> int:
+        """Fewest pulls that reach the goal with at least `prob` probability."""
+        return int(np.searchsorted(self.cdf, prob - 1e-12))
+
+    @property
+    def expected(self) -> float:
+        return float(np.sum(1.0 - self.cdf[:-1]))
+
+    @property
+    def pmf(self) -> np.ndarray:
+        return np.diff(self.cdf, prepend=0.0)
+
+
+def character_curve(
+    copies: int, start: CharacterStart | None = None, rules: GachaRules = DEFAULT_RULES
+) -> Curve:
+    """Pulls needed for `copies` featured 5★ characters on the character event banner."""
+    start = start or CharacterStart()
+    if copies < 1:
+        return Curve(np.ones(1))
+    tr = rules.tracks[Track.CHARACTER]
+    rad = rules.radiance
+    n_rad = rad.max_counter + 1 if rad else 1
+    hard = tr.five.hard
+    p_hit = hit_probs(tr.five)[:, None, None]
+    horizon = copies * 2 * hard
+
+    # mass[k, pity, guaranteed, radiance] with k featured copies obtained so far.
+    mass = np.zeros((copies, hard, 2, n_rad))
+    mass[0, start.pity, int(start.guaranteed), min(start.radiance, n_rad - 1)] = 1.0
+    cdf = np.zeros(horizon + 1)
+    done = 0.0
+    for t in range(1, horizon + 1):
+        hits = (mass * p_hit).sum(axis=1)  # [k, g, r]
+        misses = mass * (1.0 - p_hit)
+        mass = np.zeros_like(mass)
+        mass[:, 1:] = misses[:, :-1]
+        for k in range(copies):
+            for r in range(n_rad):
+                on_guarantee, on_fifty = hits[k, 1, r], hits[k, 0, r]
+                # Guaranteed pulls leave the Radiance counter alone.
+                gained = [(on_guarantee, r)]
+                if rad:
+                    for p, won, r_next in rad.transitions(r):
+                        if won:
+                            gained.append((on_fifty * p, r_next))
+                        else:
+                            mass[k, 0, 1, r_next] += on_fifty * p
+                else:
+                    win = tr.featured_five_chance
+                    gained.append((on_fifty * win, 0))
+                    mass[k, 0, 1, 0] += on_fifty * (1.0 - win)
+                for amount, r_next in gained:
+                    if k + 1 == copies:
+                        done += amount
+                    else:
+                        mass[k + 1, 0, 0, r_next] += amount
+        cdf[t] = done
+    cdf[-1] = 1.0
+    return Curve(np.minimum(cdf, 1.0))
+
+
+def targeted_curve(
+    track: Track,
+    copies: int,
+    start: TargetedStart | None = None,
+    rules: GachaRules = DEFAULT_RULES,
+) -> Curve:
+    """Pulls needed for `copies` of the chosen target on the weapon or chronicled banner."""
+    start = start or TargetedStart()
+    if copies < 1:
+        return Curve(np.ones(1))
+    tr = rules.tracks[track]
+    fmax = tr.fate_points_max
+    hard = tr.five.hard
+    p_hit = hit_probs(tr.five)[:, None, None]
+    horizon = copies * (fmax + 1) * hard
+
+    # Split of a 5★ with no banked fate point, by guarantee state:
+    # (P(target), P(featured non-target), P(standard)).
+    featured = tr.featured_five_chance
+    share = tr.target_share_of_featured
+    has_standard = track is Track.WEAPON
+    splits = {
+        0: (featured * share, featured * (1 - share), 1 - featured if has_standard else 0.0),
+        1: (share, 1 - share, 0.0),
+    }
+    if not has_standard:
+        # Chronicled: a 5★ is either the target or another pool item.
+        splits = {0: (featured, 1 - featured, 0.0), 1: (featured, 1 - featured, 0.0)}
+
+    mass = np.zeros((copies, hard, 2, fmax + 1))
+    mass[0, start.pity, int(start.guaranteed and has_standard), min(start.fate_points, fmax)] = 1.0
+    cdf = np.zeros(horizon + 1)
+    done = 0.0
+    for t in range(1, horizon + 1):
+        hits = (mass * p_hit).sum(axis=1)  # [k, g, f]
+        misses = mass * (1.0 - p_hit)
+        mass = np.zeros_like(mass)
+        mass[:, 1:] = misses[:, :-1]
+        for k in range(copies):
+            for g in (0, 1):
+                for f in range(fmax + 1):
+                    h = hits[k, g, f]
+                    if h == 0.0:
+                        continue
+                    if f >= fmax:
+                        p_target, p_other, p_std = 1.0, 0.0, 0.0
+                    else:
+                        p_target, p_other, p_std = splits[g]
+                    if k + 1 == copies:
+                        done += h * p_target
+                    else:
+                        mass[k + 1, 0, 0, 0] += h * p_target
+                    f_next = min(fmax, f + 1)
+                    mass[k, 0, 0, f_next] += h * p_other
+                    mass[k, 0, 1, f_next] += h * p_std
+        cdf[t] = done
+    cdf[-1] = 1.0
+    return Curve(np.minimum(cdf, 1.0))
+
+
+def sequential(first: Curve, second: Curve) -> Curve:
+    """Goal A then goal B from one shared pull budget (e.g. a character, then their weapon)."""
+    cdf = np.convolve(first.pmf, second.pmf).cumsum()
+    cdf[-1] = 1.0
+    return Curve(np.minimum(cdf, 1.0))
+
+
+@dataclass(frozen=True)
+class Budget:
+    primogems: int = 0
+    fates: int = 0
+    starglitter: int = 0
+    daily_primogems: int = 0
+    days: int = 0
+    extra_primogems: int = 0
+
+    def pulls(self, rules: GachaRules = DEFAULT_RULES) -> int:
+        primos = self.primogems + self.daily_primogems * max(0, self.days) + self.extra_primogems
+        return (
+            self.fates
+            + primos // rules.primos_per_pull
+            + self.starglitter // rules.starglitter_per_pull
+        )

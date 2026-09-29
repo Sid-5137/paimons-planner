@@ -1,0 +1,32 @@
+[project]
+name = "paimons-planner"
+version = "0.1.0"
+description = "Genshin Impact wish tracker and planner"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi[standard]>=0.115",
+    "httpx>=0.27",
+    "numpy>=2.0",
+    "pyyaml>=6.0",
+    "sqlmodel>=0.0.22",
+]
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.100",
+    "pytest>=8.0",
+    "respx>=0.21",
+    "ruff>=0.6",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]

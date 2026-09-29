@@ -1,0 +1,33 @@
+# Hand-maintained corrections applied on top of the generated banner list
+# (backend/scripts/update_gamedata.py). Each entry says where the fix comes from.
+#
+#   add:       banners missing upstream (full entries)
+#   override:  field changes by banner id
+#   remove:    banner ids to drop
+
+add:
+  # Missing from Snap.Metadata; taken from paimon.moe src/data/banners.js (MIT), checked
+  # 2026-09-29. Runs in the second half of 6.5, so times are server-local.
+  - id: 6.5-2-500
+    gacha_type: "500"
+    version: "6.5"
+    phase: 2
+    name: Dewlit Tranquility
+    start: "2026-04-28 18:00:00"
+    end: "2026-05-19 14:59:00"
+    featured5:
+      - Emilie
+      - Clorinde
+      - Sigewinne
+      - Navia
+      - Lyney
+      - Absolution
+      - Verdict
+      - Lumidouce Elegy
+      - Silvershower Heartstrings
+      - The First Great Magic
+    featured4: []
+
+override: {}
+
+remove: []

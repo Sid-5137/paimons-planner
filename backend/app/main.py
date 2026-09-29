@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api.routes import router
+from app.gamedata.catalog import Catalog
+from app.security import install_log_redaction
+from app.settings import Settings, settings
+from app.sources.gacha_log import GachaLogClient, Throttle
+from app.storage.db import init_engine
+
+USER_AGENT = "PaimonsPlanner/0.1 (personal wish tracker)"
+
+
+def create_app(cfg: Settings = settings, http: httpx.AsyncClient | None = None) -> FastAPI:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        install_log_redaction()
+        init_engine(cfg.db_path)
+        app.state.catalog = Catalog.load(cfg.data_dir)
+        client = http or httpx.AsyncClient(headers={"User-Agent": USER_AGENT})
+        app.state.http = client
+        app.state.gacha_client = GachaLogClient(client, Throttle(cfg.hoyo_min_interval))
+        try:
+            yield
+        finally:
+            if http is None:
+                await client.aclose()
+
+    app = FastAPI(title="Paimon's Planner", lifespan=lifespan, docs_url="/api/docs")
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=list(cfg.cors_origins),
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+    app.include_router(router)
+    _mount_frontend(app, cfg.frontend_dir)
+    return app
+
+
+def _mount_frontend(app: FastAPI, build_dir: Path) -> None:
+    """Serve the built SvelteKit SPA in production; unknown paths fall back to index.html."""
+    index = build_dir / "index.html"
+    if not index.exists():
+        return
+    app.mount("/_app", StaticFiles(directory=build_dir / "_app"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        candidate = (build_dir / path).resolve()
+        if path and candidate.is_file() and build_dir.resolve() in candidate.parents:
+            return FileResponse(candidate)
+        return FileResponse(index)
+
+
+app = create_app()

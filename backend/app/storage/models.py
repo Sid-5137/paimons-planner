@@ -1,0 +1,81 @@
+"""Database tables. Secrets (authkeys, cookies) never appear here."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from pydantic import NaiveDatetime
+from sqlalchemy import UniqueConstraint
+from sqlmodel import Field, SQLModel
+
+
+def utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+class Profile(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    key_hash: str | None = Field(default=None, index=True)  # hosted mode only
+    created_at: datetime = Field(default_factory=utcnow)
+
+
+class Account(SQLModel, table=True):
+    """One game UID inside a profile."""
+
+    __table_args__ = (UniqueConstraint("profile_id", "uid"),)
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: str = Field(foreign_key="profile.id", index=True)
+    uid: str = Field(index=True)
+    region: str | None = None
+    created_at: datetime = Field(default_factory=utcnow)
+    last_import_at: datetime | None = None
+
+
+class WishRecord(SQLModel, table=True):
+    __tablename__ = "wish"
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    id: str = Field(primary_key=True)  # 19-digit string; never convert to a JS number
+    gacha_type: str  # raw value; "400" is kept as-is and grouped with "301" by the engine
+    time: NaiveDatetime  # server-local, as the game reports it
+    name: str
+    item_type: str
+    rank: int
+    item_id: str | None = None
+    source: str  # "api" | "uigf"
+    imported_at: datetime = Field(default_factory=utcnow)
+
+
+class ImportRun(SQLModel, table=True):
+    id: str = Field(primary_key=True)
+    profile_id: str = Field(index=True)
+    account_id: int | None = None
+    source: str
+    status: str = "running"  # running | done | error
+    stage: str | None = None  # human-readable progress, e.g. "Character Event, page 3"
+    pages: int = 0
+    fetched: int = 0
+    added: int = 0
+    error_code: str | None = None
+    error_message: str | None = None
+    started_at: datetime = Field(default_factory=utcnow)
+    finished_at: datetime | None = None
+
+
+class BannerTarget(SQLModel, table=True):
+    """The weapon (Epitomized Path) or chronicled target the user chose on a banner."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    banner_id: str = Field(primary_key=True)
+    target: str
+
+
+class TrackSetting(SQLModel, table=True):
+    """What the user told us about state before their earliest imported wish."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    track: str = Field(primary_key=True)
+    history_complete: bool = False
+    guarantee: str | None = None  # "yes" | "no"
+    radiance: int | None = None

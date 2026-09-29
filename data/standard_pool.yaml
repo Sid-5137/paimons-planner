@@ -1,0 +1,34 @@
+# 5★ items in the standard pool (Wanderlust Invocation) and the date each one joined.
+# A standard 5★ on the character event banner means the 50/50 was lost; on the weapon
+# banner it means the 75/25 was lost.
+#
+# Source: Genshin Impact Wiki (Fandom), "Wanderlust Invocation/Change History"
+# (CC BY-SA 3.0), checked 2026-09-29. `since` is the release day of the version that
+# added the item (server-local date). Items without `since` were there from 1.0.
+#
+# Per-patch maintenance: check whether the new version added anything here.
+
+characters:
+  - name: Diluc
+  - name: Jean
+  - name: Keqing
+  - name: Mona
+  - name: Qiqi
+  - name: Tighnari
+    since: 2022-09-28 # 3.1
+  - name: Dehya
+    since: 2023-04-12 # 3.6
+  - name: Yumemizuki Mizuki
+    since: 2025-03-26 # 5.5
+
+weapons:
+  - name: Amos' Bow
+  - name: Skyward Harp
+  - name: Aquila Favonia
+  - name: Skyward Blade
+  - name: Lost Prayer to the Sacred Winds
+  - name: Skyward Atlas
+  - name: Primordial Jade Winged-Spear
+  - name: Skyward Spine
+  - name: Wolf's Gravestone
+  - name: Skyward Pride
