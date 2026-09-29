@@ -23,7 +23,7 @@ from app.pity.planner import (
     targeted_worst_case,
 )
 from app.services.imports import import_uigf_file, run_api_import
-from app.settings import settings
+from app.settings import REPO_DIR, settings
 from app.sources.common import SourceError
 from app.sources.gacha_log import parse_wish_url
 from app.sources.uigf import export_uigf
@@ -46,6 +46,8 @@ def meta(catalog: CatalogDep):
         "game_version": latest,
         "items": len(catalog.items),
         "banners": len(catalog.banners),
+        # Local mode: where the browser helper lives, for its install instructions.
+        "extension_dir": str(REPO_DIR / "extension") if settings.mode == "local" else None,
     }
 
 

@@ -417,8 +417,7 @@ def friendly_error(exc: genshin.errors.GenshinException) -> SourceError:
         (
             errors.InvalidCookies,
             "bad_cookies",
-            "HoYoverse didn't accept those cookies. "
-            "Copy them again from hoyolab.com while logged in.",
+            "HoYoverse didn't accept that login. Log in to hoyolab.com again, then link again.",
         ),
         (errors.GeetestError, "captcha_failed", "The captcha didn't go through. Please try again."),
     ]

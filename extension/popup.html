@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Link to Paimon's Planner</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b1020;
+        --panel: #151e3d;
+        --gold: #ecd5a0;
+        --gold-deep: #c29f5d;
+        --text: #c5cde6;
+        --muted: #6b7aa8;
+        --good: #6fcfbf;
+        --bad: #e0736a;
+      }
+      body {
+        margin: 0;
+        width: 320px;
+        background: var(--bg);
+        color: var(--text);
+        font: 13px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      main {
+        padding: 16px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font: 600 16px Georgia, serif;
+        color: var(--gold);
+      }
+      p {
+        margin: 6px 0;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      button {
+        width: 100%;
+        margin-top: 12px;
+        padding: 10px;
+        border: 0;
+        border-radius: 999px;
+        font-weight: 600;
+        cursor: pointer;
+        background: linear-gradient(var(--gold), var(--gold-deep));
+        color: var(--bg);
+      }
+      button.secondary {
+        background: transparent;
+        color: var(--gold);
+        border: 1px solid rgb(217 187 126 / 0.4);
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .status {
+        margin-top: 12px;
+        padding: 10px;
+        border-radius: 10px;
+        background: var(--panel);
+      }
+      .good {
+        color: var(--good);
+      }
+      .bad {
+        color: var(--bad);
+      }
+      details {
+        margin-top: 14px;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        margin-top: 6px;
+        padding: 6px 8px;
+        border-radius: 8px;
+        border: 1px solid #2c3a6b;
+        background: #070b18;
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Paimon's Planner</h1>
+      <p>Links your HoYoLAB login so the planner can read your wishes and characters.</p>
+      <p class="muted">
+        Log in at hoyolab.com first (any method, Google too). Your login is sent only to the planner
+        address below, nowhere else.
+      </p>
+
+      <button id="link">Link my account</button>
+      <button id="open-hoyolab" class="secondary" hidden>Open hoyolab.com to log in</button>
+      <button id="open-planner" class="secondary" hidden>Open Paimon's Planner</button>
+
+      <div id="status" class="status" hidden></div>
+
+      <details>
+        <summary class="muted">Planner address</summary>
+        <input id="base" spellcheck="false" />
+      </details>
+    </main>
+    <script src="popup.js"></script>
+  </body>
+</html>

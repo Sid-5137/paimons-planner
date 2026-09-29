@@ -24,7 +24,24 @@
 	let secureStorage = $state(true);
 	let syncing = $state<Record<number, ImportStatus | null>>({});
 
-	onMount(loadLinks);
+	onMount(() => {
+		loadLinks();
+		// The browser helper links from its own popup; pick that up when the user comes back.
+		const onFocus = () => loadLinks();
+		window.addEventListener('focus', onFocus);
+		return () => window.removeEventListener('focus', onFocus);
+	});
+
+	let copiedPath = $state(false);
+	async function copyPath(text: string) {
+		try {
+			await navigator.clipboard.writeText(text);
+			copiedPath = true;
+			setTimeout(() => (copiedPath = false), 2000);
+		} catch {
+			/* the user can select it by hand */
+		}
+	}
 
 	async function loadLinks() {
 		try {
@@ -308,39 +325,94 @@
 				</ul>
 			{:else}
 				<div class="mt-5 space-y-4 text-sm text-night-300">
-					<p class="text-night-200">
-						Signed up with Google, Apple or Facebook? Give your HoYoverse account a password once
-						(about 2 minutes). Your usual login keeps working too.
-					</p>
-					<ol class="list-decimal space-y-1.5 pl-5">
-						<li>
-							Open <a
-								href="https://account.hoyoverse.com/"
+					<div class="rounded-xl border border-gold-400/30 bg-gold-400/5 p-4">
+						<p class="font-display text-lg text-gold-200">Easiest: the browser helper</p>
+						<p class="mt-1">
+							Log in at hoyolab.com the way you always do (Google works), then click one button. No
+							password needed.
+						</p>
+						<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">
+							Install once (Chrome or Edge)
+						</p>
+						<ol class="mt-1 list-decimal space-y-1.5 pl-5">
+							<li>
+								In the address bar, open <code class="text-gold-200">chrome://extensions</code>
+								(Edge:
+								<code class="text-gold-200">edge://extensions</code>).
+							</li>
+							<li>Turn on <b class="text-gold-200">Developer mode</b>.</li>
+							<li>
+								Click <b class="text-gold-200">Load unpacked</b> and choose this folder:
+								{#if session.meta?.extension_dir}
+									<span class="mt-1 flex items-center gap-2">
+										<code
+											class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-2 py-1 text-xs text-gold-200"
+											>{session.meta.extension_dir}</code
+										>
+										<button
+											class="btn btn-ghost shrink-0 px-3 py-1 text-xs"
+											onclick={() => copyPath(session.meta!.extension_dir!)}
+											>{copiedPath ? 'Copied ✓' : 'Copy'}</button
+										>
+									</span>
+								{:else}
+									<code class="text-gold-200">extension</code> in the Paimon's Planner folder.
+								{/if}
+							</li>
+						</ol>
+						<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">
+							Then, any time
+						</p>
+						<ol class="mt-1 list-decimal space-y-1.5 pl-5">
+							<li>
+								Log in at <a
+									href="https://www.hoyolab.com"
+									target="_blank"
+									rel="noopener"
+									class="text-gold-400 underline">hoyolab.com</a
+								> in the same browser.
+							</li>
+							<li>
+								Click the puzzle-piece icon → <b class="text-gold-200">Paimon's Planner</b> →
+								<b class="text-gold-200">Link my account</b>. This page updates when you come back.
+							</li>
+						</ol>
+					</div>
+
+					<details class="rounded-xl border border-night-600 bg-night-950/40 p-4">
+						<summary class="cursor-pointer text-night-200">
+							Or give your account a password and sign in normally
+						</summary>
+						<ol class="mt-3 list-decimal space-y-1.5 pl-5">
+							<li>
+								Open <a
+									href="https://account.hoyoverse.com/"
+									target="_blank"
+									rel="noopener"
+									class="text-gold-400 underline">account.hoyoverse.com</a
+								> and log in the way you usually do.
+							</li>
+							<li>
+								Go to <b class="text-gold-200">Account Security</b> and set a password (or use
+								<b class="text-gold-200">Having problems? → Forgot password?</b> on the login screen).
+							</li>
+							<li>
+								Use the <button
+									class="text-gold-400 underline"
+									onclick={() => ((method = 'password'), reset())}>Email & password</button
+								> tab.
+							</li>
+						</ol>
+						<p class="mt-2 text-xs text-night-400">
+							Not possible while HoYoverse has an email change on hold for your account; use the
+							helper instead. See HoYoverse's <a
+								href="https://support.hoyoverse.com/hc/en-us/articles/49686176595225-How-can-I-reset-my-password"
 								target="_blank"
 								rel="noopener"
-								class="text-gold-400 underline">account.hoyoverse.com</a
-							> and log in the way you usually do.
-						</li>
-						<li>
-							Go to <b class="text-gold-200">Account Security</b> and set a password. (Or on the
-							login screen: <b class="text-gold-200">Having problems? → Forgot password?</b>, enter
-							your email, then the code they send you.)
-						</li>
-						<li>
-							Come back and use the <button
-								class="text-gold-400 underline"
-								onclick={() => ((method = 'password'), reset())}>Email & password</button
-							> tab.
-						</li>
-					</ol>
-					<p class="text-xs text-night-400">
-						This is HoYoverse's own password-reset flow; see their <a
-							href="https://support.hoyoverse.com/hc/en-us/articles/49686176595225-How-can-I-reset-my-password"
-							target="_blank"
-							rel="noopener"
-							class="underline">help article</a
-						>.
-					</p>
+								class="underline">help article</a
+							>.
+						</p>
+					</details>
 
 					<details class="rounded-xl border border-night-600 bg-night-950/40 p-4">
 						<summary class="cursor-pointer text-night-200">

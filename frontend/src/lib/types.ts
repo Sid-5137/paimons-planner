@@ -12,6 +12,7 @@ export interface Meta {
 	game_version: string | null;
 	items: number;
 	banners: number;
+	extension_dir: string | null;
 }
 
 export interface AccountSummary {
