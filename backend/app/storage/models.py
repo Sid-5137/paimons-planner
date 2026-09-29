@@ -106,6 +106,19 @@ class AccountStatus(SQLModel, table=True):
     data: str
 
 
+class WishlistEntry(SQLModel, table=True):
+    """A character or weapon the player is saving for, and when they expect it."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    account_id: int = Field(foreign_key="account.id", index=True)
+    name: str
+    kind: str  # character | weapon
+    copies: int = 1  # characters: C0 = 1 copy; weapons: R1 = 1 copy
+    target_label: str | None = None  # e.g. "7.2 phase 2 (expected)"
+    target_date: NaiveDatetime | None = None  # server-local
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class TrackSetting(SQLModel, table=True):
     """What the user told us about state before their earliest imported wish."""
 

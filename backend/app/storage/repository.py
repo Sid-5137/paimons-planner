@@ -21,6 +21,7 @@ from .models import (
     Profile,
     RosterSnapshot,
     TrackSetting,
+    WishlistEntry,
     WishRecord,
     utcnow,
 )
@@ -87,7 +88,14 @@ def get_or_create_account(s: Session, profile_id: str, uid: str, region: str | N
 
 
 def delete_account(s: Session, account: Account) -> None:
-    for model in (WishRecord, BannerTarget, TrackSetting, RosterSnapshot, AccountStatus):
+    for model in (
+        WishRecord,
+        BannerTarget,
+        TrackSetting,
+        RosterSnapshot,
+        AccountStatus,
+        WishlistEntry,
+    ):
         s.exec(delete(model).where(model.account_id == account.id))
     s.exec(delete(ImportRun).where(ImportRun.account_id == account.id))
     s.delete(account)
@@ -301,3 +309,32 @@ def get_status(s: Session, account_id: int) -> AccountStatus | None:
 
 def all_links(s: Session) -> list[HoyolabLink]:
     return list(s.exec(select(HoyolabLink)).all())
+
+
+# --- Wishlist -----------------------------------------------------------------------------
+
+
+def wishlist(s: Session, account_id: int) -> list[WishlistEntry]:
+    return list(
+        s.exec(
+            select(WishlistEntry)
+            .where(WishlistEntry.account_id == account_id)
+            .order_by(WishlistEntry.target_date)
+        ).all()
+    )
+
+
+def add_wishlist(s: Session, entry: WishlistEntry) -> WishlistEntry:
+    s.add(entry)
+    s.commit()
+    s.refresh(entry)
+    return entry
+
+
+def delete_wishlist(s: Session, account_id: int, entry_id: int) -> bool:
+    entry = s.get(WishlistEntry, entry_id)
+    if entry is None or entry.account_id != account_id:
+        return False
+    s.delete(entry)
+    s.commit()
+    return True

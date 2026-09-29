@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.banners import router as banners_router
 from app.api.linking import router as linking_router
 from app.api.routes import router
 from app.api.teams import router as teams_router
@@ -62,6 +63,7 @@ def create_app(
     app.include_router(router)
     app.include_router(linking_router)
     app.include_router(teams_router)
+    app.include_router(banners_router)
     _mount_frontend(app, cfg.frontend_dir)
     return app
 

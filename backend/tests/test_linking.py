@@ -335,3 +335,31 @@ def test_teams_endpoints_respond(linked_client):
     assert w["after"] is None
     chars = c.get("/api/catalog/characters").json()
     assert any(ch["name"] == "Furina" for ch in chars)
+
+
+def test_schedule_and_wishlist(linked_client):
+    from app.pity.schedule import next_version_name
+
+    assert next_version_name("7.1") == "7.2" and next_version_name("6.9") == "6.10"
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    c.post("/api/link/cookies", json={"cookies": cookies})
+    sched = c.get(f"/api/accounts/{UID}/schedule").json()
+    assert sched["projected"][0]["version"] == "7.2"
+    assert sched["projected"][0]["phase1_start"].startswith("2026-11-04")
+    r = c.post(
+        f"/api/accounts/{UID}/wishlist",
+        json={
+            "name": "Furina",
+            "copies": 1,
+            "target_label": "7.2 phase 2 (expected)",
+            "target_date": "2026-11-25 18:00:00",
+        },
+    )
+    assert r.status_code == 201, r.text
+    entry = r.json()
+    assert entry["kind"] == "character" and entry["icon"] == "UI_AvatarIcon_Furina"
+    assert c.post(f"/api/accounts/{UID}/wishlist", json={"name": "Dull Blade"}).status_code == 400
+    assert [e["name"] for e in c.get(f"/api/accounts/{UID}/wishlist").json()] == ["Furina"]
+    assert c.delete(f"/api/accounts/{UID}/wishlist/{entry['id']}").status_code == 204
+    assert c.get(f"/api/accounts/{UID}/wishlist").json() == []

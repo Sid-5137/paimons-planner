@@ -304,3 +304,34 @@ export interface CatalogCharacter {
 	rarity: number;
 	icon: string | null;
 }
+
+export interface ProjectedVersion {
+	version: string;
+	phase1_start: string;
+	phase2_start: string;
+	end: string;
+	days_until_phase1: number;
+	days_until_phase2: number;
+	announced: boolean;
+}
+
+export interface Schedule {
+	server_time: string;
+	current: BannerInfo[];
+	upcoming: BannerInfo[];
+	projected: ProjectedVersion[];
+	note: string;
+}
+
+export interface WishlistItem {
+	id: number;
+	name: string;
+	kind: 'character' | 'weapon';
+	copies: number;
+	icon: string | null;
+	rarity: number | null;
+	element: string | null;
+	target_label: string | null;
+	target_date: string | null;
+	days_left: number | null;
+}

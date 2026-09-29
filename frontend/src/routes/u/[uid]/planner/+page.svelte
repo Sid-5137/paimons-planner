@@ -4,6 +4,7 @@
 	import { dailyIncome, pct, timeAgo } from '$lib/format';
 	import ProbabilityChart from '$lib/components/ProbabilityChart.svelte';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import Wishlist from '$lib/components/Wishlist.svelte';
 	import type { LiveStatus, Overview, PlanResult, TrackView } from '$lib/types';
 
 	type Goal = 'character' | 'weapon' | 'character_then_weapon' | 'chronicled';
@@ -212,6 +213,19 @@
 <p class="mt-1 text-sm text-night-400">
 	Your exact odds, from your current pity and what you'll have saved by banner end.
 </p>
+
+<div class="mt-6">
+	<Wishlist
+		{uid}
+		budget={{
+			primogems: Math.max(0, primogems || 0),
+			fates: Math.max(0, fates || 0),
+			starglitter: Math.max(0, starglitter || 0),
+			daily: Math.max(0, daily || 0)
+		}}
+		characterStart={{ pity: charPity, guaranteed: charGuaranteed, radiance }}
+	/>
+</div>
 
 <div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
 	<!-- Inputs -->

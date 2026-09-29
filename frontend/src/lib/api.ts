@@ -1,5 +1,7 @@
 import type {
 	AccountSummary,
+	Schedule,
+	WishlistItem,
 	CatalogCharacter,
 	TeamsResponse,
 	WhatIf,
@@ -136,7 +138,15 @@ export const api = {
 		request<WhatIf>(
 			`/api/accounts/${uid}/teams/whatif?${names.map((n) => `names=${encodeURIComponent(n)}`).join('&')}`
 		),
-	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters')
+	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),
+	schedule: (uid: string) => request<Schedule>(`/api/accounts/${uid}/schedule`),
+	wishlist: (uid: string) => request<WishlistItem[]>(`/api/accounts/${uid}/wishlist`),
+	addWish: (
+		uid: string,
+		body: { name: string; copies: number; target_label: string | null; target_date: string | null }
+	) => request<WishlistItem>(`/api/accounts/${uid}/wishlist`, json('POST', body)),
+	removeWish: (uid: string, id: number) =>
+		request<void>(`/api/accounts/${uid}/wishlist/${id}`, { method: 'DELETE' })
 };
 
 export async function downloadExport(uid: string): Promise<void> {
