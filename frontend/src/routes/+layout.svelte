@@ -18,12 +18,16 @@
 		uid
 			? [
 					{ href: `/u/${uid}`, label: 'Dashboard' },
+					{ href: `/u/${uid}/characters`, label: 'Characters' },
 					{ href: `/u/${uid}/history`, label: 'History' },
 					{ href: `/u/${uid}/planner`, label: 'Planner' },
-					{ href: '/import', label: 'Import' },
+					{ href: '/link', label: 'Account' },
 					{ href: '/settings', label: 'Data' }
 				]
-			: [{ href: '/import', label: 'Import' }]
+			: [
+					{ href: '/link', label: 'Link account' },
+					{ href: '/import', label: 'Import' }
+				]
 	);
 
 	function active(href: string): boolean {

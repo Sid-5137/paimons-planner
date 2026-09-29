@@ -9,7 +9,13 @@ _SECRET_PATTERNS = [
     re.compile(r"(authkey=)[^&\s\"']+", re.IGNORECASE),
     re.compile(r"(\"authkey\"\s*:\s*\")[^\"]+", re.IGNORECASE),
     re.compile(
-        r"((?:ltoken|ltuid|ltmid|cookie_token|account_id)(?:_v2)?=)[^;&\s\"']+", re.IGNORECASE
+        r"((?:ltoken|ltuid|ltmid|cookie_token|account_id|account_mid|stoken|mid)(?:_v2)?=)"
+        r"[^;&\s\"']+",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(\"(?:ltoken|cookie_token|stoken|password|authkey)(?:_v2)?\"\s*:\s*\")[^\"]+",
+        re.IGNORECASE,
     ),
 ]
 

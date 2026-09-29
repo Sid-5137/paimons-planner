@@ -30,6 +30,10 @@ class Account(SQLModel, table=True):
     region: str | None = None
     created_at: datetime = Field(default_factory=utcnow)
     last_import_at: datetime | None = None
+    # Set when this UID belongs to a linked HoYoverse account (HoyolabLink.id).
+    link_id: int | None = None
+    nickname: str | None = None
+    adventure_rank: int | None = None
 
 
 class WishRecord(SQLModel, table=True):
@@ -69,6 +73,29 @@ class BannerTarget(SQLModel, table=True):
     account_id: int = Field(foreign_key="account.id", primary_key=True)
     banner_id: str = Field(primary_key=True)
     target: str
+
+
+class HoyolabLink(SQLModel, table=True):
+    """A linked HoYoverse account. Its login cookies are stored only encrypted."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: str = Field(index=True)
+    hoyolab_id: str = Field(index=True)  # account_id_v2 / ltuid_v2
+    method: str  # "password" | "cookies"
+    cookies_encrypted: str
+    created_at: datetime = Field(default_factory=utcnow)
+    updated_at: datetime = Field(default_factory=utcnow)
+    last_sync_at: datetime | None = None
+    last_error: str | None = None
+
+
+class RosterSnapshot(SQLModel, table=True):
+    """Latest character roster for a UID from one source, as normalized JSON."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    source: str = Field(primary_key=True)  # "hoyolab" (later: "enka", "good")
+    fetched_at: datetime = Field(default_factory=utcnow)
+    data: str  # JSON
 
 
 class TrackSetting(SQLModel, table=True):

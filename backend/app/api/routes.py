@@ -107,9 +107,8 @@ def import_status(run_id: str, session: SessionDep, profile: ProfileDep):
         "fetched": run.fetched,
         "added": run.added,
         "uid": uid,
-        "error": {"code": run.error_code, "message": run.error_message}
-        if run.status == "error"
-        else None,
+        # A finished sync can still carry a note (e.g. characters hidden on HoYoLAB).
+        "error": {"code": run.error_code, "message": run.error_message} if run.error_code else None,
     }
 
 

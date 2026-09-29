@@ -12,7 +12,17 @@ from app.pity.config import Track
 from app.pity.engine import TrackOverride, Tri, Wish
 from app.sources.common import ImportedWish
 
-from .models import Account, BannerTarget, ImportRun, Profile, TrackSetting, WishRecord, utcnow
+from .models import (
+    Account,
+    BannerTarget,
+    HoyolabLink,
+    ImportRun,
+    Profile,
+    RosterSnapshot,
+    TrackSetting,
+    WishRecord,
+    utcnow,
+)
 
 LOCAL_PROFILE_ID = "local"
 
@@ -76,7 +86,7 @@ def get_or_create_account(s: Session, profile_id: str, uid: str, region: str | N
 
 
 def delete_account(s: Session, account: Account) -> None:
-    for model in (WishRecord, BannerTarget, TrackSetting):
+    for model in (WishRecord, BannerTarget, TrackSetting, RosterSnapshot):
         s.exec(delete(model).where(model.account_id == account.id))
     s.exec(delete(ImportRun).where(ImportRun.account_id == account.id))
     s.delete(account)
@@ -203,3 +213,72 @@ def create_import_run(s: Session, profile_id: str, source: str) -> ImportRun:
 def get_import_run(s: Session, profile_id: str, run_id: str) -> ImportRun | None:
     run = s.get(ImportRun, run_id)
     return run if run is not None and run.profile_id == profile_id else None
+
+
+# --- HoYoverse links ----------------------------------------------------------------------
+
+
+def list_links(s: Session, profile_id: str) -> list[HoyolabLink]:
+    return list(s.exec(select(HoyolabLink).where(HoyolabLink.profile_id == profile_id)).all())
+
+
+def get_link(s: Session, profile_id: str, link_id: int) -> HoyolabLink | None:
+    link = s.get(HoyolabLink, link_id)
+    return link if link is not None and link.profile_id == profile_id else None
+
+
+def upsert_link(
+    s: Session, profile_id: str, hoyolab_id: str, method: str, sealed: str
+) -> HoyolabLink:
+    link = s.exec(
+        select(HoyolabLink).where(
+            HoyolabLink.profile_id == profile_id, HoyolabLink.hoyolab_id == hoyolab_id
+        )
+    ).first()
+    if link is None:
+        link = HoyolabLink(
+            profile_id=profile_id, hoyolab_id=hoyolab_id, method=method, cookies_encrypted=sealed
+        )
+    else:
+        link.method, link.cookies_encrypted, link.last_error = method, sealed, None
+        link.updated_at = utcnow()
+    s.add(link)
+    s.commit()
+    s.refresh(link)
+    return link
+
+
+def update_link_cookies(s: Session, link_id: int, sealed: str) -> None:
+    link = s.get(HoyolabLink, link_id)
+    if link is not None:
+        link.cookies_encrypted, link.updated_at = sealed, utcnow()
+        s.add(link)
+        s.commit()
+
+
+def delete_link(s: Session, link: HoyolabLink) -> None:
+    for account in s.exec(select(Account).where(Account.link_id == link.id)).all():
+        account.link_id = None
+        s.add(account)
+    s.delete(link)
+    s.commit()
+
+
+def link_accounts(s: Session, link_id: int) -> list[Account]:
+    return list(s.exec(select(Account).where(Account.link_id == link_id)).all())
+
+
+# --- Rosters ------------------------------------------------------------------------------
+
+
+def save_roster(s: Session, account_id: int, source: str, data: str) -> None:
+    row = s.get(RosterSnapshot, (account_id, source)) or RosterSnapshot(
+        account_id=account_id, source=source, data=data
+    )
+    row.data, row.fetched_at = data, utcnow()
+    s.add(row)
+    s.commit()
+
+
+def get_roster(s: Session, account_id: int, source: str = "hoyolab") -> RosterSnapshot | None:
+    return s.get(RosterSnapshot, (account_id, source))

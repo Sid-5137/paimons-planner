@@ -20,6 +20,10 @@ export interface AccountSummary {
 	region_label: string;
 	wish_count: number;
 	last_import_at: string | null;
+	link_id: number | null;
+	nickname: string | null;
+	adventure_rank: number | null;
+	has_characters: boolean;
 }
 
 export interface ItemRef {
@@ -118,4 +122,84 @@ export interface PlanResult {
 	worst_case_pulls: number;
 	pulls_for: Record<string, number>;
 	curve: { pulls: number; p: number }[];
+}
+
+export interface LinkedGameAccount {
+	uid: string;
+	nickname: string | null;
+	adventure_rank: number | null;
+	region_label: string;
+}
+
+export interface LinkInfo {
+	id: number;
+	method: 'password' | 'cookies';
+	hoyolab_id: string;
+	created_at: string | null;
+	last_sync_at: string | null;
+	last_error: string | null;
+	can_fetch_wishes: boolean | null;
+	can_fetch_roster: boolean | null;
+	accounts: LinkedGameAccount[];
+}
+
+export interface CaptchaInfo {
+	version: 3 | 4;
+	gt?: string;
+	challenge?: string;
+	new_captcha?: number;
+	captcha_id?: string;
+	risk_type?: string;
+	session_id?: string;
+	api_server: string;
+	for_new_os_app?: boolean;
+}
+
+export type LoginResponse =
+	| { status: 'captcha'; flow_id: string; captcha: CaptchaInfo }
+	| { status: 'email_code'; flow_id: string; captcha: null }
+	| { status: 'linked'; link: LinkInfo };
+
+export interface Artifact {
+	slot: number;
+	slot_name: string;
+	name: string;
+	set: string;
+	rarity: number;
+	level: number;
+	main_stat: { name: string; value: string };
+	sub_stats: { name: string; value: string; rolls: number }[];
+	crit_value: number;
+}
+
+export interface Character {
+	id: string;
+	name: string;
+	element: string;
+	rarity: number;
+	level: number;
+	constellation: number;
+	friendship: number;
+	icon: string | null;
+	side_icon: string | null;
+	weapon: {
+		name: string;
+		rarity: number;
+		level: number;
+		refinement: number;
+		icon: string | null;
+		main_stat: { name: string; value: string };
+		sub_stat: { name: string; value: string } | null;
+	};
+	talents: { name: string; level: number }[];
+	artifacts: Artifact[];
+	active_sets: { name: string; pieces: number }[];
+	total_crit_value: number;
+	stats: Record<string, string>;
+}
+
+export interface Roster {
+	source: string;
+	fetched_at: string;
+	characters: Character[];
 }

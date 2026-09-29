@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, ApiError } from '$lib/api';
+	import { api, ApiError, waitForRun } from '$lib/api';
 	import { luckPhrase, pct, timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
 	import TrackCard from '$lib/components/TrackCard.svelte';
@@ -20,6 +20,27 @@
 			.then((o) => (data = o))
 			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load your data.'));
 	});
+
+	let syncing = $state(false);
+	let syncStage = $state<string | null>(null);
+
+	async function syncNow() {
+		if (!data?.link_id) return;
+		syncing = true;
+		error = null;
+		try {
+			const { id } = await api.syncLink(data.link_id);
+			const final = await waitForRun(id, (s) => (syncStage = s.stage));
+			if (final.status === 'error') error = final.error?.message ?? 'Sync failed.';
+			data = await api.overview(uid);
+			await session.refresh();
+			syncStage = final.error && final.status === 'done' ? final.error.message : null;
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Sync failed.';
+		} finally {
+			syncing = false;
+		}
+	}
 
 	async function update(fn: () => Promise<Overview>) {
 		try {
@@ -74,7 +95,16 @@
 				</p>
 			{/if}
 		</div>
-		<a href="/import" class="btn btn-ghost">Update wishes</a>
+		{#if data.link_id}
+			<div class="flex flex-col items-end gap-1">
+				<button class="btn btn-gold" disabled={syncing} onclick={syncNow}>
+					{syncing ? 'Syncing…' : 'Sync now'}
+				</button>
+				{#if syncStage}<span class="text-xs text-night-400">{syncStage}</span>{/if}
+			</div>
+		{:else}
+			<a href="/link" class="btn btn-ghost">Link account to auto-update</a>
+		{/if}
 	</section>
 
 	{#if char?.stats && char.stats.five_count > 0}

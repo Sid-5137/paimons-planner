@@ -1,5 +1,8 @@
 import type {
 	AccountSummary,
+	LinkInfo,
+	LoginResponse,
+	Roster,
 	ImportStatus,
 	Meta,
 	Overview,
@@ -109,7 +112,20 @@ export const api = {
 	) => request<Overview>(`/api/accounts/${uid}/tracks/${track}`, json('PUT', body)),
 	deleteAccount: (uid: string) => request<void>(`/api/accounts/${uid}`, { method: 'DELETE' }),
 	exportUrl: (uid: string) => `/api/accounts/${uid}/export`,
-	plan: (body: unknown) => request<PlanResult>('/api/planner', json('POST', body))
+	plan: (body: unknown) => request<PlanResult>('/api/planner', json('POST', body)),
+	links: () => request<{ secure_storage: boolean; links: LinkInfo[] }>('/api/link'),
+	login: (body: {
+		account: string;
+		password: string;
+		flow_id?: string | null;
+		captcha?: Record<string, string> | null;
+		email_code?: string | null;
+	}) => request<LoginResponse>('/api/link/login', json('POST', body)),
+	linkCookies: (cookies: string) =>
+		request<{ status: 'linked'; link: LinkInfo }>('/api/link/cookies', json('POST', { cookies })),
+	syncLink: (id: number) => request<{ id: string }>(`/api/link/${id}/sync`, { method: 'POST' }),
+	unlink: (id: number) => request<void>(`/api/link/${id}`, { method: 'DELETE' }),
+	characters: (uid: string) => request<Roster>(`/api/accounts/${uid}/characters`)
 };
 
 export async function downloadExport(uid: string): Promise<void> {
@@ -126,4 +142,17 @@ export async function downloadExport(uid: string): Promise<void> {
 
 export function iconUrl(icon: string | null | undefined): string | null {
 	return icon ? `/api/icons/${icon}.png` : null;
+}
+
+/** Poll an import/sync run until it finishes, reporting progress along the way. */
+export async function waitForRun(
+	id: string,
+	onUpdate: (s: ImportStatus) => void
+): Promise<ImportStatus> {
+	for (;;) {
+		const s = await api.importStatus(id);
+		onUpdate(s);
+		if (s.status !== 'running') return s;
+		await new Promise((r) => setTimeout(r, 800));
+	}
 }

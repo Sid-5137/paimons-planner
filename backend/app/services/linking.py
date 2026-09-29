@@ -1,0 +1,187 @@
+"""Linked HoYoverse accounts: store the link, then sync wishes and characters through it."""
+
+from __future__ import annotations
+
+import json
+import logging
+from typing import Any
+
+from sqlalchemy import Engine
+from sqlmodel import Session
+
+from app.gamedata.regions import REGION_LABEL, region_for_uid
+from app.secret_box import SecretBox
+from app.services.imports import _update_run, import_wishes, run_job
+from app.sources import hoyolab
+from app.sources.common import SourceError
+from app.sources.gacha_log import GLOBAL_API, GachaLogClient, WishUrl
+from app.storage import repository as repo
+from app.storage.models import HoyolabLink, utcnow
+
+log = logging.getLogger(__name__)
+
+
+def require_box(box: SecretBox | None) -> SecretBox:
+    if box is None:
+        raise SourceError(
+            "no_secure_storage",
+            "This computer has no secure place to keep the login, so linking is disabled.",
+        )
+    return box
+
+
+async def finish_link(
+    engine: Engine, box: SecretBox, profile_id: str, method: str, cookies: dict[str, str]
+) -> dict[str, Any]:
+    accounts = await hoyolab.genshin_accounts(cookies)
+    if not accounts:
+        raise SourceError(
+            "no_genshin",
+            "This HoYoverse account has no Genshin Impact profile linked on HoYoLAB.",
+        )
+    with Session(engine) as s:
+        link = repo.upsert_link(
+            s, profile_id, hoyolab.hoyolab_id(cookies), method, box.seal(cookies)
+        )
+        for a in accounts:
+            account = repo.get_or_create_account(s, profile_id, a["uid"], region_for_uid(a["uid"]))
+            account.link_id, account.nickname, account.adventure_rank = (
+                link.id,
+                a["nickname"],
+                a["level"],
+            )
+            s.add(account)
+        s.commit()
+        return link_view(s, link, cookies)
+
+
+def link_view(s: Session, link: HoyolabLink, cookies: dict[str, str] | None) -> dict[str, Any]:
+    hid = link.hoyolab_id
+    return {
+        "id": link.id,
+        "method": link.method,
+        "hoyolab_id": f"{hid[:2]}•••{hid[-2:]}" if len(hid) > 4 else "•••",
+        "created_at": _iso(link.created_at),
+        "last_sync_at": _iso(link.last_sync_at),
+        "last_error": link.last_error,
+        "can_fetch_wishes": hoyolab.can_fetch_wishes(cookies) if cookies else None,
+        "can_fetch_roster": hoyolab.can_fetch_roster(cookies) if cookies else None,
+        "accounts": [
+            {
+                "uid": a.uid,
+                "nickname": a.nickname,
+                "adventure_rank": a.adventure_rank,
+                "region_label": REGION_LABEL.get(a.region or "", "Unknown"),
+            }
+            for a in repo.link_accounts(s, link.id)
+        ],
+    }
+
+
+def _iso(t) -> str | None:
+    if t is None:
+        return None
+    return t.isoformat().replace("+00:00", "Z") + ("" if t.tzinfo else "Z")
+
+
+async def run_link_sync(
+    engine: Engine,
+    gacha_client: GachaLogClient,
+    box: SecretBox,
+    run_id: str,
+    profile_id: str,
+    link_id: int,
+) -> None:
+    async def job() -> None:
+        with Session(engine) as s:
+            link = repo.get_link(s, profile_id, link_id)
+            if link is None:
+                raise SourceError("no_link", "That HoYoverse link no longer exists.")
+            try:
+                cookies = box.open(link.cookies_encrypted)
+            except ValueError as exc:
+                raise SourceError("link_expired", str(exc)) from None
+            targets = [(a.uid, a.region) for a in repo.link_accounts(s, link.id)]
+
+        state = {"cookies": cookies}
+
+        async def save(new_cookies: dict[str, str]) -> None:
+            state["cookies"] = dict(new_cookies)
+            with Session(engine) as s:
+                repo.update_link_cookies(s, link_id, box.seal(state["cookies"]))
+
+        problems: list[SourceError] = []
+        done_anything = False
+        for uid, region in targets:
+            if hoyolab.can_fetch_wishes(state["cookies"]):
+                _update_run(engine, run_id, stage=f"UID {uid}: getting wish access")
+                try:
+                    authkey, fresh = await hoyolab.wish_authkey(state["cookies"], uid, save)
+                    if fresh != state["cookies"]:
+                        await save(fresh)
+                    url = WishUrl(
+                        api=GLOBAL_API,
+                        params={
+                            "authkey": authkey,
+                            "authkey_ver": "1",
+                            "sign_type": "2",
+                            "auth_appid": "webview_gacha",
+                            "game_biz": "hk4e_global",
+                            "region": region or "",
+                        },
+                        game_biz="hk4e_global",
+                    )
+                    await import_wishes(
+                        engine,
+                        gacha_client,
+                        run_id,
+                        profile_id,
+                        url,
+                        source="hoyolab",
+                        stage_prefix=f"UID {uid}: ",
+                    )
+                    done_anything = True
+                except SourceError as exc:
+                    if exc.code != "no_wishes":
+                        problems.append(exc)
+                    if exc.code == "link_expired":
+                        break
+
+            if hoyolab.can_fetch_roster(state["cookies"]):
+                _update_run(engine, run_id, stage=f"UID {uid}: reading your characters")
+                try:
+                    roster = await _roster_with_refresh(state["cookies"], uid, save)
+                    with Session(engine) as s:
+                        account = repo.get_account(s, profile_id, uid)
+                        if account is not None:
+                            repo.save_roster(s, account.id, "hoyolab", json.dumps(roster))
+                    done_anything = True
+                except SourceError as exc:
+                    problems.append(exc)
+
+        with Session(engine) as s:
+            link = s.get(HoyolabLink, link_id)
+            if link is not None:
+                link.last_sync_at = utcnow()
+                link.last_error = problems[0].message if problems else None
+                s.add(link)
+                s.commit()
+        if problems and not done_anything:
+            raise problems[0]
+        if problems:
+            _update_run(
+                engine, run_id, error_code=problems[0].code, error_message=problems[0].message
+            )
+
+    await run_job(engine, run_id, job)
+
+
+async def _roster_with_refresh(cookies: dict[str, str], uid: str, save) -> list[dict[str, Any]]:
+    try:
+        return await hoyolab.fetch_roster(cookies, uid)
+    except SourceError as exc:
+        if exc.code != "bad_cookies" or not cookies.get("stoken"):
+            raise
+    fresh = await hoyolab.refresh_tokens(cookies)
+    await save(fresh)
+    return await hoyolab.fetch_roster(fresh, uid)

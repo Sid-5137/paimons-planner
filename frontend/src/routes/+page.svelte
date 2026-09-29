@@ -39,13 +39,11 @@
 			get the character you're saving for.
 		</p>
 		<div class="mt-8 flex flex-wrap justify-center gap-3">
-			<a href="/import" class="btn btn-gold px-7 py-3 text-base">Import my wishes</a>
-			<a href="/import?method=file" class="btn btn-ghost px-6 py-3 text-base"
-				>I have an export file</a
-			>
+			<a href="/link" class="btn btn-gold px-7 py-3 text-base">Link my HoYoverse account</a>
+			<a href="/import" class="btn btn-ghost px-6 py-3 text-base">Other ways to import</a>
 		</div>
 		<p class="mt-4 text-xs text-night-400">
-			Read-only. Your wish link is used once to fetch your history and is never stored.
+			Read-only. Your password goes only to HoYoverse and is never saved.
 		</p>
 	</section>
 

@@ -1,0 +1,363 @@
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { onMount } from 'svelte';
+	import { api, ApiError, waitForRun } from '$lib/api';
+	import { solveCaptcha } from '$lib/geetest';
+	import { timeAgo } from '$lib/format';
+	import { session } from '$lib/session.svelte';
+	import type { ImportStatus, LinkInfo } from '$lib/types';
+
+	type Method = 'password' | 'cookies';
+	type Step = 'form' | 'captcha' | 'email_code' | 'working';
+
+	let method = $state<Method>('password');
+	let step = $state<Step>('form');
+	let account = $state('');
+	let password = $state('');
+	let emailCode = $state('');
+	let cookieText = $state('');
+	let flowId = $state<string | null>(null);
+	let error = $state<string | null>(null);
+	let notice = $state<string | null>(null);
+
+	let links = $state<LinkInfo[]>([]);
+	let secureStorage = $state(true);
+	let syncing = $state<Record<number, ImportStatus | null>>({});
+
+	onMount(loadLinks);
+
+	async function loadLinks() {
+		try {
+			const res = await api.links();
+			links = res.links;
+			secureStorage = res.secure_storage;
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Could not load your links.';
+		}
+	}
+
+	function reset() {
+		step = 'form';
+		flowId = null;
+		emailCode = '';
+	}
+
+	async function loginStep(extra: { captcha?: Record<string, string>; email_code?: string } = {}) {
+		error = null;
+		step = 'working';
+		try {
+			const res = await api.login({ account, password, flow_id: flowId, ...extra });
+			if (res.status === 'captcha') {
+				flowId = res.flow_id;
+				step = 'captcha';
+				notice = 'HoYoverse wants a quick captcha.';
+				try {
+					const answer = await solveCaptcha(res.captcha);
+					notice = null;
+					await loginStep({ captcha: answer });
+				} catch (e) {
+					error = e instanceof Error ? e.message : 'Captcha failed.';
+					reset();
+				}
+			} else if (res.status === 'email_code') {
+				flowId = res.flow_id;
+				step = 'email_code';
+				notice = 'HoYoverse emailed you a verification code. Enter it below.';
+			} else {
+				await onLinked(res.link);
+			}
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Sign-in failed.';
+			reset();
+		}
+	}
+
+	async function linkWithCookies() {
+		error = null;
+		step = 'working';
+		try {
+			const res = await api.linkCookies(cookieText);
+			await onLinked(res.link);
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Linking failed.';
+			step = 'form';
+		}
+	}
+
+	async function onLinked(link: LinkInfo) {
+		password = '';
+		cookieText = '';
+		emailCode = '';
+		reset();
+		notice = `Linked! Found ${link.accounts.length} Genshin ${link.accounts.length === 1 ? 'account' : 'accounts'}. Syncing now…`;
+		await loadLinks();
+		await sync(link.id);
+	}
+
+	async function sync(id: number) {
+		error = null;
+		try {
+			const { id: runId } = await api.syncLink(id);
+			const final = await waitForRun(runId, (s) => (syncing = { ...syncing, [id]: s }));
+			await session.refresh();
+			await loadLinks();
+			if (final.status === 'done') {
+				notice = final.error
+					? `Synced, with a note: ${final.error.message}`
+					: `Synced! ${final.added} new ${final.added === 1 ? 'wish' : 'wishes'} and your characters are up to date.`;
+			} else {
+				error = final.error?.message ?? 'Sync failed.';
+			}
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Sync failed.';
+		} finally {
+			syncing = { ...syncing, [id]: null };
+		}
+	}
+
+	async function unlink(id: number) {
+		try {
+			await api.unlink(id);
+			notice = 'Unlinked. Your saved login was deleted; your wish history stays.';
+			await loadLinks();
+			await session.refresh();
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Could not unlink.';
+		}
+	}
+
+	function open(uid: string) {
+		session.select(uid);
+		goto(`/u/${uid}`);
+	}
+</script>
+
+<svelte:head><title>Link account · Paimon's Planner</title></svelte:head>
+
+<div class="mx-auto max-w-3xl">
+	<h1 class="text-3xl sm:text-4xl">Your HoYoverse account</h1>
+	<p class="mt-2 text-night-300">
+		Link once and your wishes and characters update with one click. No game links, no scripts.
+	</p>
+
+	{#if notice}
+		<div
+			class="panel mt-5 border-guaranteed/30 px-5 py-3 text-sm text-guaranteed"
+			aria-live="polite"
+		>
+			{notice}
+		</div>
+	{/if}
+	{#if error}
+		<div class="panel mt-5 border-lost/40 px-5 py-3 text-sm text-lost" role="alert">{error}</div>
+	{/if}
+
+	{#if links.length}
+		<section class="mt-6 space-y-3">
+			{#each links as link (link.id)}
+				{@const run = syncing[link.id]}
+				<div class="panel p-5">
+					<div class="flex flex-wrap items-start justify-between gap-3">
+						<div>
+							<p class="text-xs font-semibold tracking-wider text-gold-400 uppercase">
+								Linked · {link.method === 'password' ? 'signed in' : 'via cookies'}
+							</p>
+							<p class="mt-1 text-sm text-night-400">
+								Last sync {timeAgo(link.last_sync_at)}
+								{#if link.can_fetch_wishes === false}· characters only (no wish access){/if}
+							</p>
+						</div>
+						<div class="flex gap-2">
+							<button class="btn btn-gold" disabled={!!run} onclick={() => sync(link.id)}>
+								{run ? 'Syncing…' : 'Sync now'}
+							</button>
+							<button class="btn btn-ghost" disabled={!!run} onclick={() => unlink(link.id)}>
+								Unlink
+							</button>
+						</div>
+					</div>
+					{#if run}
+						<p class="mt-3 text-sm text-night-300">
+							{run.stage ?? 'Starting…'} · {run.fetched} wishes read
+						</p>
+					{/if}
+					{#if link.last_error && !run}
+						<p class="mt-3 text-sm text-lost">{link.last_error}</p>
+					{/if}
+					<div class="mt-4 grid gap-2 sm:grid-cols-2">
+						{#each link.accounts as a (a.uid)}
+							<button
+								class="flex items-center justify-between rounded-xl bg-night-800/70 px-4 py-3 text-left transition hover:bg-night-700/70"
+								onclick={() => open(a.uid)}
+							>
+								<span>
+									<span class="block font-display text-lg text-gold-200"
+										>{a.nickname ?? 'Traveler'}</span
+									>
+									<span class="text-xs text-night-400">
+										UID {a.uid} · {a.region_label}{a.adventure_rank
+											? ` · AR ${a.adventure_rank}`
+											: ''}
+									</span>
+								</span>
+								<span class="text-gold-400">→</span>
+							</button>
+						{/each}
+					</div>
+				</div>
+			{/each}
+		</section>
+	{/if}
+
+	<section class="panel mt-6 p-6">
+		<h2 class="text-xl">{links.length ? 'Link another account' : 'Link your account'}</h2>
+
+		{#if !secureStorage}
+			<p class="mt-3 text-sm text-lost">
+				This computer has no secure place to keep your login, so linking is turned off.
+			</p>
+		{:else}
+			<div
+				class="mt-4 inline-flex rounded-full border border-gold-400/20 bg-night-900/60 p-1"
+				role="tablist"
+			>
+				<button
+					role="tab"
+					aria-selected={method === 'password'}
+					class="rounded-full px-4 py-1.5 text-sm {method === 'password'
+						? 'bg-gold-400/20 text-gold-200'
+						: 'text-night-300'}"
+					onclick={() => ((method = 'password'), reset())}>Email & password</button
+				>
+				<button
+					role="tab"
+					aria-selected={method === 'cookies'}
+					class="rounded-full px-4 py-1.5 text-sm {method === 'cookies'
+						? 'bg-gold-400/20 text-gold-200'
+						: 'text-night-300'}"
+					onclick={() => ((method = 'cookies'), reset())}>Google / Apple / other</button
+				>
+			</div>
+
+			{#if method === 'password'}
+				<form
+					class="mt-5 space-y-4"
+					onsubmit={(e) => {
+						e.preventDefault();
+						if (step === 'email_code') loginStep({ email_code: emailCode });
+						else loginStep();
+					}}
+				>
+					<label class="block">
+						<span class="label">HoYoverse email or username</span>
+						<input
+							class="input"
+							autocomplete="username"
+							bind:value={account}
+							disabled={step !== 'form'}
+							required
+						/>
+					</label>
+					<label class="block">
+						<span class="label">Password</span>
+						<input
+							class="input"
+							type="password"
+							autocomplete="current-password"
+							bind:value={password}
+							disabled={step !== 'form'}
+							required
+						/>
+					</label>
+					{#if step === 'email_code'}
+						<label class="block">
+							<span class="label">Code from your email</span>
+							<input
+								class="input tracking-[0.3em]"
+								inputmode="numeric"
+								autocomplete="one-time-code"
+								bind:value={emailCode}
+								required
+							/>
+						</label>
+					{/if}
+					<div class="flex flex-wrap items-center gap-3">
+						<button class="btn btn-gold" disabled={step === 'working' || step === 'captcha'}>
+							{step === 'working'
+								? 'Signing in…'
+								: step === 'captcha'
+									? 'Waiting for captcha…'
+									: step === 'email_code'
+										? 'Verify'
+										: 'Link account'}
+						</button>
+						{#if step !== 'form'}
+							<button type="button" class="btn btn-ghost" onclick={reset}>Start over</button>
+						{/if}
+					</div>
+				</form>
+				<ul class="mt-5 space-y-1.5 text-xs text-night-400">
+					<li>🔒 Your password goes straight from this app to HoYoverse and is never saved.</li>
+					<li>
+						🔑 We keep HoYoverse's login token, encrypted with Windows' built-in protection, on this
+						PC only. Unlink any time to delete it.
+					</li>
+					<li>
+						👁 Read-only: we only read wishes, characters and stats. Nothing in the game changes.
+					</li>
+				</ul>
+			{:else}
+				<div class="mt-5 space-y-4 text-sm text-night-300">
+					<p>
+						If you sign in with Google, Apple or Facebook, there's no password to use here. Copy
+						your login cookies from HoYoLAB instead:
+					</p>
+					<ol class="list-decimal space-y-1.5 pl-5">
+						<li>
+							Open <a
+								href="https://www.hoyolab.com"
+								target="_blank"
+								rel="noopener"
+								class="text-gold-400 underline">hoyolab.com</a
+							> in Chrome or Edge and log in.
+						</li>
+						<li>
+							Press <b class="text-gold-200">F12</b>, open the
+							<b class="text-gold-200">Application</b> tab, then
+							<b class="text-gold-200">Cookies → https://www.hoyolab.com</b>.
+						</li>
+						<li>
+							Copy each of these as <code class="text-gold-200">name=value</code>, one per line:
+							<span class="text-gold-200">
+								ltoken_v2, ltuid_v2, ltmid_v2, cookie_token_v2, account_id_v2, account_mid_v2</span
+							>.
+						</li>
+					</ol>
+					<textarea
+						class="input h-32 resize-none font-mono text-xs"
+						placeholder={'ltoken_v2=v2_…\nltuid_v2=…\ncookie_token_v2=v2_…'}
+						bind:value={cookieText}
+						spellcheck="false"
+						autocomplete="off"></textarea>
+					<button
+						class="btn btn-gold"
+						disabled={step === 'working' || cookieText.trim().length < 10}
+						onclick={linkWithCookies}
+					>
+						{step === 'working' ? 'Linking…' : 'Link with cookies'}
+					</button>
+					<p class="text-xs text-night-400">
+						Cookies expire after a while; if syncing stops working, paste fresh ones. They're stored
+						encrypted on this PC only.
+					</p>
+				</div>
+			{/if}
+		{/if}
+	</section>
+
+	<p class="mt-6 text-center text-sm text-night-400">
+		Prefer not to link? <a href="/import" class="text-gold-400 underline"
+			>Import with a wish link or file</a
+		>
+	</p>
+</div>

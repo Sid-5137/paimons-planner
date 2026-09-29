@@ -1,0 +1,439 @@
+"""HoYoLAB adapter (genshin.py): account linking, wish authkeys and the character roster.
+
+Global (overseas) accounts only. Cookies and passwords are credentials: they never reach
+logs, exception messages, reprs or the database unencrypted. The password isn't kept at
+all; the browser resends it on each login step.
+"""
+
+from __future__ import annotations
+
+import secrets
+import time
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from typing import Any
+
+import genshin
+from genshin.client.components.auth import server as gt_server
+from genshin.models import (
+    ActionTicket,
+    AppLoginResult,
+    SessionMMT,
+    SessionMMTResult,
+    SessionMMTv4,
+    SessionMMTv4Result,
+)
+
+from .common import SourceError
+
+LOGIN_TTL_SECONDS = 15 * 60
+ROSTER_COOKIES = ("ltoken_v2", "ltuid_v2")
+WISH_COOKIES = ("cookie_token_v2", "account_id_v2", "account_mid_v2")
+KNOWN_COOKIES = (
+    "stoken",
+    "ltoken_v2",
+    "ltuid_v2",
+    "ltmid_v2",
+    "cookie_token_v2",
+    "account_id_v2",
+    "account_mid_v2",
+)
+GT_SCRIPTS = {"v3": gt_server.GT_V3_URL, "v4": gt_server.GT_V4_URL}
+
+CookieHook = Callable[[dict[str, str]], Awaitable[None] | None]
+
+
+def make_client(cookies: dict[str, str] | None = None, hook: CookieHook | None = None):
+    return genshin.Client(
+        cookies or None,
+        game=genshin.Game.GENSHIN,
+        region=genshin.Region.OVERSEAS,
+        lang="en-us",
+        on_cookie_update=hook,
+    )
+
+
+# --- Password login (HoYoLAB app endpoint, step by step) ---------------------------------
+
+
+@dataclass
+class LoginFlow:
+    id: str
+    device_id: str
+    created: float = field(default_factory=time.monotonic)
+    stage: str = "password"  # password | login_captcha | email_captcha | email_code
+    mmt: SessionMMT | SessionMMTv4 | None = None
+    ticket: ActionTicket | None = None
+
+
+class LoginFlows:
+    """In-progress logins. Holds only HoYoverse's challenge state, never the password."""
+
+    def __init__(self) -> None:
+        self._flows: dict[str, LoginFlow] = {}
+
+    def get_or_create(self, flow_id: str | None) -> LoginFlow:
+        self._expire()
+        if flow_id and flow_id in self._flows:
+            return self._flows[flow_id]
+        flow = LoginFlow(
+            id=secrets.token_urlsafe(12),
+            device_id=genshin.Client.generate_app_device_id(),
+        )
+        self._flows[flow.id] = flow
+        return flow
+
+    def finish(self, flow_id: str) -> None:
+        self._flows.pop(flow_id, None)
+
+    def _expire(self) -> None:
+        cutoff = time.monotonic() - LOGIN_TTL_SECONDS
+        for key in [k for k, f in self._flows.items() if f.created < cutoff]:
+            del self._flows[key]
+
+
+@dataclass
+class LoginStep:
+    status: str  # captcha | email_code | linked
+    flow_id: str | None = None
+    captcha: dict[str, Any] | None = None
+    cookies: dict[str, str] | None = field(default=None, repr=False)
+
+
+def _captcha_view(mmt: SessionMMT | SessionMMTv4, for_app_login: bool) -> dict[str, Any]:
+    """What the browser needs to show the Geetest widget (mirrors genshin.py's page)."""
+    if isinstance(mmt, SessionMMTv4):
+        return {
+            "version": 4,
+            "captcha_id": mmt.captcha_id,
+            "risk_type": mmt.risk_type,
+            "session_id": mmt.session_id,
+            "api_server": gt_server.HOYOLAB_GT_SERVER,
+            "for_new_os_app": for_app_login,
+        }
+    return {
+        "version": 3,
+        "gt": mmt.gt,
+        "challenge": mmt.challenge,
+        "new_captcha": mmt.new_captcha,
+        "session_id": mmt.session_id,
+        "api_server": "api-na.geetest.com",
+    }
+
+
+def _captcha_result(
+    mmt: SessionMMT | SessionMMTv4 | None, data: dict[str, Any] | None
+) -> SessionMMTResult | SessionMMTv4Result:
+    if mmt is None or not data:
+        raise SourceError("captcha_required", "Please complete the captcha first.")
+    fields = {k: str(v) for k, v in data.items() if k != "session_id"}
+    try:
+        if isinstance(mmt, SessionMMTv4):
+            return SessionMMTv4Result(**fields, session_id=mmt.session_id)
+        return SessionMMTResult(**fields, session_id=mmt.session_id)
+    except Exception as exc:  # noqa: BLE001  (pydantic validation)
+        raise SourceError(
+            "captcha_invalid", "The captcha answer was incomplete. Try again."
+        ) from exc
+
+
+async def login_step(
+    flows: LoginFlows,
+    account: str,
+    password: str,
+    *,
+    flow_id: str | None = None,
+    captcha: dict[str, Any] | None = None,
+    email_code: str | None = None,
+) -> LoginStep:
+    flow = flows.get_or_create(flow_id)
+    client = make_client()
+    try:
+        if flow.stage == "email_code":
+            if not email_code or not email_code.strip():
+                raise SourceError("code_required", "Enter the code HoYoverse emailed you.")
+            await client._verify_email(email_code.strip(), flow.ticket)
+            result = await client._app_login(
+                account, password, device_id=flow.device_id, ticket=flow.ticket
+            )
+        elif flow.stage == "email_captcha":
+            again = await client._send_verification_email(
+                flow.ticket, mmt_result=_captcha_result(flow.mmt, captcha)
+            )
+            if again is not None:
+                flow.mmt = again
+                return LoginStep("captcha", flow.id, _captcha_view(again, for_app_login=False))
+            flow.stage = "email_code"
+            return LoginStep("email_code", flow.id)
+        elif flow.stage == "login_captcha":
+            result = await client._app_login(
+                account,
+                password,
+                device_id=flow.device_id,
+                mmt_result=_captcha_result(flow.mmt, captcha),
+            )
+        else:
+            result = await client._app_login(account, password, device_id=flow.device_id)
+    except SourceError:
+        raise
+    except genshin.errors.GenshinException as exc:
+        flows.finish(flow.id)
+        raise friendly_error(exc) from None
+
+    if isinstance(result, SessionMMT | SessionMMTv4):
+        flow.stage, flow.mmt = "login_captcha", result
+        return LoginStep("captcha", flow.id, _captcha_view(result, for_app_login=True))
+
+    if isinstance(result, ActionTicket):
+        flow.ticket = result
+        try:
+            mmt = await client._send_verification_email(result)
+        except genshin.errors.GenshinException as exc:
+            flows.finish(flow.id)
+            raise friendly_error(exc) from None
+        if mmt is not None:
+            flow.stage, flow.mmt = "email_captcha", mmt
+            return LoginStep("captcha", flow.id, _captcha_view(mmt, for_app_login=False))
+        flow.stage = "email_code"
+        return LoginStep("email_code", flow.id)
+
+    assert isinstance(result, AppLoginResult)
+    cookies = {k: str(v) for k, v in result.model_dump().items() if v}
+    try:
+        cookies.update(await genshin.fetch_cookie_with_stoken_v2(cookies, token_types=[2, 4]))
+    except genshin.errors.GenshinException as exc:
+        raise friendly_error(exc) from None
+    finally:
+        flows.finish(flow.id)
+    return LoginStep("linked", cookies=cookies)
+
+
+# --- Cookie paste ------------------------------------------------------------------------
+
+
+def parse_cookie_text(text: str) -> dict[str, str]:
+    """Accept 'a=1; b=2', one 'name value' / 'name=value' / 'name: value' per line, or JSON."""
+    text = text.strip()
+    found: dict[str, str] = {}
+    if text.startswith("{"):
+        import json
+
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = {}
+        found = {str(k): str(v) for k, v in data.items()}
+    else:
+        for chunk in text.replace("\r", "\n").replace(";", "\n").split("\n"):
+            chunk = chunk.strip()
+            if not chunk:
+                continue
+            for sep in ("=", ":", "\t", " "):
+                if sep in chunk:
+                    name, _, value = chunk.partition(sep)
+                    found[name.strip()] = value.strip().strip('"')
+                    break
+    return {k: v for k, v in found.items() if k in KNOWN_COOKIES and v}
+
+
+def check_cookie_set(cookies: dict[str, str]) -> None:
+    if not all(cookies.get(k) for k in ROSTER_COOKIES) and not all(
+        cookies.get(k) for k in WISH_COOKIES
+    ):
+        raise SourceError(
+            "bad_cookies",
+            "Those cookies aren't enough. You need at least ltoken_v2 and ltuid_v2 (characters) "
+            "and cookie_token_v2, account_id_v2 and account_mid_v2 (wishes).",
+        )
+
+
+def can_fetch_wishes(cookies: dict[str, str]) -> bool:
+    return bool(cookies.get("stoken")) or all(cookies.get(k) for k in WISH_COOKIES)
+
+
+def can_fetch_roster(cookies: dict[str, str]) -> bool:
+    return bool(cookies.get("stoken")) or all(cookies.get(k) for k in ROSTER_COOKIES)
+
+
+def hoyolab_id(cookies: dict[str, str]) -> str:
+    return cookies.get("account_id_v2") or cookies.get("ltuid_v2") or ""
+
+
+# --- Data --------------------------------------------------------------------------------
+
+
+async def genshin_accounts(cookies: dict[str, str]) -> list[dict[str, Any]]:
+    client = make_client(cookies)
+    try:
+        accounts = await client.get_game_accounts()
+    except genshin.errors.GenshinException as exc:
+        raise friendly_error(exc) from None
+    return [
+        {
+            "uid": str(a.uid),
+            "nickname": a.nickname,
+            "level": a.level,
+            "server": a.server,
+            "server_name": a.server_name,
+        }
+        for a in accounts
+        if a.game_biz.startswith("hk4e")
+    ]
+
+
+async def refresh_tokens(cookies: dict[str, str]) -> dict[str, str]:
+    """Mint fresh ltoken_v2 / cookie_token_v2 from the stoken (password links only)."""
+    if not cookies.get("stoken"):
+        raise SourceError(
+            "link_expired", "Your HoYoverse link has expired. Please link your account again."
+        )
+    try:
+        fresh = await genshin.fetch_cookie_with_stoken_v2(cookies, token_types=[2, 4])
+    except genshin.errors.GenshinException as exc:
+        raise SourceError(
+            "link_expired", "Your HoYoverse link has expired. Please link your account again."
+        ) from exc
+    return {**cookies, **fresh}
+
+
+async def wish_authkey(
+    cookies: dict[str, str], uid: str, on_refresh: CookieHook | None = None
+) -> tuple[str, dict[str, str]]:
+    """A fresh 24-hour wish-history authkey for `uid`. Returns (authkey, possibly-new cookies)."""
+    if not can_fetch_wishes(cookies):
+        raise SourceError(
+            "no_wish_access",
+            "This link can't read wishes: it needs cookie_token_v2. Link with your password, "
+            "or paste cookies that include cookie_token_v2.",
+        )
+    for attempt in (1, 2):
+        if not cookies.get("cookie_token_v2"):
+            cookies = await refresh_tokens(cookies)
+            if on_refresh:
+                await _maybe_await(on_refresh(cookies))
+        try:
+            return await make_client(cookies).fetch_authkey(int(uid)), cookies
+        except genshin.errors.InvalidCookies:
+            if attempt == 2 or not cookies.get("stoken"):
+                raise SourceError(
+                    "link_expired",
+                    "Your HoYoverse link has expired. Please link your account again.",
+                ) from None
+            cookies = {k: v for k, v in cookies.items() if k != "cookie_token_v2"}
+        except genshin.errors.GenshinException as exc:
+            raise friendly_error(exc) from None
+    raise AssertionError("unreachable")
+
+
+async def fetch_roster(cookies: dict[str, str], uid: str) -> list[dict[str, Any]]:
+    """Every owned character with level, constellations, talents, weapon and artifacts."""
+    client = make_client(cookies)
+    try:
+        detail = await client.get_genshin_detailed_characters(int(uid))
+    except genshin.errors.DataNotPublic:
+        raise SourceError(
+            "roster_private",
+            "HoYoLAB is hiding your characters. In the HoYoLAB app open Battle Chronicle → "
+            "Settings and turn on 'Show Character Details', then sync again.",
+        ) from None
+    except genshin.errors.GenshinException as exc:
+        raise friendly_error(exc) from None
+    return [normalize_character(c) for c in detail.characters]
+
+
+def normalize_character(c) -> dict[str, Any]:
+    stats: dict[str, str] = {}
+    for group in (
+        c.base_properties,
+        c.selected_properties,
+        c.extra_properties,
+        c.element_properties,
+    ):
+        for prop in group:
+            stats.setdefault(prop.info.name, prop.final)
+    return {
+        "id": str(c.id),
+        "name": c.name,
+        "element": c.element,
+        "rarity": c.rarity,
+        "level": c.level,
+        "constellation": c.constellation,
+        "friendship": c.friendship,
+        "weapon": {
+            "name": c.weapon.name,
+            "rarity": c.weapon.rarity,
+            "level": c.weapon.level,
+            "refinement": c.weapon.refinement,
+            "main_stat": _prop(c.weapon.main_stat),
+            "sub_stat": _prop(c.weapon.sub_stat) if c.weapon.sub_stat else None,
+        },
+        "talents": [
+            {"name": s.name, "level": s.level}
+            for s in c.skills
+            if s.skill_type == 1 and s.is_unlocked
+        ],
+        "artifacts": [
+            {
+                "slot": a.pos,
+                "slot_name": a.pos_name,
+                "name": a.name,
+                "set": a.set.name,
+                "rarity": a.rarity,
+                "level": a.level,
+                "main_stat": {"name": a.main_stat.info.name, "value": a.main_stat.value},
+                "sub_stats": [
+                    {"name": s.info.name, "value": s.value, "rolls": s.times} for s in a.sub_stats
+                ],
+            }
+            for a in c.artifacts
+        ],
+        "stats": stats,
+    }
+
+
+def _prop(p) -> dict[str, str]:
+    return {"name": p.info.name, "value": p.final}
+
+
+def friendly_error(exc: genshin.errors.GenshinException) -> SourceError:
+    errors = genshin.errors
+    mapping: list[tuple[type, str, str]] = [
+        (errors.AccountLoginFail, "wrong_password", "Wrong email/username or password."),
+        (
+            errors.AccountDoesNotExist,
+            "no_account",
+            "No HoYoverse account uses that email/username.",
+        ),
+        (
+            errors.VerificationCodeRateLimited,
+            "code_rate_limited",
+            "Too many verification codes were requested. Wait a while and try again.",
+        ),
+        (
+            errors.AccountHasLocked,
+            "locked",
+            "HoYoverse temporarily locked sign-in after failed attempts. Try again later.",
+        ),
+        (
+            errors.InvalidCookies,
+            "bad_cookies",
+            "HoYoverse didn't accept those cookies. "
+            "Copy them again from hoyolab.com while logged in.",
+        ),
+        (errors.GeetestError, "captcha_failed", "The captcha didn't go through. Please try again."),
+    ]
+    for cls, code, message in mapping:
+        if isinstance(exc, cls):
+            return SourceError(code, message)
+    retcode = getattr(exc, "retcode", "?")
+    if retcode in (-3104, -3006):
+        return SourceError(
+            "blocked", "HoYoverse refused the sign-in right now. Wait a few minutes and retry."
+        )
+    return SourceError("hoyolab_error", f"HoYoverse returned an error ({retcode}). Try again.")
+
+
+async def _maybe_await(value):
+    if hasattr(value, "__await__"):
+        return await value
+    return value

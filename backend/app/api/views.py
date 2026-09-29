@@ -180,6 +180,10 @@ def account_summary(s: Session, account: Account) -> dict:
         "region": account.region,
         "region_label": REGION_LABEL.get(account.region or "", "Unknown"),
         "wish_count": len(repo.known_ids(s, account.id)),
+        "link_id": account.link_id,
+        "nickname": account.nickname,
+        "adventure_rank": account.adventure_rank,
+        "has_characters": repo.get_roster(s, account.id) is not None,
         "last_import_at": _utc_iso(account.last_import_at),
     }
 

@@ -1,0 +1,200 @@
+"""Routes: link a HoYoverse account, sync through it, and read the character roster."""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Any
+
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
+
+from app.api.deps import AccountDep, CatalogDep, ProfileDep, SessionDep
+from app.gamedata.catalog import Catalog
+from app.services import linking
+from app.sources import hoyolab
+from app.sources.common import SourceError
+from app.storage import repository as repo
+from app.storage.db import get_engine
+
+router = APIRouter(prefix="/api")
+
+
+def _error(exc: SourceError, status: int = 400) -> JSONResponse:
+    return JSONResponse({"code": exc.code, "message": exc.message}, status_code=status)
+
+
+class LoginRequest(BaseModel):
+    account: str = Field(min_length=3, max_length=200)
+    password: str = Field(min_length=1, max_length=200, repr=False)
+    flow_id: str | None = None
+    captcha: dict[str, Any] | None = None
+    email_code: str | None = Field(default=None, max_length=20)
+
+
+@router.post("/link/login")
+async def link_login(body: LoginRequest, request: Request, profile: ProfileDep):
+    box = request.app.state.secret_box
+    try:
+        linking.require_box(box)
+        step = await hoyolab.login_step(
+            request.app.state.login_flows,
+            body.account.strip(),
+            body.password,
+            flow_id=body.flow_id,
+            captcha=body.captcha,
+            email_code=body.email_code,
+        )
+        if step.status != "linked":
+            return {"status": step.status, "flow_id": step.flow_id, "captcha": step.captcha}
+        link = await linking.finish_link(get_engine(), box, profile.id, "password", step.cookies)
+    except SourceError as exc:
+        return _error(exc)
+    return {"status": "linked", "link": link}
+
+
+class CookieRequest(BaseModel):
+    cookies: str = Field(min_length=10, max_length=20_000, repr=False)
+
+
+@router.post("/link/cookies")
+async def link_cookies(body: CookieRequest, request: Request, profile: ProfileDep):
+    box = request.app.state.secret_box
+    try:
+        linking.require_box(box)
+        cookies = hoyolab.parse_cookie_text(body.cookies)
+        hoyolab.check_cookie_set(cookies)
+        link = await linking.finish_link(get_engine(), box, profile.id, "cookies", cookies)
+    except SourceError as exc:
+        return _error(exc)
+    return {"status": "linked", "link": link}
+
+
+@router.get("/link")
+def list_links(request: Request, session: SessionDep, profile: ProfileDep):
+    box = request.app.state.secret_box
+    out = []
+    for link in repo.list_links(session, profile.id):
+        try:
+            cookies = box.open(link.cookies_encrypted) if box else None
+        except ValueError:
+            cookies = None
+        out.append(linking.link_view(session, link, cookies))
+    return {"secure_storage": box is not None, "links": out}
+
+
+@router.post("/link/{link_id}/sync", status_code=202)
+async def sync_link(
+    link_id: int,
+    background: BackgroundTasks,
+    request: Request,
+    session: SessionDep,
+    profile: ProfileDep,
+):
+    box = request.app.state.secret_box
+    if repo.get_link(session, profile.id, link_id) is None:
+        raise HTTPException(404, "Link not found.")
+    try:
+        box = linking.require_box(box)
+    except SourceError as exc:
+        return _error(exc)
+    run = repo.create_import_run(session, profile.id, "hoyolab")
+    background.add_task(
+        linking.run_link_sync,
+        get_engine(),
+        request.app.state.gacha_client,
+        box,
+        run.id,
+        profile.id,
+        link_id,
+    )
+    return {"id": run.id}
+
+
+@router.delete("/link/{link_id}", status_code=204)
+def unlink(link_id: int, session: SessionDep, profile: ProfileDep):
+    link = repo.get_link(session, profile.id, link_id)
+    if link is None:
+        raise HTTPException(404, "Link not found.")
+    repo.delete_link(session, link)
+
+
+_GT_CACHE: dict[str, bytes] = {}
+
+
+@router.get("/link/gt/{version}.js")
+async def geetest_script(version: str, request: Request):
+    """Serve Geetest's captcha script from our origin, as genshin.py's own login page does."""
+    if version not in hoyolab.GT_SCRIPTS:
+        raise HTTPException(404)
+    if version not in _GT_CACHE:
+        resp = await request.app.state.http.get(hoyolab.GT_SCRIPTS[version], timeout=15.0)
+        if resp.status_code != 200:
+            raise HTTPException(502, "Couldn't load the captcha.")
+        _GT_CACHE[version] = resp.content
+    return Response(_GT_CACHE[version], media_type="text/javascript")
+
+
+# --- Characters ---------------------------------------------------------------------------
+
+_PERCENT = re.compile(r"^\s*([\d.]+)\s*%\s*$")
+
+
+def _num(value: str) -> float | None:
+    m = _PERCENT.match(value or "")
+    return float(m.group(1)) if m else None
+
+
+def crit_value(artifact: dict[str, Any]) -> float:
+    """CV = 2 × Crit Rate + Crit DMG, from substats only."""
+    total = 0.0
+    for sub in artifact.get("sub_stats", []):
+        value = _num(sub["value"])
+        if value is None:
+            continue
+        if sub["name"] == "CRIT Rate":
+            total += 2 * value
+        elif sub["name"] == "CRIT DMG":
+            total += value
+    return round(total, 1)
+
+
+def character_view(c: dict[str, Any], catalog: Catalog) -> dict[str, Any]:
+    item = catalog.items.get(c["name"])
+    weapon_item = catalog.items.get(c["weapon"]["name"])
+    sets: dict[str, int] = {}
+    for a in c["artifacts"]:
+        sets[a["set"]] = sets.get(a["set"], 0) + 1
+    active_sets = [
+        {"name": name, "pieces": 4 if n >= 4 else 2}
+        for name, n in sorted(sets.items(), key=lambda kv: -kv[1])
+        if n >= 2
+    ]
+    artifacts = [
+        {**a, "crit_value": crit_value(a)} for a in sorted(c["artifacts"], key=lambda a: a["slot"])
+    ]
+    return {
+        **c,
+        "icon": item.icon if item else None,
+        "side_icon": item.side_icon if item else None,
+        "weapon": {**c["weapon"], "icon": weapon_item.icon if weapon_item else None},
+        "artifacts": artifacts,
+        "active_sets": active_sets,
+        "total_crit_value": round(sum(a["crit_value"] for a in artifacts), 1),
+    }
+
+
+@router.get("/accounts/{uid}/characters")
+def characters(account: AccountDep, session: SessionDep, catalog: CatalogDep):
+    snapshot = repo.get_roster(session, account.id)
+    if snapshot is None:
+        raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
+    roster = json.loads(snapshot.data)
+    roster.sort(key=lambda c: (-c["rarity"], -c["level"], -c["constellation"], c["name"]))
+    fetched = snapshot.fetched_at
+    return {
+        "source": snapshot.source,
+        "fetched_at": fetched.isoformat().replace("+00:00", "Z") + ("" if fetched.tzinfo else "Z"),
+        "characters": [character_view(c, catalog) for c in roster],
+    }

@@ -9,17 +9,24 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.linking import router as linking_router
 from app.api.routes import router
 from app.gamedata.catalog import Catalog
+from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
 from app.settings import Settings, settings
 from app.sources.gacha_log import GachaLogClient, Throttle
+from app.sources.hoyolab import LoginFlows
 from app.storage.db import init_engine
 
 USER_AGENT = "PaimonsPlanner/0.1 (personal wish tracker)"
 
 
-def create_app(cfg: Settings = settings, http: httpx.AsyncClient | None = None) -> FastAPI:
+def create_app(
+    cfg: Settings = settings,
+    http: httpx.AsyncClient | None = None,
+    secret_box: SecretBox | None = None,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         install_log_redaction()
@@ -28,6 +35,8 @@ def create_app(cfg: Settings = settings, http: httpx.AsyncClient | None = None) 
         client = http or httpx.AsyncClient(headers={"User-Agent": USER_AGENT})
         app.state.http = client
         app.state.gacha_client = GachaLogClient(client, Throttle(cfg.hoyo_min_interval))
+        app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
+        app.state.login_flows = LoginFlows()
         try:
             yield
         finally:
@@ -42,6 +51,7 @@ def create_app(cfg: Settings = settings, http: httpx.AsyncClient | None = None) 
         allow_headers=["*"],
     )
     app.include_router(router)
+    app.include_router(linking_router)
     _mount_frontend(app, cfg.frontend_dir)
     return app
 

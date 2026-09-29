@@ -116,6 +116,21 @@
 		Takes about a minute. We only read your history, and the link is thrown away right after.
 	</p>
 
+	<a
+		href="/link"
+		class="panel mt-5 flex items-center justify-between gap-4 border-gold-400/30 p-4 transition hover:border-gold-400/60"
+	>
+		<span>
+			<span class="block font-display text-lg text-gold-200"
+				>Easier: link your HoYoverse account</span
+			>
+			<span class="text-sm text-night-300"
+				>Wishes and characters update with one click, no scripts.</span
+			>
+		</span>
+		<span class="text-gold-400">→</span>
+	</a>
+
 	<div
 		class="mt-6 inline-flex rounded-full border border-gold-400/20 bg-night-900/60 p-1"
 		role="tablist"

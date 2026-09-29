@@ -29,10 +29,22 @@ def _update_run(engine: Engine, run_id: str, **changes) -> None:
         s.commit()
 
 
-async def run_api_import(
-    engine: Engine, client: GachaLogClient, run_id: str, profile_id: str, url: WishUrl
-) -> None:
+async def import_wishes(
+    engine: Engine,
+    client: GachaLogClient,
+    run_id: str,
+    profile_id: str,
+    url: WishUrl,
+    source: str = "api",
+    stage_prefix: str = "",
+) -> tuple[str, int]:
+    """Fetch new wishes for the link's account and store them. Returns (uid, added).
+
+    Raises SourceError; progress goes to the ImportRun row.
+    """
     state = {"account_id": None, "pages": 0, "fetched": 0, "added": 0}
+    run = _read_run(engine, run_id)
+    base_fetched, base_added = run.fetched, run.added
 
     def stop_ids(uid: str) -> set[str]:
         with Session(engine) as s:
@@ -47,9 +59,9 @@ async def run_api_import(
         _update_run(
             engine,
             run_id,
-            stage=f"{p.label}, page {p.pages}",
+            stage=f"{stage_prefix}{p.label}, page {p.pages}",
             pages=state["pages"],
-            fetched=state["fetched"] + p.fetched,
+            fetched=base_fetched + state["fetched"] + p.fetched,
         )
 
     async def on_type_done(
@@ -59,15 +71,35 @@ async def run_api_import(
         if not wishes or state["account_id"] is None:
             return
         with Session(engine) as s:
-            state["added"] += repo.add_wishes(s, state["account_id"], wishes, "api")
-        _update_run(engine, run_id, fetched=state["fetched"], added=state["added"])
+            state["added"] += repo.add_wishes(s, state["account_id"], wishes, source)
+        _update_run(
+            engine,
+            run_id,
+            fetched=base_fetched + state["fetched"],
+            added=base_added + state["added"],
+        )
 
+    uid, _, _ = await client.fetch_all(url, stop_ids, on_progress, on_type_done)
+    if uid is None:
+        raise SourceError(
+            "no_wishes", "The link worked, but this account has no wishes in the last year."
+        )
+    return uid, state["added"]
+
+
+async def run_api_import(
+    engine: Engine, client: GachaLogClient, run_id: str, profile_id: str, url: WishUrl
+) -> None:
+    async def job() -> None:
+        await import_wishes(engine, client, run_id, profile_id, url)
+
+    await run_job(engine, run_id, job)
+
+
+async def run_job(engine: Engine, run_id: str, job) -> None:
+    """Run an import job, recording success or a user-safe error on its ImportRun."""
     try:
-        uid, _, _ = await client.fetch_all(url, stop_ids, on_progress, on_type_done)
-        if uid is None:
-            raise SourceError(
-                "no_wishes", "The link worked, but this account has no wishes in the last year."
-            )
+        await job()
         _update_run(engine, run_id, status="done", stage="Done", finished_at=utcnow())
     except SourceError as exc:
         _update_run(
@@ -88,6 +120,14 @@ async def run_api_import(
             error_message="Something went wrong during the import. Please try again.",
             finished_at=utcnow(),
         )
+
+
+def _read_run(engine: Engine, run_id: str) -> ImportRun:
+    with Session(engine) as s:
+        run = s.get(ImportRun, run_id)
+        assert run is not None
+        s.expunge(run)
+        return run
 
 
 def import_uigf_file(s: Session, profile_id: str, raw: bytes, catalog: Catalog) -> list[dict]:

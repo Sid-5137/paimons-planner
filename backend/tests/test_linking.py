@@ -1,0 +1,273 @@
+"""Account linking: login steps, cookie parsing, sync and roster (HoYoverse mocked)."""
+
+import asyncio
+import json
+import logging
+
+import genshin
+import pytest
+from fake_hoyo import SENTINEL_AUTHKEY, UID, page_url  # noqa: F401  (fixtures below)
+from genshin.models import ActionTicket, AppLoginResult, SessionMMT, SessionMMTv4
+
+from app.api.linking import crit_value
+from app.sources import hoyolab
+from app.sources.common import SourceError
+
+PASSWORD = "Hunter2-SeNtInEl-Password"
+LOGIN_COOKIES = {
+    "stoken": "v2_STOKEN_SeNtInEl",
+    "ltuid_v2": "123456789",
+    "ltmid_v2": "mid_abc",
+    "account_id_v2": "123456789",
+    "account_mid_v2": "mid_abc",
+}
+FRESH = {"ltoken_v2": "v2_LTOKEN_SeNtInEl", "cookie_token_v2": "v2_CT_SeNtInEl"}
+
+
+class FakeAuthClient:
+    """Scripted stand-in for genshin.Client's app-login internals."""
+
+    def __init__(self, script: list):
+        self.script = script
+        self.calls: list[tuple] = []
+
+    async def _app_login(self, account, password, *, device_id, mmt_result=None, ticket=None):
+        self.calls.append(("login", device_id, mmt_result, ticket))
+        step = self.script.pop(0)
+        if isinstance(step, Exception):
+            raise step
+        return step
+
+    async def _send_verification_email(self, ticket, *, mmt_result=None):
+        self.calls.append(("send_email", mmt_result))
+        return None
+
+    async def _verify_email(self, code, ticket):
+        self.calls.append(("verify_email", code))
+
+
+@pytest.fixture
+def fake_auth(monkeypatch):
+    holder = {}
+
+    def install(script):
+        client = FakeAuthClient(script)
+        holder["client"] = client
+        monkeypatch.setattr(hoyolab, "make_client", lambda *a, **k: client)
+        return client
+
+    async def fake_fetch(cookies, *, token_types):
+        assert cookies["stoken"] == LOGIN_COOKIES["stoken"]
+        return dict(FRESH)
+
+    monkeypatch.setattr(genshin, "fetch_cookie_with_stoken_v2", fake_fetch)
+    return install
+
+
+def run(coro):
+    return asyncio.run(coro)
+
+
+def test_straight_login_returns_full_cookie_set(fake_auth):
+    fake_auth([AppLoginResult(**LOGIN_COOKIES)])
+    flows = hoyolab.LoginFlows()
+    step = run(hoyolab.login_step(flows, "me@example.com", PASSWORD))
+    assert step.status == "linked"
+    assert step.cookies == {**LOGIN_COOKIES, **FRESH}
+    assert flows._flows == {}
+
+
+def test_captcha_v4_then_login(fake_auth):
+    mmt = SessionMMTv4(gt="cid", risk_type="slide", session_id="sess-1", new_captcha=1, success=1)
+    client = fake_auth([mmt, AppLoginResult(**LOGIN_COOKIES)])
+    flows = hoyolab.LoginFlows()
+    step = run(hoyolab.login_step(flows, "me@example.com", PASSWORD))
+    assert step.status == "captcha"
+    assert step.captcha["version"] == 4 and step.captcha["session_id"] == "sess-1"
+    assert step.captcha["for_new_os_app"] is True
+
+    answer = {
+        "captcha_id": "cid",
+        "lot_number": "lot",
+        "pass_token": "pt",
+        "gen_time": "123",
+        "captcha_output": "out",
+    }
+    step = run(
+        hoyolab.login_step(flows, "me@example.com", PASSWORD, flow_id=step.flow_id, captcha=answer)
+    )
+    assert step.status == "linked"
+    # The same device id must be used across the whole flow.
+    assert client.calls[0][1] == client.calls[1][1]
+    assert client.calls[1][2].session_id == "sess-1"
+
+
+def test_email_verification_flow(fake_auth):
+    ticket = ActionTicket(
+        risk_ticket="rt", verify_str=json.dumps({"ticket": "tk", "verify_type": "email"})
+    )
+    client = fake_auth([ticket, AppLoginResult(**LOGIN_COOKIES)])
+    flows = hoyolab.LoginFlows()
+    step = run(hoyolab.login_step(flows, "me@example.com", PASSWORD))
+    assert step.status == "email_code"
+    with pytest.raises(SourceError) as err:
+        run(hoyolab.login_step(flows, "me@example.com", PASSWORD, flow_id=step.flow_id))
+    assert err.value.code == "code_required"
+    step = run(
+        hoyolab.login_step(
+            flows, "me@example.com", PASSWORD, flow_id=step.flow_id, email_code="123456"
+        )
+    )
+    assert step.status == "linked"
+    assert ("verify_email", "123456") in client.calls
+
+
+def test_captcha_v3_view(fake_auth):
+    mmt = SessionMMT(gt="g", challenge="c", new_captcha=1, success=1, session_id="s3")
+    fake_auth([mmt])
+    step = run(hoyolab.login_step(hoyolab.LoginFlows(), "me@example.com", PASSWORD))
+    assert step.captcha == {
+        "version": 3,
+        "gt": "g",
+        "challenge": "c",
+        "new_captcha": 1,
+        "session_id": "s3",
+        "api_server": "api-na.geetest.com",
+    }
+
+
+def test_wrong_password_is_friendly_and_password_is_never_kept(fake_auth, caplog):
+    fake_auth([genshin.errors.AccountLoginFail({"retcode": -3208, "message": "bad"})])
+    flows = hoyolab.LoginFlows()
+    with caplog.at_level(logging.DEBUG), pytest.raises(SourceError) as err:
+        run(hoyolab.login_step(flows, "me@example.com", PASSWORD))
+    assert err.value.code == "wrong_password"
+    assert PASSWORD not in repr(flows._flows) and PASSWORD not in caplog.text
+
+
+def test_parse_cookie_text_formats():
+    text = (
+        "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m; _ga=x"
+    )
+    parsed = hoyolab.parse_cookie_text(text)
+    assert set(parsed) == {
+        "ltoken_v2",
+        "ltuid_v2",
+        "cookie_token_v2",
+        "account_id_v2",
+        "account_mid_v2",
+    }
+    assert hoyolab.can_fetch_wishes(parsed) and hoyolab.can_fetch_roster(parsed)
+    lines = "ltoken_v2\tv2_A\nltuid_v2\t1"
+    assert hoyolab.parse_cookie_text(lines) == {"ltoken_v2": "v2_A", "ltuid_v2": "1"}
+    assert not hoyolab.can_fetch_wishes(hoyolab.parse_cookie_text(lines))
+    with pytest.raises(SourceError):
+        hoyolab.check_cookie_set({"_ga": "x"})
+
+
+def test_crit_value():
+    artifact = {
+        "sub_stats": [
+            {"name": "CRIT Rate", "value": "3.9%", "rolls": 1},
+            {"name": "CRIT DMG", "value": "14.0%", "rolls": 2},
+            {"name": "ATK", "value": "19", "rolls": 1},
+        ]
+    }
+    assert crit_value(artifact) == 21.8
+
+
+# --- End to end through the API ------------------------------------------------------------
+
+ROSTER = [
+    {
+        "id": "10000089",
+        "name": "Furina",
+        "element": "Hydro",
+        "rarity": 5,
+        "level": 90,
+        "constellation": 1,
+        "friendship": 10,
+        "weapon": {
+            "name": "Splendor of Tranquil Waters",
+            "rarity": 5,
+            "level": 90,
+            "refinement": 1,
+            "main_stat": {"name": "Base ATK", "value": "542"},
+            "sub_stat": {"name": "CRIT DMG", "value": "88.2%"},
+        },
+        "talents": [{"name": "Normal Attack", "level": 1}],
+        "artifacts": [
+            {
+                "slot": 1,
+                "slot_name": "Flower of Life",
+                "name": "x",
+                "set": "Golden Troupe",
+                "rarity": 5,
+                "level": 20,
+                "main_stat": {"name": "HP", "value": "4780"},
+                "sub_stats": [{"name": "CRIT Rate", "value": "10.5%", "rolls": 3}],
+            }
+        ],
+        "stats": {"Max HP": "40000"},
+    }
+]
+
+
+@pytest.fixture
+def linked_client(client, monkeypatch):
+    async def accounts(cookies):
+        return [
+            {
+                "uid": UID,
+                "nickname": "Traveler",
+                "level": 58,
+                "server": "os_asia",
+                "server_name": "Asia",
+            }
+        ]
+
+    async def authkey(cookies, uid, on_refresh=None):
+        return SENTINEL_AUTHKEY, cookies
+
+    async def roster(cookies, uid):
+        return ROSTER
+
+    monkeypatch.setattr(hoyolab, "genshin_accounts", accounts)
+    monkeypatch.setattr(hoyolab, "wish_authkey", authkey)
+    monkeypatch.setattr(hoyolab, "fetch_roster", roster)
+    return client
+
+
+def test_cookie_link_sync_and_characters(linked_client):
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    r = c.post("/api/link/cookies", json={"cookies": cookies})
+    assert r.status_code == 200, r.text
+    link = r.json()["link"]
+    assert link["accounts"][0]["uid"] == UID and link["accounts"][0]["nickname"] == "Traveler"
+    assert link["can_fetch_wishes"] and link["can_fetch_roster"]
+    assert "v2_A" not in r.text  # cookies never come back
+
+    run_id = c.post(f"/api/link/{link['id']}/sync").json()["id"]
+    status = c.get(f"/api/imports/{run_id}").json()
+    assert status["status"] == "done", status
+    assert status["added"] == 80
+
+    chars = c.get(f"/api/accounts/{UID}/characters").json()
+    furina = chars["characters"][0]
+    assert furina["name"] == "Furina" and furina["icon"] == "UI_AvatarIcon_Furina"
+    assert furina["total_crit_value"] == 21.0
+    assert furina["active_sets"] == []
+
+    links = c.get("/api/link").json()
+    assert links["secure_storage"] and links["links"][0]["last_sync_at"]
+
+    assert c.delete(f"/api/link/{link['id']}").status_code == 204
+    assert c.get("/api/link").json()["links"] == []
+    # Unlinking keeps the imported wishes.
+    assert c.get("/api/accounts").json()[0]["wish_count"] == 80
+
+
+def test_bad_cookies_are_rejected(linked_client):
+    r = linked_client.post("/api/link/cookies", json={"cookies": "_ga=1; foo=bar; baz=qux"})
+    assert r.status_code == 400 and r.json()["code"] == "bad_cookies"
