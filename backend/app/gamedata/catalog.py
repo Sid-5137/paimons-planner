@@ -9,6 +9,7 @@ server-local time that wish records use.
 from __future__ import annotations
 
 import bisect
+import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from functools import cached_property
@@ -72,6 +73,28 @@ def _parse_date(value) -> date | None:
     return date.fromisoformat(str(value))
 
 
+_STAMP = re.compile(r"on (\d{4}-\d{2}-\d{2})")
+
+
+def data_stamp(path: Path) -> str:
+    """The date in a generated file's header ("GENERATED … on 2026-09-30"), or ''."""
+    try:
+        with path.open(encoding="utf-8") as f:
+            m = _STAMP.search(f.readline())
+    except OSError:
+        return ""
+    return m.group(1) if m else ""
+
+
+def generated_dir(data_dir: Path, overlay_dir: Path | None) -> Path:
+    """Where to read generated files from: the app's own refresh (overlay) when it's at
+    least as new as the repo's data/, else data/. Always a whole set from one folder."""
+    if overlay_dir is None or not (overlay_dir / "items.yaml").exists():
+        return data_dir
+    newer = data_stamp(overlay_dir / "items.yaml") >= data_stamp(data_dir / "items.yaml")
+    return overlay_dir if newer else data_dir
+
+
 def _read_yaml(path: Path):
     if not path.exists():
         return None
@@ -99,6 +122,8 @@ class Catalog:
     endgame_rules: dict = field(default_factory=dict)  # hand-maintained (Theater difficulties)
     farming: dict = field(default_factory=dict)  # domain series: region and weekdays
     artifact_sets: list = field(default_factory=list)  # [{name, pieces, bonuses, icon}]
+    data_date: str | None = None  # when the generated files were made
+    data_refreshed: bool = False  # True: from the app's daily refresh, not the repo
 
     def profile_for(self, name: str, element: str) -> Profile:
         """Our curated profile if we have one, else one derived from game-data facts."""
@@ -116,7 +141,10 @@ class Catalog:
         return (item.icon, item.side_icon) if item else (None, None)
 
     @classmethod
-    def load(cls, data_dir: Path) -> Catalog:
+    def load(cls, data_dir: Path, overlay_dir: Path | None = None) -> Catalog:
+        """Hand-maintained files come from `data_dir`; generated ones from whichever of
+        `data_dir` and `overlay_dir` (the app's daily refresh) is newer."""
+        gen_dir = generated_dir(data_dir, overlay_dir)
         std_raw = _read_yaml(data_dir / "standard_pool.yaml") or {}
         standard = [
             StandardEntry(
@@ -140,9 +168,9 @@ class Catalog:
                 featured4=tuple(b.get("featured4") or ()),
                 name=b.get("name"),
             )
-            for b in (_read_yaml(data_dir / "banners.yaml") or [])
+            for b in (_read_yaml(gen_dir / "banners.yaml") or [])
         ]
-        items_raw = _read_yaml(data_dir / "items.yaml") or []
+        items_raw = _read_yaml(gen_dir / "items.yaml") or []
         items = {
             i["name"]: Item(
                 name=i["name"],
@@ -171,10 +199,12 @@ class Catalog:
             profiles=profiles,
             party_rules=rules,
             support_value=support,
-            endgame=_read_yaml(data_dir / "endgame.yaml") or {},
+            endgame=_read_yaml(gen_dir / "endgame.yaml") or {},
             endgame_rules=_read_yaml(data_dir / "endgame_rules.yaml") or {},
-            farming=_read_yaml(data_dir / "farming.yaml") or {},
-            artifact_sets=_read_yaml(data_dir / "artifact_sets.yaml") or [],
+            farming=_read_yaml(gen_dir / "farming.yaml") or {},
+            artifact_sets=_read_yaml(gen_dir / "artifact_sets.yaml") or [],
+            data_date=data_stamp(gen_dir / "items.yaml") or None,
+            data_refreshed=gen_dir != data_dir,
         )
 
     @cached_property

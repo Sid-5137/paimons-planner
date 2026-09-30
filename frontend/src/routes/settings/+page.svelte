@@ -2,9 +2,40 @@
 	import { api, ApiError, downloadExport } from '$lib/api';
 	import { timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
+	import type { GameDataInfo } from '$lib/types';
 
 	let confirming = $state<string | null>(null);
 	let message = $state<string | null>(null);
+	let gamedata = $state<GameDataInfo | null>(null);
+	let checking = $state(false);
+
+	$effect(() => {
+		api
+			.gamedata()
+			.then((g) => (gamedata = g))
+			.catch(() => (gamedata = null));
+	});
+
+	const CHECK_RESULT: Record<string, string> = {
+		current: 'Game data is already up to date.',
+		updated: 'Downloaded new game data (banners, events, characters).',
+		rejected: 'The new game data looked incomplete, so we kept what you had.',
+		busy: 'Already checking…'
+	};
+
+	async function checkGamedata() {
+		checking = true;
+		message = null;
+		try {
+			const r = await api.refreshGamedata();
+			message = CHECK_RESULT[r.status];
+			gamedata = await api.gamedata();
+		} catch (e) {
+			message = e instanceof ApiError ? e.message : 'Could not check for updates.';
+		} finally {
+			checking = false;
+		}
+	}
 
 	async function remove(uid: string) {
 		try {
@@ -71,6 +102,32 @@
 		</div>
 	{/each}
 </div>
+
+{#if gamedata}
+	<section class="panel mt-8 flex flex-wrap items-center gap-4 p-6 text-sm text-night-300">
+		<div class="min-w-0 flex-1 space-y-1">
+			<h2 class="text-lg">Game data</h2>
+			<p>
+				Banners, characters, Abyss and Theater schedules from {gamedata.date ??
+					'an unknown date'}{gamedata.refreshed ? ' (downloaded by the app)' : ''}.
+			</p>
+			<p class="text-xs text-night-400">
+				{gamedata.auto_hours > 0
+					? `Checked for updates every ${gamedata.auto_hours === 24 ? 'day' : `${gamedata.auto_hours} hours`} while the app runs.`
+					: 'Automatic updates are off.'}
+			</p>
+		</div>
+		{#if session.meta?.mode === 'local'}
+			<button
+				class="btn btn-ghost"
+				disabled={checking || gamedata.checking}
+				onclick={checkGamedata}
+			>
+				{checking ? 'Checking… (can take a minute)' : 'Check for updates'}
+			</button>
+		{/if}
+	</section>
+{/if}
 
 <section class="panel mt-8 space-y-2 p-6 text-sm text-night-300">
 	<h2 class="text-lg">Privacy</h2>

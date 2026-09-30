@@ -22,6 +22,9 @@ class Settings:
     hoyo_min_interval: float
     # Re-sync linked accounts this often while the app runs (0 turns auto-sync off).
     auto_sync_hours: float
+    # Where the app writes its own refreshed game data, and how often it checks (0 = never).
+    gamedata_dir: Path = BACKEND_DIR / "var" / "gamedata"
+    gamedata_refresh_hours: float = 24
 
 
 def load_settings() -> Settings:
@@ -40,6 +43,8 @@ def load_settings() -> Settings:
         ),
         hoyo_min_interval=float(env("PP_HOYO_MIN_INTERVAL", "0.35")),
         auto_sync_hours=float(env("PP_AUTO_SYNC_HOURS", "6")),
+        gamedata_dir=Path(env("PP_GAMEDATA_DIR", str(BACKEND_DIR / "var" / "gamedata"))),
+        gamedata_refresh_hours=float(env("PP_GAMEDATA_REFRESH_HOURS", "24")),
     )
 
 

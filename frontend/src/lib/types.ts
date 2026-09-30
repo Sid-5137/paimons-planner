@@ -6,6 +6,13 @@ export type Outcome =
 	'won' | 'lost' | 'guaranteed' | 'featured' | 'target' | 'off_target' | 'none' | 'unknown';
 export type Tri = 'yes' | 'no' | 'unknown';
 
+export interface GameDataInfo {
+	date: string | null; // when the loaded game data was generated
+	refreshed: boolean; // from the app's daily refresh (not the files shipped with the app)
+	checking: boolean;
+	auto_hours: number;
+}
+
 export interface Meta {
 	mode: 'local' | 'hosted';
 	app_version: string;

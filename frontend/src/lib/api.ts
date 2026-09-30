@@ -1,5 +1,6 @@
 import type {
 	AccountSummary,
+	GameDataInfo,
 	ArtifactsView,
 	Balances,
 	Schedule,
@@ -161,6 +162,11 @@ export const api = {
 	},
 	forgetGood: (uid: string) =>
 		request<{ ok: boolean }>(`/api/accounts/${uid}/good`, { method: 'DELETE' }),
+	gamedata: () => request<GameDataInfo>('/api/gamedata'),
+	refreshGamedata: () =>
+		request<{ status: 'current' | 'updated' | 'rejected' | 'busy' }>('/api/gamedata/refresh', {
+			method: 'POST'
+		}),
 	farming: (uid: string) => request<FarmingPlan>(`/api/accounts/${uid}/farming`),
 	endgame: (uid: string) => request<Endgame>(`/api/accounts/${uid}/endgame`),
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),

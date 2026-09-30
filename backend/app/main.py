@@ -14,12 +14,14 @@ from app.api.artifacts import router as artifacts_router
 from app.api.banners import router as banners_router
 from app.api.endgame import router as endgame_router
 from app.api.farming import router as farming_router
+from app.api.gamedata import router as gamedata_router
 from app.api.linking import router as linking_router
 from app.api.routes import router
 from app.api.teams import router as teams_router
 from app.gamedata.catalog import Catalog
 from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
+from app.services.gamedata import gamedata_refresh_loop
 from app.services.scheduler import auto_sync_loop
 from app.settings import Settings, settings
 from app.sources.gacha_log import GachaLogClient, Throttle
@@ -38,21 +40,24 @@ def create_app(
     async def lifespan(app: FastAPI):
         install_log_redaction()
         init_engine(cfg.db_path)
-        app.state.catalog = Catalog.load(cfg.data_dir)
+        app.state.catalog = Catalog.load(cfg.data_dir, cfg.gamedata_dir)
+        app.state.settings = cfg
         client = http or httpx.AsyncClient(headers={"User-Agent": USER_AGENT})
         app.state.http = client
         app.state.gacha_client = GachaLogClient(client, Throttle(cfg.hoyo_min_interval))
         app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
         app.state.login_flows = LoginFlows()
         app.state.syncing = set()
-        auto_sync = None
+        tasks = []
         if cfg.auto_sync_hours > 0:
-            auto_sync = asyncio.create_task(auto_sync_loop(app, cfg.auto_sync_hours))
+            tasks.append(asyncio.create_task(auto_sync_loop(app, cfg.auto_sync_hours)))
+        if cfg.gamedata_refresh_hours > 0:
+            tasks.append(asyncio.create_task(gamedata_refresh_loop(app, cfg)))
         try:
             yield
         finally:
-            if auto_sync is not None:
-                auto_sync.cancel()
+            for task in tasks:
+                task.cancel()
             if http is None:
                 await client.aclose()
 
@@ -70,6 +75,7 @@ def create_app(
     app.include_router(endgame_router)
     app.include_router(farming_router)
     app.include_router(artifacts_router)
+    app.include_router(gamedata_router)
     _mount_frontend(app, cfg.frontend_dir)
     return app
 

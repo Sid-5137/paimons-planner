@@ -38,6 +38,8 @@ def client(tmp_path, fake):
         frontend_dir=tmp_path / "no-frontend",
         hoyo_min_interval=0,
         auto_sync_hours=0,
+        gamedata_refresh_hours=0,  # never fetch game data in tests
+        gamedata_dir=tmp_path / "gamedata",
         mode="local",
     )
     http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
