@@ -5,13 +5,22 @@
 	import { session } from '$lib/session.svelte';
 	import TrackCard from '$lib/components/TrackCard.svelte';
 	import TodayCard from '$lib/components/TodayCard.svelte';
-	import type { BalanceView, LiveStatus, Overview, TrackView } from '$lib/types';
+	import ResinPlan from '$lib/components/ResinPlan.svelte';
+	import type { BalanceView, FarmingPlan, LiveStatus, Overview, TrackView } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
 	let data = $state<Overview | null>(null);
 	let error = $state<string | null>(null);
 	let live = $state<LiveStatus | null>(null);
 	let primos = $state<BalanceView | null>(null);
+	let farm = $state<FarmingPlan | null>(null);
+
+	function loadFarm(current: string) {
+		api
+			.farming(current)
+			.then((f) => (farm = f))
+			.catch(() => (farm = null)); // no synced characters yet
+	}
 
 	$effect(() => {
 		const current = uid;
@@ -32,6 +41,8 @@
 			.balance(current)
 			.then((b) => (primos = b.primogems))
 			.catch(() => (primos = null));
+		farm = null;
+		loadFarm(current);
 	});
 
 	let syncing = $state(false);
@@ -49,6 +60,7 @@
 			api.status(uid).then((st) => (live = st.available ? st : null));
 			// The sync just read the primogem log; show the new balance.
 			api.balance(uid, false).then((b) => (primos = b.primogems));
+			loadFarm(uid);
 			await session.refresh();
 			syncStage = final.error && final.status === 'done' ? final.error.message : null;
 		} catch (e) {
@@ -130,6 +142,9 @@
 
 	{#if live}
 		<TodayCard status={live} primogems={primos} />
+	{/if}
+	{#if farm}
+		<ResinPlan plan={farm} />
 	{/if}
 
 	{#if char?.stats && char.stats.five_count > 0}

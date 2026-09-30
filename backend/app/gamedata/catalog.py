@@ -53,6 +53,7 @@ class Item:
     icon: str | None = None
     side_icon: str | None = None
     kit: dict | None = None  # characters: facts derived from game data (scaling, burst cost…)
+    material_series: int | None = None  # weapons: ascension material series (data/farming.yaml)
 
 
 def _parse_time(value) -> datetime:
@@ -96,6 +97,7 @@ class Catalog:
     support_value: dict[str, int] = field(default_factory=dict)
     endgame: dict = field(default_factory=dict)  # Abyss / Theater / Onslaught schedules
     endgame_rules: dict = field(default_factory=dict)  # hand-maintained (Theater difficulties)
+    farming: dict = field(default_factory=dict)  # domain series: region and weekdays
 
     def profile_for(self, name: str, element: str) -> Profile:
         """Our curated profile if we have one, else one derived from game-data facts."""
@@ -151,6 +153,7 @@ class Catalog:
                 icon=i.get("icon"),
                 side_icon=i.get("side_icon"),
                 kit=i.get("kit"),
+                material_series=i.get("material_series"),
             )
             for i in items_raw
         }
@@ -169,6 +172,7 @@ class Catalog:
             support_value=support,
             endgame=_read_yaml(data_dir / "endgame.yaml") or {},
             endgame_rules=_read_yaml(data_dir / "endgame_rules.yaml") or {},
+            farming=_read_yaml(data_dir / "farming.yaml") or {},
         )
 
     @cached_property

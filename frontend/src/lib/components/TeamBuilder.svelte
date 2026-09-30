@@ -114,7 +114,7 @@
 			<button
 				class="rounded-full px-3 py-1 text-xs ring-1 transition {samePick(p.names)
 					? 'bg-gold-400/20 text-gold-200 ring-gold-400/50'
-					: 'hover:text-night-100 text-night-300 ring-night-600'}"
+					: 'text-night-300 ring-night-600 hover:text-night-100'}"
 				onclick={() => setPick(p.names)}
 			>
 				{p.label} <span class="tabular-nums opacity-70">{p.names.length}</span>
@@ -137,7 +137,7 @@
 				onclick={() => toggle(r.name)}
 			>
 				<ItemIcon name={r.name} icon={r.icon} rarity={r.rarity} size={48} />
-				<span class="text-night-100 line-clamp-1 w-full text-[11px] leading-tight">{r.name}</span>
+				<span class="line-clamp-1 w-full text-[11px] leading-tight text-night-100">{r.name}</span>
 				<span class="text-[10px] leading-none text-night-400 tabular-nums">
 					Lv {r.level}{#if r.grade !== '-'}{' · '}<b class={gradeClass[r.grade]}>{r.grade}</b>{/if}
 				</span>

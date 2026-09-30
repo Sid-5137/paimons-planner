@@ -60,7 +60,7 @@
 		<div class="flex flex-wrap items-center gap-2">
 			<span class="text-sm text-night-300">Elements this season:</span>
 			{#each season.elements as e (e)}
-				<span class="chip text-night-100 bg-night-700/80">
+				<span class="chip bg-night-700/80 text-night-100">
 					<span class="h-2 w-2 rounded-full" style="background:{elementColor[e]}"></span>{e}
 				</span>
 			{/each}
@@ -135,7 +135,7 @@
 					{#each group.people as p (p.name)}
 						<div class="flex flex-col items-center gap-1 text-center">
 							<ItemIcon name={p.name} icon={p.icon} rarity={p.rarity} size={44} />
-							<span class="text-night-100 line-clamp-1 w-full text-[11px]">{p.name}</span>
+							<span class="line-clamp-1 w-full text-[11px] text-night-100">{p.name}</span>
 							<span
 								class="text-[10px] leading-tight {p.owned && !p.trial
 									? 'text-guaranteed'

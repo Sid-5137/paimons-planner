@@ -6,6 +6,7 @@ import type {
 	CatalogCharacter,
 	CustomTeams,
 	Endgame,
+	FarmingPlan,
 	TeamsResponse,
 	WhatIf,
 	LiveStatus,
@@ -148,6 +149,7 @@ export const api = {
 				...around.map((n) => `around=${encodeURIComponent(n)}`)
 			].join('&')}`
 		),
+	farming: (uid: string) => request<FarmingPlan>(`/api/accounts/${uid}/farming`),
 	endgame: (uid: string) => request<Endgame>(`/api/accounts/${uid}/endgame`),
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),
 	schedule: (uid: string) => request<Schedule>(`/api/accounts/${uid}/schedule`),

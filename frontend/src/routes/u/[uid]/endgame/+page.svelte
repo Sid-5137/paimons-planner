@@ -104,7 +104,7 @@
 				aria-selected={mode === m.key}
 				class="rounded-xl px-2 py-2 text-center transition {mode === m.key
 					? 'bg-night-700 text-gold-200 shadow'
-					: 'hover:text-night-100 text-night-300'}"
+					: 'text-night-300 hover:text-night-100'}"
 				onclick={() => choose(m.key)}
 			>
 				<span class="block text-sm leading-tight font-semibold">{m.label}</span>

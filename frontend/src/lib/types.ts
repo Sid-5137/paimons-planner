@@ -458,3 +458,29 @@ export interface Endgame {
 	};
 	onslaught: (EndgamePeriod & { name: string; team: TeamView | null }) | null;
 }
+
+export type FarmKind = 'boss' | 'weekly' | 'talent' | 'weapon' | 'artifacts' | 'exp';
+
+export interface FarmTask {
+	key: string;
+	kind: FarmKind;
+	title: string;
+	where: string;
+	resin: number; // per run
+	runs: number; // suggested today
+	days: string[] | null; // null: any day
+	next_day: string | null;
+	characters: { name: string; why: string; icon: string | null }[];
+}
+
+export interface FarmingPlan {
+	today: string;
+	resin: number | null; // null when Real-Time Notes are hidden
+	max_resin: number | null;
+	weekly_boss_discounts_left: number | null;
+	budget: number;
+	left_over: number;
+	tasks: FarmTask[];
+	later: FarmTask[];
+	week: { day: string; domains: string[] }[];
+}
