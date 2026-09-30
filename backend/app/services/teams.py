@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from app.gamedata.catalog import Catalog
-from app.recommend.build import BuildCheck, check_build
-from app.recommend.teams import Member, power_of
+from app.recommend.build import (
+    BuildCheck,
+    check_build,
+    investment,
+    kit_rarity,
+    level_cap,
+    potential,
+)
+from app.recommend.teams import Member
 
-ASSUMED_POWER = 0.85  # a newly pulled character, levelled to ~80 with decent gear
 DEFAULT_SUPPORT = 3
 
 
@@ -28,6 +35,8 @@ def to_member(
     power: float,
     owned: bool,
     level: int = 0,
+    icon: str | None = None,
+    constellation: int = 0,
 ) -> Member:
     item = catalog.items.get(name)
     kit = (item.kit if item else None) or {}
@@ -45,6 +54,8 @@ def to_member(
         rules=tuple(catalog.party_rules.get(name, []) or []),
         owned=owned,
         level=level,
+        icon=icon,
+        constellation=constellation,
     )
 
 
@@ -58,15 +69,39 @@ def roster_members(
         profile = catalog.profile_for(c["name"], c["element"])
         check = check_build(c, profile, adventure_rank=adventure_rank, talent_names=names)
         checks[c["name"]] = check
-        power = power_of(c["level"], check.score if check.grade != "-" else None, check.status)
+        power = investment(c, profile, check, names)
+        icon, _ = catalog.character_icons(c["name"], c.get("id"))
         members.append(
-            to_member(catalog, c["name"], c["element"], c["rarity"], power, True, int(c["level"]))
+            to_member(
+                catalog,
+                c["name"],
+                c["element"],
+                c["rarity"],
+                power,
+                True,
+                level=int(c["level"]),
+                icon=icon,
+                constellation=int(c.get("constellation", 0)),
+            )
         )
     return members, checks
 
 
-def candidate(catalog: Catalog, name: str) -> Member | None:
+def candidate(catalog: Catalog, name: str, adventure_rank: int | None = None) -> Member | None:
+    """A character you don't own, as if you pulled them and built them well for your AR."""
     item = catalog.items.get(name)
     if item is None or item.kind != "character" or not item.element:
         return None
-    return to_member(catalog, name, item.element, item.rarity, ASSUMED_POWER, False)
+    power = potential(item.rarity, 0, level_cap(adventure_rank))
+    return to_member(catalog, name, item.element, item.rarity, power, False)
+
+
+def potential_members(members: list[Member], adventure_rank: int | None) -> list[Member]:
+    """Your characters as if each were built well up to your Adventure Rank's level cap."""
+    cap = level_cap(adventure_rank)
+    return [
+        replace(
+            m, power=max(m.power, potential(kit_rarity(m.name, m.rarity), m.constellation, cap))
+        )
+        for m in members
+    ]

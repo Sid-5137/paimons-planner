@@ -13,8 +13,9 @@ from app.api.views import server_now
 from app.gamedata.catalog import Catalog
 from app.gamedata.regions import utc_offset
 from app.pity.config import Track
+from app.recommend.build import level_cap
 from app.recommend.teams import Member, TeamResult, best_teams, what_if
-from app.services.teams import candidate, enablers_map, roster_members
+from app.services.teams import candidate, enablers_map, potential_members, roster_members
 from app.storage import repository as repo
 
 router = APIRouter(prefix="/api")
@@ -30,7 +31,7 @@ def _member_view(
     m = members.get(name)
     return {
         "name": name,
-        "icon": item.icon if item else None,
+        "icon": (m.icon if m else None) or (item.icon if item else None),
         "element": m.element if m else (item.element if item else None),
         "rarity": m.rarity if m else (item.rarity if item else 4),
         "owned": m.owned if m else False,
@@ -44,11 +45,18 @@ def team_view(
     catalog: Catalog,
     members: dict[str, Member],
     trials: frozenset[str] | set[str] = frozenset(),
+    target_level: int | None = None,
 ):
+    """A team for the UI. `target_level`: the level these members are imagined at."""
     if r is None:
         return None
+    views = [_member_view(n, catalog, members, trials) for n in r.members]
+    if target_level:
+        for v in views:
+            if v["owned"] and (v["level"] or 0) < target_level:
+                v["target_level"] = target_level
     return {
-        "members": [_member_view(n, catalog, members, trials) for n in r.members],
+        "members": views,
         "score": r.score,
         "label": r.label,
         "pros": r.pros,
@@ -84,11 +92,10 @@ def _roster_view(catalog: Catalog, roster, members: list[Member], checks) -> lis
     out = []
     for c in roster:
         check = checks[c["name"]]
-        item = catalog.items.get(c["name"])
         out.append(
             {
                 "name": c["name"],
-                "icon": item.icon if item else None,
+                "icon": catalog.character_icons(c["name"], c.get("id"))[0],
                 "element": c["element"],
                 "rarity": c["rarity"],
                 "level": c["level"],
@@ -100,6 +107,41 @@ def _roster_view(catalog: Catalog, roster, members: list[Member], checks) -> lis
         )
     out.sort(key=lambda r: (-r["level"], -r["rarity"], r["name"]))
     return out
+
+
+POTENTIAL_TEAMS = 3
+
+
+def _potential(members: list[Member], adventure_rank: int | None, enablers, catalog: Catalog):
+    """Best teams if every character you own were built well for your Adventure Rank, and
+    who to build first to get there (in the most of those teams, furthest behind)."""
+    cap = level_cap(adventure_rank)
+    imagined = potential_members(members, adventure_rank)
+    teams = best_teams(imagined, enablers, k=POTENTIAL_TEAMS, pool_limit=len(imagined))
+    now = {m.name: m for m in members}
+    later = {m.name: m for m in imagined}
+    uses: dict[str, int] = {}
+    for t in teams:
+        for n in t.members:
+            uses[n] = uses.get(n, 0) + 1
+    behind = sorted(
+        (n for n in uses if later[n].power - now[n].power > 0.05),
+        key=lambda n: (-uses[n], now[n].power - later[n].power),
+    )
+    return {
+        "adventure_rank": adventure_rank,
+        "level_cap": cap,
+        "teams": [team_view(t, catalog, now, target_level=cap) for t in teams],
+        "build_next": [
+            {
+                **_member_view(n, catalog, now),
+                "power": now[n].power,
+                "potential": later[n].power,
+                "teams": uses[n],
+            }
+            for n in behind[:6]
+        ],
+    }
 
 
 @router.get("/accounts/{uid}/teams")
@@ -123,7 +165,7 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
     ] + [n for n in banner_names if n not in owned]
     additions = []
     for name in dict.fromkeys(pool):
-        cand = candidate(catalog, name)
+        cand = candidate(catalog, name, account.adventure_rank)
         if cand is None:
             continue
         w = what_if(members, [cand], enablers)
@@ -145,7 +187,7 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
     pair = None
     fresh = [n for n in banner_names if n not in owned]
     if len(fresh) >= 2:
-        cands = [candidate(catalog, n) for n in fresh[:2]]
+        cands = [candidate(catalog, n, account.adventure_rank) for n in fresh[:2]]
         w = what_if(members, [c for c in cands if c], enablers)
         if w["after"] is not None:
             pair = {
@@ -158,6 +200,7 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
             }
 
     result = {
+        "potential": _potential(members, account.adventure_rank, enablers, catalog),
         "fetched_at": str(snapshot.fetched_at),
         "teams": [team_view(t, catalog, by_name) for t in top],
         "best_additions": best,
@@ -181,7 +224,7 @@ def teams_what_if(
     by_name = {m.name: m for m in members}
     cands = []
     for n in names[:2]:
-        c = by_name.get(n) or candidate(catalog, n)
+        c = by_name.get(n) or candidate(catalog, n, account.adventure_rank)
         if c is None:
             raise HTTPException(404, f"Unknown character: {n}")
         cands.append(c)

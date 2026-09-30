@@ -64,8 +64,9 @@
 
 <h1 class="text-3xl sm:text-4xl">Teams</h1>
 <p class="mt-1 text-sm text-night-400">
-	Built from your characters, their levels and builds, and each kit's team rules (Moonsign,
-	Nightsoul, Lunar and Stellar reactions, resonances…). An estimate, not a damage simulation.
+	Built from everything you've put into your characters (level, weapon, talents, artifacts,
+	constellations) and each kit's team rules (Moonsign, Nightsoul, Lunar and Stellar reactions,
+	resonances…). An estimate, not a damage simulation.
 </p>
 
 {#if error}
@@ -83,6 +84,7 @@
 {:else}
 	<section class="mt-6">
 		<h2 class="text-xl">Your best teams</h2>
+		<p class="text-sm text-night-400">Right now, as your characters are built today.</p>
 		{#if data.teams.length}
 			<div class="mt-3 grid gap-4 lg:grid-cols-2">
 				{#each data.teams as t, i (t.members.map((m) => m.name).join())}
@@ -93,6 +95,45 @@
 			<p class="mt-2 text-night-300">Level at least four characters to 20+ to get team ideas.</p>
 		{/if}
 	</section>
+
+	{#if data.potential.teams.length}
+		{@const pot = data.potential}
+		<section class="mt-8">
+			<h2 class="text-xl">If everyone were built</h2>
+			<p class="text-sm text-night-400">
+				Your best teams if every character you own were levelled to {pot.level_cap}{pot.adventure_rank
+					? ` (the most Adventure Rank ${pot.adventure_rank} allows)`
+					: ''} with a good weapon, talents and 5★ artifacts. It shows who's worth building, not how strong
+				you are today.
+			</p>
+			{#if pot.build_next.length}
+				<div class="panel mt-3 p-4">
+					<p class="text-sm text-night-200">
+						Build these first: they're in these teams and furthest from it.
+					</p>
+					<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+						{#each pot.build_next as b (b.name)}
+							<div class="flex items-center gap-2 rounded-xl bg-night-800/60 px-2 py-2">
+								<ItemIcon name={b.name} icon={b.icon} rarity={b.rarity} size={40} />
+								<div class="min-w-0">
+									<p class="truncate text-sm text-gold-200">{b.name}</p>
+									<p class="text-[11px] text-night-400 tabular-nums">
+										Lv {b.level ?? 1} → {pot.level_cap} · {b.teams}
+										{b.teams === 1 ? 'team' : 'teams'}
+									</p>
+								</div>
+							</div>
+						{/each}
+					</div>
+				</div>
+			{/if}
+			<div class="mt-3 grid gap-4 lg:grid-cols-3">
+				{#each pot.teams as t, i (t.members.map((m) => m.name).join())}
+					<TeamCard team={t} title="Once built · option {i + 1}" />
+				{/each}
+			</div>
+		</section>
+	{/if}
 
 	{#if data.roster.length}<TeamBuilder {uid} roster={data.roster} />{/if}
 

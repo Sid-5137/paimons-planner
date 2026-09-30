@@ -336,6 +336,7 @@ def test_teams_endpoints_respond(linked_client):
     teams = c.get(f"/api/accounts/{UID}/teams").json()
     assert teams["teams"] == []  # one character can't make a team
     assert set(teams) >= {"teams", "best_additions", "current_banner", "banner_pair"}
+    assert teams["potential"]["level_cap"] == 90 and teams["potential"]["teams"] == []
     w = c.get(f"/api/accounts/{UID}/teams/whatif", params={"names": ["Bennett"]}).json()
     assert w["after"] is None
     chars = c.get("/api/catalog/characters").json()
@@ -385,7 +386,13 @@ def test_custom_teams_use_only_the_picked_characters(linked_client, monkeypatch)
     link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
     c.post(f"/api/link/{link['id']}/sync")
 
-    listed = {r["name"]: r for r in c.get(f"/api/accounts/{UID}/teams").json()["roster"]}
+    teams = c.get(f"/api/accounts/{UID}/teams").json()
+    listed = {r["name"]: r for r in teams["roster"]}
+    potential = teams["potential"]
+    assert potential["teams"] and all(
+        m["target_level"] == 90 for m in potential["teams"][0]["members"] if m["name"] == "Barbara"
+    )
+    assert "Barbara" in {b["name"] for b in potential["build_next"]}
     assert not listed["Barbara"]["ready"] and listed["Bennett"]["ready"]
 
     picked = ["Furina", "Bennett", "Kaeya", "Barbara"]

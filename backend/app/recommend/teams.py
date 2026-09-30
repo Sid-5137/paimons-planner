@@ -46,12 +46,30 @@ RESONANCE = {
 }
 
 
+UNDERBUILT = 0.45  # below this, a levelled character is held back by gear or talents
+
+
+# How much each resonance is worth: Pyro's +25% ATK matters far more than Anemo's
+# slightly shorter cooldowns.
+RESONANCE_POINTS = {
+    "Pyro": 4,
+    "Cryo": 3,
+    "Geo": 3,
+    "Dendro": 3,
+    "Hydro": 2,
+    "Electro": 2,
+    "Anemo": 1,
+}
+# Points for a met rule that is a real synergy (e.g. an element-only buff turned on).
+RULE_BONUS = {"only_elements": 6, "element_count": 4, "needs_elements": 4, "any": 4}
+
+
 @dataclass(frozen=True)
 class Member:
     name: str
     element: str
     role: str  # dps | sub_dps | support | healer | shielder
-    power: float  # 0..1, from level and build
+    power: float  # 0..1: everything invested (see recommend.build.investment); 0 = unbuilt
     heals: bool = False
     shields: bool = False
     rarity: int = 4
@@ -60,6 +78,8 @@ class Member:
     rules: tuple[dict[str, Any], ...] = field(default=(), hash=False, compare=False)
     owned: bool = True
     level: int = 0  # 0 when unknown (a character you don't own yet)
+    constellation: int = 0
+    icon: str | None = field(default=None, hash=False, compare=False)
 
 
 @dataclass
@@ -71,15 +91,6 @@ class TeamResult:
     cons: list[str]
 
 
-def power_of(level: int, build_score: int | None, status: str) -> float:
-    """0..1 strength estimate. Unbuilt characters are 0 (left out of teams)."""
-    if status == "unbuilt":
-        return 0.0
-    level_part = max(0.0, min(1.0, (level - 1) / 89)) ** 1.2
-    build_part = 0.35 if build_score is None or status == "early" else build_score / 100
-    return round(0.6 * level_part + 0.4 * build_part, 3)
-
-
 def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> TeamResult:
     pros: list[str] = []
     cons: list[str] = []
@@ -87,12 +98,12 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
     present = set(elements)
     counts = Counter(elements)
 
-    # Strength: the best damage dealer carries most of the weight.
+    # Strength: every member's investment counts; the main damage dealer counts most.
     carriers = sorted((m for m in members if m.role in ("dps", "sub_dps")), key=lambda m: -m.power)
     carry = carriers[0] if carriers else max(members, key=lambda m: m.power)
-    score = 40 * carry.power * (1.0 if carriers else 0.6)
+    score = 34 * carry.power * (1.0 if carriers else 0.6)
     others = [m for m in members if m is not carry]
-    score += 18 * sum(m.power for m in others) / len(others)
+    score += 24 * sum(m.power for m in others) / len(others)
 
     # Supports that multiply the carry's damage or keep the team safe.
     boost = sum(m.support / 10 * m.power for m in others) * 14
@@ -104,6 +115,8 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
     for m in members:
         if m.owned and 0 < m.level < 40:
             cons.append(f"{m.name} is only level {m.level}.")
+        elif m.owned and m.level and m.power < UNDERBUILT:
+            cons.append(f"{m.name} needs more investment (weapon, talents or artifacts).")
 
     on_field = [m for m in members if m.role == "dps"]
     if len(on_field) >= 2:
@@ -141,7 +154,7 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
 
     for element, n in counts.items():
         if n >= 2 and element in RESONANCE:
-            score += 3
+            score += RESONANCE_POINTS[element]
             pros.append(f"{element} resonance: {RESONANCE[element]}.")
 
     # Special reactions a teammate turns on (Lunar in Nod-Krai, Stellar in Snezhnaya).
@@ -205,7 +218,8 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
             reason = rule.get("reason")
             kind = rule["kind"]
             if ok:
-                score += 4 if kind != "only_elements" else 6
+                # Basic needs (something to swirl, a healer) are expected, not a bonus.
+                score += RULE_BONUS.get(kind, 0)
                 if reason and kind in ("only_elements", "element_count", "any"):
                     pros.append(reason)
             else:

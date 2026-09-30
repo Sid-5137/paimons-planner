@@ -85,7 +85,7 @@ def _theater_view(
     trial_power = float(rules.get("trial_power", DEFAULT_TRIAL_POWER))
     trials: dict[str, Member] = {}
     for name in season.get("opening") or []:
-        c = candidate(catalog, name)
+        c = candidate(catalog, name)  # power is replaced by the trial's below
         if c is not None:
             trials[name] = replace(c, power=trial_power)
     plan = theater_plan(owned, season, rules.get("difficulties") or [], trials, enablers)

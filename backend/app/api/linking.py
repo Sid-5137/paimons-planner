@@ -188,7 +188,7 @@ def build_view(check, profile) -> dict[str, Any]:
 
 
 def character_view(c: dict[str, Any], catalog: Catalog) -> dict[str, Any]:
-    item = catalog.items.get(c["name"])
+    icon, side_icon = catalog.character_icons(c["name"], c.get("id"))
     weapon_item = catalog.items.get(c["weapon"]["name"])
     sets: dict[str, int] = {}
     for a in c["artifacts"]:
@@ -203,8 +203,8 @@ def character_view(c: dict[str, Any], catalog: Catalog) -> dict[str, Any]:
     ]
     return {
         **c,
-        "icon": item.icon if item else None,
-        "side_icon": item.side_icon if item else None,
+        "icon": icon,
+        "side_icon": side_icon,
         "weapon": {**c["weapon"], "icon": weapon_item.icon if weapon_item else None},
         "artifacts": artifacts,
         "active_sets": active_sets,

@@ -2,9 +2,11 @@ from app.recommend.build import (
     Profile,
     check_build,
     derive_profile,
+    investment,
     level_cap,
     map_talents,
     next_steps,
+    potential,
     stat_key,
     talent_cap,
 )
@@ -154,3 +156,36 @@ def test_next_steps_prioritise_used_characters():
     steps = next_steps(checked)
     assert steps[0]["character"] == "Diluc"
     assert all(s["character"] != "Layla" for s in steps)
+
+
+def _invest(c):
+    return investment(c, DPS, check_build(c, DPS))
+
+
+def test_investment_counts_weapon_talents_and_artifacts_not_just_level():
+    built = char(level=70, weapon_level=70, talents=(1, 6, 6))
+    bare = char(
+        level=70,
+        weapon_level=30,
+        talents=(1, 1, 1),
+        artifacts=[artifact(s, "HP", "717", level=0, rarity=3) for s in range(1, 6)],
+    )
+    assert _invest(built) > _invest(bare) + 0.15
+    assert _invest(char(level=90, weapon_level=90, talents=(1, 10, 10))) > _invest(built)
+    unbuilt = char(level=1, weapon_level=1, artifacts=[])
+    assert _invest(unbuilt) == 0.0
+
+
+def test_constellations_and_traveler_kit():
+    c0 = _invest(char(level=70))
+    c2 = _invest(char(level=70, constellation=2))
+    assert round(c2 - c0, 3) == 0.06  # 5★: +0.03 per constellation
+    traveler = _invest({**char(level=70), "name": "Traveler"})
+    assert traveler < c0  # a 5★ in the data, but a 4★-strength kit
+
+
+def test_potential_is_a_well_built_character_at_the_level_cap():
+    at_80 = potential(5, 0, 80)
+    assert potential(5, 0, 90) > at_80 > potential(5, 0, 60)
+    assert potential(5, 0, 80) > potential(4, 0, 80)
+    assert _invest(char(level=40, weapon_level=40, talents=(1, 1, 1))) < at_80

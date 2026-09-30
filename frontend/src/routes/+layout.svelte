@@ -18,11 +18,11 @@
 		uid
 			? [
 					{ href: `/u/${uid}`, label: 'Dashboard' },
+					{ href: `/u/${uid}/planner`, label: 'Planner' },
 					{ href: `/u/${uid}/characters`, label: 'Characters' },
 					{ href: `/u/${uid}/teams`, label: 'Teams' },
 					{ href: `/u/${uid}/endgame`, label: 'Endgame' },
 					{ href: `/u/${uid}/history`, label: 'History' },
-					{ href: `/u/${uid}/planner`, label: 'Planner' },
 					{ href: '/link', label: 'Account' },
 					{ href: '/settings', label: 'Data' }
 				]

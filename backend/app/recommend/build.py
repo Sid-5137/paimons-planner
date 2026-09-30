@@ -450,3 +450,90 @@ def next_steps(
         if len(out) >= limit:
             break
     return out
+
+
+# --- Investment: how strong a character is right now -------------------------------------
+
+WEAPON_RARITY_WEIGHT = {5: 1.0, 4: 0.85, 3: 0.65, 2: 0.35, 1: 0.25}
+ARTIFACT_RARITY_WEIGHT = {5: 1.0, 4: 0.8, 3: 0.55, 2: 0.3, 1: 0.2}
+KIT_WEIGHT = {5: 1.0, 4: 0.93}  # at equal investment, 5★ kits usually hit harder
+# The Traveler is listed as 5★ but their kit and constellations are 4★-strength.
+KIT_RARITY = {"Traveler": 4}
+CONSTELLATION_BONUS = {5: 0.03, 4: 0.02}
+MAX_CONSTELLATION_BONUS = 0.12
+# Shares of the total. Artifacts and level dominate, as they do in the game.
+W_LEVEL, W_WEAPON, W_TALENTS, W_ARTIFACTS, W_QUALITY = 0.40, 0.15, 0.12, 0.23, 0.10
+
+
+def _combine(rarity: int, constellation: int, parts: tuple[float, ...]) -> float:
+    level, weapon, talents, artifacts, quality = parts
+    base = (
+        W_LEVEL * level
+        + W_WEAPON * weapon
+        + W_TALENTS * talents
+        + W_ARTIFACTS * artifacts
+        + W_QUALITY * quality
+    )
+    cons = min(MAX_CONSTELLATION_BONUS, constellation * CONSTELLATION_BONUS.get(rarity, 0.02))
+    return round(min(1.0, KIT_WEIGHT.get(rarity, 0.9) * base + cons), 3)
+
+
+def kit_rarity(name: str, rarity: int) -> int:
+    return KIT_RARITY.get(name, rarity)
+
+
+def _level_part(level: int) -> float:
+    return max(0.0, (level - 1) / 89) ** 1.1
+
+
+def investment(
+    char: dict[str, Any],
+    profile: Profile,
+    check: BuildCheck,
+    talent_names: dict[str, str] | None = None,
+) -> float:
+    """0..1: everything put into a character, counted.
+
+    Level, weapon (level × rarity × refinement), key talents, artifacts (rarity × how far
+    they're levelled), build quality from the check (main stats, set, ER, crit balance),
+    constellations, and a small edge for 5★ kits. Unbuilt characters are 0.
+    """
+    if check.status == "unbuilt":
+        return 0.0
+    weapon = char.get("weapon") or {}
+    weapon_part = min(
+        1.0,
+        weapon.get("level", 1)
+        / 90
+        * WEAPON_RARITY_WEIGHT.get(weapon.get("rarity", 3), 0.5)
+        * (1 + 0.03 * (weapon.get("refinement", 1) - 1)),
+    )
+    talents = map_talents(char, talent_names)
+    keys = profile.key_talents or ("skill", "burst")
+    talent_part = sum((min(talents.get(k, 1), 10) - 1) / 9 for k in keys) / len(keys)
+    artifact_part = (
+        sum(
+            ARTIFACT_RARITY_WEIGHT.get(a["rarity"], 0.3)
+            * (0.25 + 0.75 * a["level"] / MAX_ARTIFACT_LEVEL.get(a["rarity"], 20))
+            for a in (char.get("artifacts") or [])[:5]
+        )
+        / 5
+    )
+    quality = check.score / 100 if check.grade != "-" else 0.5
+    return _combine(
+        kit_rarity(char["name"], int(char.get("rarity", 4))),
+        int(char.get("constellation", 0)),
+        (_level_part(int(char["level"])), weapon_part, talent_part, artifact_part, quality),
+    )
+
+
+def potential(rarity: int, constellation: int, level: int) -> float:
+    """What a character would be worth built well at `level` (e.g. your Adventure Rank's cap):
+    a 4★ weapon at the same level, key talents two below the cap, five 5★ artifacts at +16
+    and good main stats. Used for "if everyone were built" and for characters you don't own."""
+    talents = max(1, talent_cap(level) - 2)
+    return _combine(
+        rarity,
+        constellation,
+        (_level_part(level), level / 90 * 0.85, (talents - 1) / 9, 0.25 + 0.75 * 0.8, 0.85),
+    )

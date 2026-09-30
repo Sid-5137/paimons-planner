@@ -49,6 +49,9 @@
 				</span>
 				{#if m.trial}<span class="text-[10px] text-hydro">trial</span>
 				{:else if !m.owned}<span class="text-[10px] text-gold-400">not owned</span>
+				{:else if m.target_level}<span class="text-[10px] text-gold-300 tabular-nums"
+						>Lv {m.level ?? 1} → {m.target_level}</span
+					>
 				{:else if m.level}<span class="text-[10px] text-night-400 tabular-nums">Lv {m.level}</span
 					>{/if}
 			</div>

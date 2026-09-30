@@ -268,6 +268,7 @@ export interface TeamMemberRef {
 	owned: boolean;
 	level: number | null;
 	trial?: boolean; // a trial character the game lends you (Imaginarium Theater)
+	target_level?: number; // in "if everyone were built" teams: the level imagined
 }
 
 export interface TeamView {
@@ -292,6 +293,15 @@ export interface TeamsResponse {
 	current_banner: Addition[];
 	banner_pair: { names: string[]; delta: number; replaces: string[]; after: TeamView } | null;
 	roster: RosterEntry[];
+	potential: PotentialTeams;
+}
+
+/** Best teams if every owned character were built well up to the Adventure Rank's level cap. */
+export interface PotentialTeams {
+	adventure_rank: number | null;
+	level_cap: number;
+	teams: TeamView[];
+	build_next: (TeamMemberRef & { power: number; potential: number; teams: number })[];
 }
 
 /** An owned character as the team builder sees it. `ready` = levelled and geared enough to use. */

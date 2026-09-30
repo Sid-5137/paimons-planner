@@ -120,3 +120,19 @@ def test_low_level_characters_are_called_out():
     assert not any(
         "only level" in c for c in score_team((DILUC, XIANGLING, BARBARA, KAEYA), {}).cons
     )
+
+
+def test_underbuilt_members_are_called_out_and_cost_points():
+    weak_mona = m("Mona", "Hydro", "support", power=0.3, support=7, level=50)
+    built_barbara = m("Barbara", "Hydro", "healer", power=0.8, heals=True, level=70)
+    with_weak = score_team((DILUC, XIANGLING, weak_mona, KAEYA), {})
+    with_built = score_team((DILUC, XIANGLING, built_barbara, KAEYA), {})
+    assert "Mona needs more investment (weapon, talents or artifacts)." in with_weak.cons
+    assert with_built.score > with_weak.score
+
+
+def test_resonance_points_differ_by_element():
+    pyro = score_team((DILUC, XIANGLING, BARBARA, KAEYA), {})
+    anemo = score_team((m("Venti", "Anemo"), m("Sayu", "Anemo"), BARBARA, KAEYA), {})
+    assert "Pyro resonance: more ATK." in pyro.pros
+    assert "Anemo resonance: faster cooldowns." in anemo.pros

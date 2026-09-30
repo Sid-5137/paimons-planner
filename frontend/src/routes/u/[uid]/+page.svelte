@@ -66,18 +66,23 @@
 		}
 	}
 
+	// Banner cards. Beginners' Wish is left out (the owner asked for it; it's a one-time
+	// 20-pull banner), but its pulls still count in the totals below.
 	const visible = $derived(
 		(data?.tracks ?? []).filter(
 			(t) =>
-				t.track === 'character' ||
-				t.track === 'weapon' ||
-				t.total_pulls > 0 ||
-				(t.track === 'chronicled' && t.banners.length > 0)
+				t.track !== 'beginner' &&
+				(t.track === 'character' ||
+					t.track === 'weapon' ||
+					t.total_pulls > 0 ||
+					(t.track === 'chronicled' && t.banners.length > 0))
 		)
 	);
 	const char = $derived(data?.tracks.find((t) => t.track === 'character') as TrackView | undefined);
-	const allFives = $derived(visible.reduce((n, t) => n + (t.stats?.five_count ?? 0), 0));
-	const allPulls = $derived(visible.reduce((n, t) => n + t.total_pulls, 0));
+	const allFives = $derived(
+		(data?.tracks ?? []).reduce((n, t) => n + (t.stats?.five_count ?? 0), 0)
+	);
+	const allPulls = $derived((data?.tracks ?? []).reduce((n, t) => n + t.total_pulls, 0));
 </script>
 
 <svelte:head><title>Dashboard · Paimon's Planner</title></svelte:head>

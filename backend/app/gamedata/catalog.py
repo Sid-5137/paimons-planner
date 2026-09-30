@@ -78,6 +78,14 @@ def _read_yaml(path: Path):
         return yaml.safe_load(f)
 
 
+# The game data leaves out the two Travelers (their element changes); HoYoLAB tells them
+# apart by character id: 10000005 is Aether, 10000007 is Lumine.
+TRAVELER_ICONS = {
+    "10000005": ("UI_AvatarIcon_PlayerBoy", "UI_AvatarIcon_Side_PlayerBoy"),
+    "10000007": ("UI_AvatarIcon_PlayerGirl", "UI_AvatarIcon_Side_PlayerGirl"),
+}
+
+
 @dataclass
 class Catalog:
     standard: list[StandardEntry] = field(default_factory=list)
@@ -94,6 +102,15 @@ class Catalog:
         item = self.items.get(name)
         base = self.profiles.get(name) or derive_profile(item.kit if item else None)
         return base.resolved(element)
+
+    def character_icons(
+        self, name: str, char_id: str | None = None
+    ) -> tuple[str | None, str | None]:
+        """(icon, side icon) for an owned character; the Traveler's depends on which one."""
+        if char_id and str(char_id) in TRAVELER_ICONS:
+            return TRAVELER_ICONS[str(char_id)]
+        item = self.items.get(name)
+        return (item.icon, item.side_icon) if item else (None, None)
 
     @classmethod
     def load(cls, data_dir: Path) -> Catalog:
