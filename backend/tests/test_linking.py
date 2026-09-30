@@ -464,3 +464,49 @@ def test_balance_endpoint_with_anchor(linked_client, monkeypatch):
     b = c.get(f"/api/accounts/{UID}/balance", params={"refresh": "false"}).json()
     assert b["primogems"]["value"] == 3000 - 160
     assert b["primogems"]["source"] == "anchor"
+
+
+def test_artifacts_from_hoyolab_then_a_good_file(linked_client):
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
+    c.post(f"/api/link/{link['id']}/sync")
+
+    view = c.get(f"/api/accounts/{UID}/artifacts").json()
+    assert view["source"] == "hoyolab" and view["good"] is None
+    furina = view["characters"][0]
+    assert furina["name"] == "Furina" and furina["pieces"][0]["set"] == "Golden Troupe"
+    assert furina["empty_slots"] == ["Plume", "Sands", "Goblet", "Circlet"]
+
+    good = {
+        "format": "GOOD",
+        "version": 2,
+        "source": "test",
+        "characters": [{"key": "Furina", "level": 90, "constellation": 1}],
+        "artifacts": [
+            {
+                "setKey": "GoldenTroupe",
+                "slotKey": "sands",
+                "level": 20,
+                "rarity": 5,
+                "mainStatKey": "hp_",
+                "location": "",
+                "substats": [{"key": "critRate_", "value": 10.5}, {"key": "critDMG_", "value": 21}],
+            }
+        ],
+    }
+    bad = c.post(f"/api/accounts/{UID}/good", files={"file": ("x.json", b"{}", "application/json")})
+    assert bad.status_code == 400 and bad.json()["code"] == "not_good"
+    r = c.post(
+        f"/api/accounts/{UID}/good",
+        files={"file": ("good.json", json.dumps(good).encode(), "application/json")},
+    )
+    assert r.status_code == 200 and r.json()["artifacts"] == 1
+
+    view = c.get(f"/api/accounts/{UID}/artifacts").json()
+    assert view["source"] == "good" and view["good"]["artifacts"] == 1
+    furina = view["characters"][0]
+    assert [ch["slot_name"] for ch in furina["changes"]] == ["Sands"]  # the spare HP% sands
+    assert furina["changes"][0]["from"] is None
+    assert c.delete(f"/api/accounts/{UID}/good").json() == {"ok": True}
+    assert c.get(f"/api/accounts/{UID}/artifacts").json()["source"] == "hoyolab"

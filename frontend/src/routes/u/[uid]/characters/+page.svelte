@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CharacterTabs from '$lib/components/CharacterTabs.svelte';
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
 	import { elementColor, timeAgo } from '$lib/format';
@@ -108,6 +109,7 @@
 	</div>
 	<a href="/link" class="btn btn-ghost">Sync</a>
 </div>
+<CharacterTabs {uid} />
 
 {#if error}
 	<div class="panel mt-6 p-5 text-lost">{error}</div>

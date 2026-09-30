@@ -34,6 +34,7 @@
 
 	function active(href: string): boolean {
 		const path = page.url.pathname;
+		if (href.endsWith('/characters') && path === `/u/${uid}/artifacts`) return true;
 		return href === path || (href !== `/u/${uid}` && path.startsWith(href + '/'));
 	}
 

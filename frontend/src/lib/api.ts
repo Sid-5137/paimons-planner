@@ -1,5 +1,6 @@
 import type {
 	AccountSummary,
+	ArtifactsView,
 	Balances,
 	Schedule,
 	WishlistItem,
@@ -149,6 +150,17 @@ export const api = {
 				...around.map((n) => `around=${encodeURIComponent(n)}`)
 			].join('&')}`
 		),
+	artifacts: (uid: string) => request<ArtifactsView>(`/api/accounts/${uid}/artifacts`),
+	importGood: (uid: string, file: File) => {
+		const form = new FormData();
+		form.append('file', file);
+		return request<{ characters: number; weapons: number; artifacts: number; unknown: string[] }>(
+			`/api/accounts/${uid}/good`,
+			{ method: 'POST', body: form }
+		);
+	},
+	forgetGood: (uid: string) =>
+		request<{ ok: boolean }>(`/api/accounts/${uid}/good`, { method: 'DELETE' }),
 	farming: (uid: string) => request<FarmingPlan>(`/api/accounts/${uid}/farming`),
 	endgame: (uid: string) => request<Endgame>(`/api/accounts/${uid}/endgame`),
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),

@@ -297,6 +297,13 @@ def get_roster(s: Session, account_id: int, source: str = "hoyolab") -> RosterSn
     return s.get(RosterSnapshot, (account_id, source))
 
 
+def delete_roster(s: Session, account_id: int, source: str) -> None:
+    row = s.get(RosterSnapshot, (account_id, source))
+    if row is not None:
+        s.delete(row)
+        s.commit()
+
+
 # --- Live status --------------------------------------------------------------------------
 
 

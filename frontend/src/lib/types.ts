@@ -484,3 +484,54 @@ export interface FarmingPlan {
 	later: FarmTask[];
 	week: { day: string; domains: string[] }[];
 }
+
+export interface ArtifactView {
+	id: string;
+	icon: string | null;
+	slot: number;
+	slot_name: string;
+	set: string;
+	rarity: number;
+	level: number;
+	main: string;
+	subs: { stat: string; value: number; useful: boolean }[];
+	location: string | null;
+	grade: string | null; // roll quality for its rarity, S–D
+	rolls: number | null;
+	projected: number | null;
+	main_ok: boolean | null;
+}
+
+export interface ArtifactChange {
+	slot_name: string;
+	piece: ArtifactView;
+	from: string | null; // null: from your bag
+	replaces: ArtifactView | null;
+}
+
+export interface ArtifactCharacter {
+	name: string;
+	icon: string | null;
+	element: string;
+	pieces: (ArtifactView | null)[]; // Flower, Plume, Sands, Goblet, Circlet
+	empty_slots: string[];
+	weakest: { slot_name: string; grade: string; rarity: number; main_ok: boolean } | null;
+	value: number;
+	best_value: number;
+	changes: ArtifactChange[];
+	sets: string[];
+}
+
+export interface SparePiece extends ArtifactView {
+	verdict: 'keep' | 'level' | 'fodder';
+	for: string | null;
+	why: string;
+}
+
+export interface ArtifactsView {
+	source: 'good' | 'hoyolab';
+	good: { imported_at: string | null; source: string; artifacts: number; unknown: string[] } | null;
+	characters: ArtifactCharacter[];
+	spare: SparePiece[];
+	spare_counts: { keep: number; level: number; fodder: number };
+}

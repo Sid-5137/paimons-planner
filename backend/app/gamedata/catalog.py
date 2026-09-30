@@ -98,6 +98,7 @@ class Catalog:
     endgame: dict = field(default_factory=dict)  # Abyss / Theater / Onslaught schedules
     endgame_rules: dict = field(default_factory=dict)  # hand-maintained (Theater difficulties)
     farming: dict = field(default_factory=dict)  # domain series: region and weekdays
+    artifact_sets: list = field(default_factory=list)  # [{name, pieces, bonuses, icon}]
 
     def profile_for(self, name: str, element: str) -> Profile:
         """Our curated profile if we have one, else one derived from game-data facts."""
@@ -173,6 +174,7 @@ class Catalog:
             endgame=_read_yaml(data_dir / "endgame.yaml") or {},
             endgame_rules=_read_yaml(data_dir / "endgame_rules.yaml") or {},
             farming=_read_yaml(data_dir / "farming.yaml") or {},
+            artifact_sets=_read_yaml(data_dir / "artifact_sets.yaml") or [],
         )
 
     @cached_property
