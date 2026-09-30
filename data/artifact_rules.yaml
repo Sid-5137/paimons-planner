@@ -1,0 +1,11 @@
+# Hand-maintained notes on artifact sets, for suggesting sets to characters without a
+# curated profile (backend/app/recommend/sets.py). Names must match data/artifact_sets.yaml.
+
+# In the game data but not obtainable (unreleased/test sets).
+unobtainable:
+  - Glacier and Snowfield
+
+# Only useful in niche situations (elemental resistance); never suggested as a main set.
+situational:
+  - Thundersoother
+  - Lavawalker

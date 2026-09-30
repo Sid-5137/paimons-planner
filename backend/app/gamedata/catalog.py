@@ -11,7 +11,7 @@ from __future__ import annotations
 import bisect
 import json
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta, timezone
 from functools import cached_property
 from pathlib import Path
@@ -21,6 +21,8 @@ import yaml
 from app.pity.config import Track
 from app.pity.engine import Banner
 from app.recommend.build import Profile, derive_profile, profile_from_yaml
+from app.recommend.sets import Wearer
+from app.recommend.sets import suggest as suggest_sets
 
 
 @dataclass(frozen=True)
@@ -112,11 +114,15 @@ def generated_dir(data_dir: Path, overlay_dir: Path | None) -> Path:
     return overlay_dir if _freshness(overlay_dir) >= _freshness(data_dir) else data_dir
 
 
+# libyaml's C loader parses our data files about 9x faster than the pure-Python one.
+_YAML_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def _read_yaml(path: Path):
     if not path.exists():
         return None
     with path.open(encoding="utf-8") as f:
-        return yaml.safe_load(f)
+        return yaml.load(f, Loader=_YAML_LOADER)  # noqa: S506 (a safe loader)
 
 
 # The game data leaves out the two Travelers (their element changes); HoYoLAB tells them
@@ -139,14 +145,37 @@ class Catalog:
     endgame_rules: dict = field(default_factory=dict)  # hand-maintained (Theater difficulties)
     farming: dict = field(default_factory=dict)  # domain series: region and weekdays
     artifact_sets: list = field(default_factory=list)  # [{name, pieces, bonuses, icon}]
+    artifact_rules: dict = field(default_factory=dict)  # sets never to suggest
     data_date: str | None = None  # when the generated files were made
     data_refreshed: bool = False  # True: from the app's daily refresh, not the repo
+    _profile_cache: dict = field(default_factory=dict, repr=False, compare=False)
 
     def profile_for(self, name: str, element: str) -> Profile:
-        """Our curated profile if we have one, else one derived from game-data facts."""
+        """Our curated profile if we have one, else one derived from game-data facts (with
+        artifact sets picked from the sets' bonus text)."""
+        key = (name, element)
+        cached = self._profile_cache.get(key)
+        if cached is not None:
+            return cached
         item = self.items.get(name)
         base = self.profiles.get(name) or derive_profile(item.kit if item else None)
-        return base.resolved(element)
+        profile = base.resolved(element)
+        if not profile.sets and self.artifact_sets:
+            kit = (item.kit if item else None) or {}
+            wearer = Wearer(
+                element=element,
+                scaling=profile.scaling,
+                role=profile.role,
+                weapon_type=item.weapon_type if item else None,
+                burst_cost=kit.get("burst_cost"),
+                physical="physical_dmg" in profile.goblet,
+                team=kit.get("team") or {},
+            )
+            profile = replace(
+                profile, sets=suggest_sets(wearer, self.artifact_sets, self.artifact_rules)
+            )
+        self._profile_cache[key] = profile
+        return profile
 
     def character_icons(
         self, name: str, char_id: str | None = None
@@ -220,6 +249,7 @@ class Catalog:
             endgame_rules=_read_yaml(data_dir / "endgame_rules.yaml") or {},
             farming=_read_yaml(gen_dir / "farming.yaml") or {},
             artifact_sets=_read_yaml(gen_dir / "artifact_sets.yaml") or [],
+            artifact_rules=_read_yaml(data_dir / "artifact_rules.yaml") or {},
             data_date=data_stamp(gen_dir / "items.yaml") or None,
             data_refreshed=gen_dir != data_dir,
         )
