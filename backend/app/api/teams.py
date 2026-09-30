@@ -78,7 +78,7 @@ def _current_banner_names(catalog: Catalog, region: str | None) -> list[str]:
 
 
 def _load(session, account, catalog: Catalog):
-    snapshot = repo.get_roster(session, account.id)
+    snapshot = repo.current_roster(session, account.id)
     if snapshot is None:
         raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
     roster = json.loads(snapshot.data)

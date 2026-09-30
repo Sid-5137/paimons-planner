@@ -167,6 +167,15 @@ export const api = {
 		request<{ status: 'current' | 'updated' | 'rejected' | 'busy' }>('/api/gamedata/refresh', {
 			method: 'POST'
 		}),
+	lookupUid: (uid: string) =>
+		request<{
+			uid: string;
+			nickname: string | null;
+			adventure_rank: number | null;
+			characters: number;
+			hidden: boolean;
+			cached: boolean;
+		}>(`/api/enka/${uid}`, { method: 'POST' }),
 	farming: (uid: string) => request<FarmingPlan>(`/api/accounts/${uid}/farming`),
 	endgame: (uid: string) => request<Endgame>(`/api/accounts/${uid}/endgame`),
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),

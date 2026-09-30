@@ -297,6 +297,11 @@ def get_roster(s: Session, account_id: int, source: str = "hoyolab") -> RosterSn
     return s.get(RosterSnapshot, (account_id, source))
 
 
+def current_roster(s: Session, account_id: int) -> RosterSnapshot | None:
+    """The best character list we have: HoYoLAB (every character) over the Enka showcase."""
+    return get_roster(s, account_id, "hoyolab") or get_roster(s, account_id, "enka")
+
+
 def delete_roster(s: Session, account_id: int, source: str) -> None:
     row = s.get(RosterSnapshot, (account_id, source))
     if row is not None:

@@ -183,7 +183,7 @@ def account_summary(s: Session, account: Account) -> dict:
         "link_id": account.link_id,
         "nickname": account.nickname,
         "adventure_rank": account.adventure_rank,
-        "has_characters": repo.get_roster(s, account.id) is not None,
+        "has_characters": repo.current_roster(s, account.id) is not None,
         "last_import_at": _utc_iso(account.last_import_at),
     }
 

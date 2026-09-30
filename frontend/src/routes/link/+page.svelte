@@ -1,4 +1,5 @@
 <script lang="ts">
+	import UidLookup from '$lib/components/UidLookup.svelte';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { api, ApiError, waitForRun } from '$lib/api';
@@ -462,6 +463,15 @@
 				</div>
 			{/if}
 		{/if}
+	</section>
+
+	<section class="panel mt-6 p-6">
+		<h2 class="text-xl">No login: just your UID</h2>
+		<p class="mt-1 text-sm text-night-400">
+			See the characters in your in-game showcase (up to 12, with their builds) through
+			Enka.Network. Teams, builds and artifacts work with them; wishes and resin need a link.
+		</p>
+		<div class="mt-4"><UidLookup compact /></div>
 	</section>
 
 	<p class="mt-6 text-center text-sm text-night-400">

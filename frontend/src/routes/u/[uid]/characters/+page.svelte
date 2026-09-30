@@ -14,6 +14,19 @@
 	let q = $state('');
 	let sort = $state<'level' | 'needs' | 'crit' | 'cons'>('level');
 	let open = $state<string | null>(null);
+	let refreshing = $state(false);
+
+	async function refreshShowcase() {
+		refreshing = true;
+		try {
+			await api.lookupUid(uid);
+			roster = await api.characters(uid);
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Could not refresh the showcase.';
+		} finally {
+			refreshing = false;
+		}
+	}
 
 	$effect(() => {
 		const current = uid;
@@ -103,12 +116,27 @@
 		<h1 class="text-3xl sm:text-4xl">Your characters</h1>
 		{#if roster}
 			<p class="mt-1 text-sm text-night-400">
-				{roster.characters.length} characters · from HoYoLAB · updated {timeAgo(roster.fetched_at)}
+				{roster.characters.length} characters · from {roster.source === 'enka'
+					? 'your in-game showcase'
+					: 'HoYoLAB'} · updated {timeAgo(roster.fetched_at)}
 			</p>
 		{/if}
 	</div>
-	<a href="/link" class="btn btn-ghost">Sync</a>
+	{#if roster?.source === 'enka'}
+		<button class="btn btn-ghost" disabled={refreshing} onclick={refreshShowcase}>
+			{refreshing ? 'Refreshing…' : 'Refresh showcase'}
+		</button>
+	{:else}
+		<a href="/link" class="btn btn-ghost">Sync</a>
+	{/if}
 </div>
+{#if roster?.source === 'enka'}
+	<p class="mt-2 text-xs text-night-400">
+		Only the characters in your in-game showcase (up to 12) show here.
+		<a href="/link" class="text-gold-400 underline">Link your account</a> to see all of them, plus wishes
+		and resin.
+	</p>
+{/if}
 <CharacterTabs {uid} />
 
 {#if error}

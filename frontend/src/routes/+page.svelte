@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { session } from '$lib/session.svelte';
+	import UidLookup from '$lib/components/UidLookup.svelte';
 
 	$effect(() => {
 		if (session.loaded && session.current) {
@@ -45,6 +46,13 @@
 		<p class="mt-4 text-xs text-night-400">
 			Read-only. Your password goes only to HoYoverse and is never saved.
 		</p>
+		<div class="panel mx-auto mt-8 max-w-lg p-5 text-left">
+			<p class="text-sm text-night-200">Just want to see your characters and teams?</p>
+			<p class="mb-3 text-xs text-night-400">
+				Type your UID: we read your in-game showcase (no login).
+			</p>
+			<UidLookup compact />
+		</div>
 	</section>
 
 	<div class="divider mx-auto my-6 max-w-md">◆</div>

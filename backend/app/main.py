@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.artifacts import router as artifacts_router
 from app.api.banners import router as banners_router
 from app.api.endgame import router as endgame_router
+from app.api.enka import router as enka_router
 from app.api.farming import router as farming_router
 from app.api.gamedata import router as gamedata_router
 from app.api.linking import router as linking_router
@@ -76,6 +77,7 @@ def create_app(
     app.include_router(farming_router)
     app.include_router(artifacts_router)
     app.include_router(gamedata_router)
+    app.include_router(enka_router)
     _mount_frontend(app, cfg.frontend_dir)
     return app
 

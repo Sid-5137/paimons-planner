@@ -50,8 +50,15 @@ class FakeHoyo:
             )
         self.calls: list[dict] = []
         self.fail_with: list[int] = []  # retcodes to return before succeeding
+        self.enka: dict[str, tuple[int, dict]] = {}  # uid → (status, showcase JSON)
+        self.enka_calls = 0
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
+        if request.url.host == "enka.network":
+            self.enka_calls += 1
+            uid = request.url.path.rstrip("/").rsplit("/", 1)[-1]
+            status, body = self.enka.get(uid, (404, {}))
+            return httpx.Response(status, json=body)
         params = dict(request.url.params)
         self.calls.append(params)
         if self.fail_with:

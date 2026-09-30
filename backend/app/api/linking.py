@@ -214,7 +214,7 @@ def character_view(c: dict[str, Any], catalog: Catalog) -> dict[str, Any]:
 
 @router.get("/accounts/{uid}/characters")
 def characters(account: AccountDep, session: SessionDep, catalog: CatalogDep):
-    snapshot = repo.get_roster(session, account.id)
+    snapshot = repo.current_roster(session, account.id)
     if snapshot is None:
         raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
     roster = json.loads(snapshot.data)
