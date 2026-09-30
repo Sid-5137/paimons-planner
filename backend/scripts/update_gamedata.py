@@ -219,7 +219,99 @@ def kit_facts(avatar: dict, promotes: dict[int, dict]) -> dict:
     }
 
 
-def fetch_items(client: httpx.Client) -> list[dict]:
+# Materials. A series' "Rank" tells its region and domain days: talent books start at 13101
+# and weapon materials at 15101, three series per region (in region order), and series i
+# is farmable on DAY_SLOTS[i % 3] plus Sunday. Checked against the known schedule for
+# Mondstadt to Natlan; assumed for newer regions.
+TALENT_RANK = 13101
+WEAPON_RANK = 15101
+DAY_SLOTS = (("Monday", "Thursday"), ("Tuesday", "Friday"), ("Wednesday", "Saturday"))
+_GEM_SUFFIX = re.compile(r" (Sliver|Fragment|Chunk|Gemstone)$")
+_BOOK_PREFIX = re.compile(r"^(Teachings|Guide|Philosophies) of (the )?")
+
+
+def series_index(material: dict, first_rank: int) -> int | None:
+    rank = material.get("Rank", 0)
+    return rank - first_rank if first_rank <= rank < first_rank + 100 else None
+
+
+def character_materials(ids: list[int], materials: dict[int, dict]) -> dict:
+    """A character's farmable materials by role (talent book series, bosses, gem, specialty)."""
+    out: dict = {}
+    for i in ids or []:
+        m = materials.get(i)
+        if m is None:
+            continue
+        kind = m.get("TypeDescription", "")
+        book = series_index(m, TALENT_RANK)
+        if book is not None:
+            out["talent_book"] = _BOOK_PREFIX.sub("", m["Name"])
+            out["talent_series"] = book
+        elif kind.startswith("Local Specialty"):
+            out["specialty"] = m["Name"]
+            out["region"] = kind[kind.find("(") + 1 : -1] if "(" in kind else None
+        elif kind == "Character Ascension Material":
+            out["gem"] = _GEM_SUFFIX.sub("", m["Name"])
+        elif kind == "Character Level-Up Material" and m.get("RankLevel") == 5:
+            out["weekly_boss"] = m["Name"]
+        elif kind == "Character Level-Up Material" and m.get("RankLevel") == 4:
+            out["boss"] = m["Name"]
+    return out
+
+
+def weapon_material(ids: list[int], materials: dict[int, dict]) -> int | None:
+    for i in ids or []:
+        m = materials.get(i)
+        if m is not None and series_index(m, WEAPON_RANK) is not None:
+            return series_index(m, WEAPON_RANK)
+    return None
+
+
+def farming_schedule(items: list[dict], materials: dict[int, dict]) -> dict:
+    """Domain series with their region and weekdays, from the materials and the roster."""
+
+    def first_name(first_rank: int, index: int) -> str | None:
+        found = [
+            m
+            for m in materials.values()
+            if m.get("Rank") == first_rank + index and m.get("RankLevel") == 2
+        ]
+        return min(found, key=lambda m: m["Id"])["Name"] if found else None
+
+    # A series' region: the region most of its characters come from.
+    votes: dict[int, dict[str, int]] = {}
+    for i in items:
+        mats = (i.get("kit") or {}).get("materials") or {}
+        if "talent_series" in mats and mats.get("region"):
+            group = votes.setdefault(mats["talent_series"] // 3, {})
+            group[mats["region"]] = group.get(mats["region"], 0) + 1
+    region_of = {g: max(v, key=v.get) for g, v in votes.items()}
+
+    def series(first_rank: int, prefix: bool) -> list[dict]:
+        out = []
+        for index in range(100):
+            name = first_name(first_rank, index)
+            if name is None:
+                break
+            out.append(
+                {
+                    "index": index,
+                    "name": _BOOK_PREFIX.sub("", name) if prefix else name,
+                    "item": name,
+                    "region": region_of.get(index // 3),
+                    "days": [*DAY_SLOTS[index % 3], "Sunday"],
+                }
+            )
+        return out
+
+    return {
+        "reset_hour": 4,  # domains switch at 04:00 server time
+        "talent_books": series(TALENT_RANK, prefix=True),
+        "weapon_materials": series(WEAPON_RANK, prefix=False),
+    }
+
+
+def fetch_items(client: httpx.Client) -> tuple[list[dict], dict[int, dict]]:
     tree = get_json(client, TREE)
     avatar_paths = sorted(
         x["path"] for x in tree["tree"] if x["path"].startswith("Genshin/EN/Avatar/")
@@ -228,6 +320,7 @@ def fetch_items(client: httpx.Client) -> list[dict]:
     for p in get_json(client, f"{SNAP}/AvatarPromote.json"):
         if p["Id"] not in promotes or p["Level"] > promotes[p["Id"]]["Level"]:
             promotes[p["Id"]] = p
+    materials = {m["Id"]: m for m in get_json(client, f"{SNAP}/Material.json")}
     items: list[dict] = []
     for i, path in enumerate(avatar_paths, 1):
         a = get_json(client, f"{SNAP}/Avatar/{path.rsplit('/', 1)[1]}")
@@ -244,7 +337,10 @@ def fetch_items(client: httpx.Client) -> list[dict]:
                 "icon": a.get("Icon"),
                 "side_icon": a.get("SideIcon"),
                 "release": (a.get("BeginTime") or "")[:10] or None,
-                "kit": kit_facts(a, promotes),
+                "kit": {
+                    **kit_facts(a, promotes),
+                    "materials": character_materials(a.get("CultivationItems"), materials),
+                },
             }
         )
         if i % 20 == 0:
@@ -260,9 +356,10 @@ def fetch_items(client: httpx.Client) -> list[dict]:
                 "rarity": int(w["RankLevel"]),
                 "weapon_type": WEAPON_TYPES.get(w.get("WeaponType")),
                 "icon": w.get("Icon"),
+                "material_series": weapon_material(w.get("CultivationItems"), materials),
             }
         )
-    return items
+    return items, materials
 
 
 def _time(value: str, keep_offset: bool) -> str:
@@ -493,7 +590,7 @@ def main() -> int:
         print("Fetching UIGF dictionary…", file=sys.stderr)
         uigf = get_json(client, UIGF_DICT)
         print("Fetching characters and weapons…", file=sys.stderr)
-        items = fetch_items(client)
+        items, materials = fetch_items(client)
         name_by_id = {int(i["id"]): i["name"] for i in items}
         missing = [n for n in uigf if n not in {i["name"] for i in items}]
         if missing:
@@ -511,6 +608,12 @@ def main() -> int:
         "# Game data © HoYoverse.\n"
     )
     dump(DATA / "items.yaml", note, items)
+    dump(
+        DATA / "farming.yaml",
+        note.replace("put corrections in data/banner_patches.yaml", "derived from material ranks")
+        + "# Domains reset at 04:00 server time; series i is open on the listed days.\n",
+        farming_schedule(items, materials),
+    )
     dump(
         DATA / "banners.yaml",
         note + "# Times with +08:00 are worldwide instants (version updates); times without an\n"
