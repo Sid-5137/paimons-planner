@@ -44,7 +44,9 @@
 			<a href="/import" class="btn btn-ghost px-6 py-3 text-base">Other ways to import</a>
 		</div>
 		<p class="mt-4 text-xs text-night-400">
-			Read-only. Your password goes only to HoYoverse and is never saved.
+			Read-only. {session.meta?.mode === 'hosted'
+				? 'Your password passes through this site to HoYoverse once and is never saved.'
+				: 'Your password goes only to HoYoverse and is never saved.'}
 		</p>
 		<div class="panel mx-auto mt-8 max-w-lg p-5 text-left">
 			<p class="text-sm text-night-200">Just want to see your characters and teams?</p>

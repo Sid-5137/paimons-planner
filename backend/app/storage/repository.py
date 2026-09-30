@@ -18,6 +18,7 @@ from .models import (
     BalanceAnchor,
     BannerTarget,
     CurrencyLogEntry,
+    Feedback,
     HoyolabLink,
     ImportRun,
     Profile,
@@ -421,3 +422,15 @@ def clear_anchor(s: Session, account_id: int, kind: str) -> None:
     if row is not None:
         s.delete(row)
         s.commit()
+
+
+# --- Feedback -----------------------------------------------------------------------------
+
+
+def add_feedback(s: Session, profile_id: str, page: str, message: str, contact: str) -> None:
+    s.add(Feedback(profile_id=profile_id, page=page, message=message, contact=contact))
+    s.commit()
+
+
+def recent_feedback(s: Session, limit: int = 50) -> list[Feedback]:
+    return list(s.exec(select(Feedback).order_by(Feedback.created_at.desc()).limit(limit)).all())

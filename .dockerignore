@@ -1,0 +1,17 @@
+.git
+.claude
+**/__pycache__
+**/*.pyc
+backend/.venv
+backend/var
+backend/.pytest_cache
+backend/.ruff_cache
+backend/.hypothesis
+frontend/node_modules
+frontend/.svelte-kit
+frontend/build
+extension
+docs
+*.log
+.env
+.env.*

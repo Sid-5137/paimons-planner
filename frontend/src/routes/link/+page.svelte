@@ -6,6 +6,8 @@
 	import { solveCaptcha } from '$lib/geetest';
 	import { timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
+
+	const hosted = $derived(session.meta?.mode === 'hosted');
 	import type { ImportStatus, LinkInfo } from '$lib/types';
 
 	type Method = 'password' | 'cookies';
@@ -315,70 +317,98 @@
 					</div>
 				</form>
 				<ul class="mt-5 space-y-1.5 text-xs text-night-400">
-					<li>🔒 Your password goes straight from this app to HoYoverse and is never saved.</li>
-					<li>
-						🔑 We keep HoYoverse's login token, encrypted with Windows' built-in protection, on this
-						PC only. Unlink any time to delete it.
-					</li>
+					{#if hosted}
+						<li>
+							🔒 Your password passes through this site to HoYoverse once and is never saved or
+							logged.
+						</li>
+						<li>
+							🔑 We keep HoYoverse's login token, encrypted, on the computer that runs this site.
+							Unlink any time to delete it.
+						</li>
+					{:else}
+						<li>🔒 Your password goes straight from this app to HoYoverse and is never saved.</li>
+						<li>
+							🔑 We keep HoYoverse's login token, encrypted with Windows' built-in protection, on
+							this PC only. Unlink any time to delete it.
+						</li>
+					{/if}
 					<li>
 						👁 Read-only: we only read wishes, characters and stats. Nothing in the game changes.
 					</li>
 				</ul>
 			{:else}
 				<div class="mt-5 space-y-4 text-sm text-night-300">
-					<div class="rounded-xl border border-gold-400/30 bg-gold-400/5 p-4">
-						<p class="font-display text-lg text-gold-200">Easiest: the browser helper</p>
-						<p class="mt-1">
-							Log in at hoyolab.com the way you always do (Google works), then click one button. No
-							password needed.
-						</p>
-						<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">
-							Install once (Chrome or Edge)
-						</p>
-						<ol class="mt-1 list-decimal space-y-1.5 pl-5">
-							<li>
-								In the address bar, open <code class="text-gold-200">chrome://extensions</code>
-								(Edge:
-								<code class="text-gold-200">edge://extensions</code>).
-							</li>
-							<li>Turn on <b class="text-gold-200">Developer mode</b>.</li>
-							<li>
-								Click <b class="text-gold-200">Load unpacked</b> and choose this folder:
-								{#if session.meta?.extension_dir}
-									<span class="mt-1 flex items-center gap-2">
-										<code
-											class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-2 py-1 text-xs text-gold-200"
-											>{session.meta.extension_dir}</code
-										>
-										<button
-											class="btn btn-ghost shrink-0 px-3 py-1 text-xs"
-											onclick={() => copyPath(session.meta!.extension_dir!)}
-											>{copiedPath ? 'Copied ✓' : 'Copy'}</button
-										>
-									</span>
-								{:else}
-									<code class="text-gold-200">extension</code> in the Paimon's Planner folder.
-								{/if}
-							</li>
-						</ol>
-						<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">
-							Then, any time
-						</p>
-						<ol class="mt-1 list-decimal space-y-1.5 pl-5">
-							<li>
-								Log in at <a
-									href="https://www.hoyolab.com"
-									target="_blank"
-									rel="noopener"
-									class="text-gold-400 underline">hoyolab.com</a
-								> in the same browser.
-							</li>
-							<li>
-								Click the puzzle-piece icon → <b class="text-gold-200">Paimon's Planner</b> →
-								<b class="text-gold-200">Link my account</b>. This page updates when you come back.
-							</li>
-						</ol>
-					</div>
+					{#if hosted}
+						<div class="rounded-xl border border-gold-400/30 bg-gold-400/5 p-4">
+							<p class="font-display text-lg text-gold-200">
+								Signed up with Google, Apple or Facebook?
+							</p>
+							<p class="mt-1">
+								Easiest: give your HoYoverse account a password (steps below), then use the
+								<button
+									class="text-gold-400 underline"
+									onclick={() => ((method = 'password'), reset())}>Email & password</button
+								> tab. Or skip linking: look up your UID at the bottom of this page to see your showcase
+								characters.
+							</p>
+						</div>
+					{:else}
+						<div class="rounded-xl border border-gold-400/30 bg-gold-400/5 p-4">
+							<p class="font-display text-lg text-gold-200">Easiest: the browser helper</p>
+							<p class="mt-1">
+								Log in at hoyolab.com the way you always do (Google works), then click one button.
+								No password needed.
+							</p>
+							<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">
+								Install once (Chrome or Edge)
+							</p>
+							<ol class="mt-1 list-decimal space-y-1.5 pl-5">
+								<li>
+									In the address bar, open <code class="text-gold-200">chrome://extensions</code>
+									(Edge:
+									<code class="text-gold-200">edge://extensions</code>).
+								</li>
+								<li>Turn on <b class="text-gold-200">Developer mode</b>.</li>
+								<li>
+									Click <b class="text-gold-200">Load unpacked</b> and choose this folder:
+									{#if session.meta?.extension_dir}
+										<span class="mt-1 flex items-center gap-2">
+											<code
+												class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-2 py-1 text-xs text-gold-200"
+												>{session.meta.extension_dir}</code
+											>
+											<button
+												class="btn btn-ghost shrink-0 px-3 py-1 text-xs"
+												onclick={() => copyPath(session.meta!.extension_dir!)}
+												>{copiedPath ? 'Copied ✓' : 'Copy'}</button
+											>
+										</span>
+									{:else}
+										<code class="text-gold-200">extension</code> in the Paimon's Planner folder.
+									{/if}
+								</li>
+							</ol>
+							<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">
+								Then, any time
+							</p>
+							<ol class="mt-1 list-decimal space-y-1.5 pl-5">
+								<li>
+									Log in at <a
+										href="https://www.hoyolab.com"
+										target="_blank"
+										rel="noopener"
+										class="text-gold-400 underline">hoyolab.com</a
+									> in the same browser.
+								</li>
+								<li>
+									Click the puzzle-piece icon → <b class="text-gold-200">Paimon's Planner</b> →
+									<b class="text-gold-200">Link my account</b>. This page updates when you come
+									back.
+								</li>
+							</ol>
+						</div>
+					{/if}
 
 					<details class="rounded-xl border border-night-600 bg-night-950/40 p-4">
 						<summary class="cursor-pointer text-night-200">
@@ -456,7 +486,9 @@
 							</button>
 							<p class="text-xs text-night-400">
 								Cookies expire after a while; if syncing stops working, paste fresh ones. They're
-								stored encrypted on this PC only.
+								stored encrypted {hosted
+									? 'on the computer that runs this site'
+									: 'on this PC only'}.
 							</p>
 						</div>
 					</details>

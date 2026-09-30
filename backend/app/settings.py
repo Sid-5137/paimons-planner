@@ -25,6 +25,11 @@ class Settings:
     # Where the app writes its own refreshed game data, and how often it checks (0 = never).
     gamedata_dir: Path = BACKEND_DIR / "var" / "gamedata"
     gamedata_refresh_hours: float = 24
+    # Behind a tunnel or proxy every request arrives from the proxy; this header carries the
+    # visitor's address ("cf-connecting-ip" for Cloudflare, "fly-client-ip" on Fly.io). Set
+    # it only when the app can't be reached except through that proxy.
+    client_ip_header: str = ""
+    max_body_mb: float = 10  # largest request body (uploads) accepted
 
 
 def load_settings() -> Settings:
@@ -45,6 +50,8 @@ def load_settings() -> Settings:
         auto_sync_hours=float(env("PP_AUTO_SYNC_HOURS", "6")),
         gamedata_dir=Path(env("PP_GAMEDATA_DIR", str(BACKEND_DIR / "var" / "gamedata"))),
         gamedata_refresh_hours=float(env("PP_GAMEDATA_REFRESH_HOURS", "24")),
+        client_ip_header=env("PP_CLIENT_IP_HEADER", "").strip().lower(),
+        max_body_mb=float(env("PP_MAX_BODY_MB", "10")),
     )
 
 

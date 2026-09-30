@@ -35,6 +35,8 @@ cd frontend && npm run dev                          # http://localhost:5173
 | Backend lint | `cd backend && uv run ruff check . && uv run ruff format --check .` |
 | Frontend type check | `cd frontend && npm run check` |
 | Frontend tests | `cd frontend && npm test` |
+| Put the friends' site online from this PC | double-click `host.cmd` (see [HOSTING.md](HOSTING.md)) |
+| Read friends' problem reports | `cd backend && uv run python scripts/feedback.py` |
 | Update game data (new patch) | automatic while the app runs (daily); by hand: `cd backend && uv run python scripts/update_gamedata.py` |
 
 ## How it works

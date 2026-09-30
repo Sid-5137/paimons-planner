@@ -45,26 +45,73 @@ function storage(): Storage | null {
 
 let meta: Promise<Meta> | null = null;
 
-/** Hosted mode identifies a browser by a private profile key; local mode needs none. */
+// Hosted mode identifies a browser by a private profile key (local mode needs none). It's
+// kept in localStorage, and in memory too for browsers that block storage.
+let memoryKey: string | null = null;
+let creating: Promise<string> | null = null;
+let checkedLink = false;
+
+/** A private link (`/#key=…`) opened on another device: adopt its key, then tidy the URL. */
+function adoptKeyFromLink(): void {
+	if (checkedLink) return;
+	checkedLink = true;
+	try {
+		const m = /[#&]key=([A-Za-z0-9_-]{16,})/.exec(window.location.hash);
+		if (!m) return;
+		memoryKey = m[1];
+		storage()?.setItem(KEY_STORAGE, m[1]);
+		history.replaceState(null, '', window.location.pathname + window.location.search);
+	} catch {
+		/* not in a browser */
+	}
+}
+
+export function currentProfileKey(): string | null {
+	return memoryKey ?? storage()?.getItem(KEY_STORAGE) ?? null;
+}
+
+async function profileKey(): Promise<string> {
+	const known = currentProfileKey();
+	if (known) return known;
+	// Requests made at the same moment share one new profile.
+	creating ??= fetch('/api/profile', { method: 'POST' })
+		.then(async (res) => {
+			if (!res.ok)
+				throw new ApiError(
+					res.status,
+					'profile',
+					'Could not start your private profile. Try again in a few minutes.'
+				);
+			const key = (await res.json()).key as string;
+			memoryKey = key;
+			storage()?.setItem(KEY_STORAGE, key);
+			return key;
+		})
+		.finally(() => (creating = null));
+	return creating;
+}
+
 async function profileHeaders(): Promise<Record<string, string>> {
 	const m = await getMeta();
 	if (m.mode === 'local') return {};
-	let key = storage()?.getItem(KEY_STORAGE) ?? null;
-	if (!key) {
-		const res = await fetch('/api/profile', { method: 'POST' });
-		key = (await res.json()).key as string;
-		storage()?.setItem(KEY_STORAGE, key);
-	}
-	return { 'X-Profile-Key': key };
+	adoptKeyFromLink();
+	return { 'X-Profile-Key': await profileKey() };
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
 	const headers = { ...(await profileHeaders()), ...(init.headers as Record<string, string>) };
 	let res: Response;
 	try {
 		res = await fetch(path, { ...init, headers });
 	} catch {
 		throw new ApiError(0, 'offline', "Can't reach the Paimon's Planner server. Is it running?");
+	}
+	if (res.status === 401 && retry && headers['X-Profile-Key']) {
+		// The server doesn't know this key (a mistyped private link, or a reset site):
+		// start a fresh profile once instead of failing everywhere.
+		memoryKey = null;
+		storage()?.removeItem(KEY_STORAGE);
+		return request<T>(path, init, false);
 	}
 	if (res.status === 204) return undefined as T;
 	const body = await res.json().catch(() => ({}));
@@ -176,6 +223,8 @@ export const api = {
 			hidden: boolean;
 			cached: boolean;
 		}>(`/api/enka/${uid}`, { method: 'POST' }),
+	feedback: (body: { message: string; page: string; contact: string }) =>
+		request<void>('/api/feedback', json('POST', body)),
 	farming: (uid: string) => request<FarmingPlan>(`/api/accounts/${uid}/farming`),
 	endgame: (uid: string) => request<Endgame>(`/api/accounts/${uid}/endgame`),
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),

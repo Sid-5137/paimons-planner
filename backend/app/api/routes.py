@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from app.api import views
-from app.api.deps import AccountDep, CatalogDep, ProfileDep, SessionDep
+from app.api.deps import AccountDep, CatalogDep, ProfileDep, SessionDep, SettingsDep
 from app.pity.config import DEFAULT_RULES, Track
 from app.pity.engine import Tri
 from app.pity.planner import (
@@ -23,7 +23,7 @@ from app.pity.planner import (
     targeted_worst_case,
 )
 from app.services.imports import import_uigf_file, run_api_import
-from app.settings import REPO_DIR, settings
+from app.settings import REPO_DIR
 from app.sources.common import SourceError
 from app.sources.gacha_log import parse_wish_url
 from app.sources.uigf import export_uigf
@@ -38,16 +38,16 @@ APP_VERSION = "0.1.0"
 
 
 @router.get("/meta")
-def meta(catalog: CatalogDep):
+def meta(catalog: CatalogDep, cfg: SettingsDep):
     latest = max((b.version for b in catalog.banners), default=None, key=_version_key)
     return {
-        "mode": settings.mode,
+        "mode": cfg.mode,
         "app_version": APP_VERSION,
         "game_version": latest,
         "items": len(catalog.items),
         "banners": len(catalog.banners),
         # Local mode: where the browser helper lives, for its install instructions.
-        "extension_dir": str(REPO_DIR / "extension") if settings.mode == "local" else None,
+        "extension_dir": str(REPO_DIR / "extension") if cfg.mode == "local" else None,
     }
 
 
@@ -56,12 +56,12 @@ def _version_key(v: str) -> tuple[int, ...]:
 
 
 @router.post("/profile")
-def create_profile(session: SessionDep):
+def create_profile(session: SessionDep, cfg: SettingsDep):
     """Hosted mode: create a profile and return its private key (shown once)."""
-    if settings.mode == "local":
+    if cfg.mode == "local":
         return {"mode": "local", "key": None}
     _, key = repo.create_keyed_profile(session)
-    return {"mode": settings.mode, "key": key}
+    return {"mode": cfg.mode, "key": key}
 
 
 # --- Imports ----------------------------------------------------------------------------
@@ -309,6 +309,21 @@ def plan(body: PlanRequest):
     }
 
 
+# --- Feedback ---------------------------------------------------------------------------
+
+
+class FeedbackIn(BaseModel):
+    message: str = Field(min_length=3, max_length=2000)
+    page: str = Field(default="", max_length=200)
+    contact: str = Field(default="", max_length=200)
+
+
+@router.post("/feedback", status_code=204)
+def send_feedback(body: FeedbackIn, session: SessionDep, profile: ProfileDep):
+    """ "Report a problem": stored for the site owner (scripts/feedback.py)."""
+    repo.add_feedback(session, profile.id, body.page, body.message.strip(), body.contact.strip())
+
+
 # --- Icons ------------------------------------------------------------------------------
 
 _ICON_RE = re.compile(r"^UI_[A-Za-z0-9_]{1,80}$")
@@ -316,11 +331,11 @@ _ICON_SOURCES = ("https://enka.network/ui/{}.png", "https://gi.yatta.moe/assets/
 
 
 @router.get("/icons/{name}.png")
-async def icon(name: str, request: Request):
+async def icon(name: str, request: Request, cfg: SettingsDep):
     """Serve game icons from a local disk cache, fetching each one at most once."""
     if not _ICON_RE.match(name):
         raise HTTPException(404)
-    cache_dir = settings.db_path.parent / "icons"
+    cache_dir = cfg.db_path.parent / "icons"
     path = cache_dir / f"{name}.png"
     if not path.exists():
         cache_dir.mkdir(parents=True, exist_ok=True)

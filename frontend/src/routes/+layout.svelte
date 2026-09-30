@@ -158,6 +158,11 @@
 			{#if session.meta?.game_version}
 				<span class="ml-1 text-night-400/80">· Game data {session.meta.game_version}</span>
 			{/if}
+			<span class="ml-1">·</span>
+			<a
+				href="/feedback?from={encodeURIComponent(page.url.pathname)}"
+				class="ml-1 text-gold-400 underline">Report a problem</a
+			>
 		</div>
 	</footer>
 </div>

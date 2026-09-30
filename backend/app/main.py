@@ -20,6 +20,7 @@ from app.api.linking import router as linking_router
 from app.api.routes import router
 from app.api.teams import router as teams_router
 from app.gamedata.catalog import Catalog
+from app.hosting import install as install_protection
 from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
 from app.services.gamedata import gamedata_refresh_loop
@@ -62,13 +63,21 @@ def create_app(
             if http is None:
                 await client.aclose()
 
-    app = FastAPI(title="Paimon's Planner", lifespan=lifespan, docs_url="/api/docs")
+    local = cfg.mode == "local"
+    app = FastAPI(
+        title="Paimon's Planner",
+        lifespan=lifespan,
+        docs_url="/api/docs" if local else None,  # no API explorer on the public site
+        openapi_url="/openapi.json" if local else None,
+        redoc_url=None,
+    )
     app.add_middleware(
         CORSMiddleware,
         allow_origins=list(cfg.cors_origins),
         allow_methods=["*"],
         allow_headers=["*"],
     )
+    install_protection(app, cfg)
     app.include_router(router)
     app.include_router(linking_router)
     app.include_router(teams_router)

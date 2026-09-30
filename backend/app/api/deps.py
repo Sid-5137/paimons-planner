@@ -6,7 +6,7 @@ from fastapi import Depends, Header, HTTPException, Request
 from sqlmodel import Session
 
 from app.gamedata.catalog import Catalog
-from app.settings import settings
+from app.settings import Settings
 from app.storage import repository as repo
 from app.storage.db import get_session
 from app.storage.models import Account, Profile
@@ -21,10 +21,17 @@ def get_catalog(request: Request) -> Catalog:
 CatalogDep = Annotated[Catalog, Depends(get_catalog)]
 
 
+def get_settings(request: Request) -> Settings:
+    return request.app.state.settings
+
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
 def get_profile(
-    session: SessionDep, x_profile_key: Annotated[str | None, Header()] = None
+    session: SessionDep, cfg: SettingsDep, x_profile_key: Annotated[str | None, Header()] = None
 ) -> Profile:
-    if settings.mode == "local":
+    if cfg.mode == "local":
         return repo.ensure_local_profile(session)
     if not x_profile_key:
         raise HTTPException(401, "Missing profile key.")

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, ApiError, downloadExport } from '$lib/api';
+	import { api, ApiError, currentProfileKey, downloadExport } from '$lib/api';
 	import { timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
 	import type { GameDataInfo } from '$lib/types';
@@ -8,6 +8,24 @@
 	let message = $state<string | null>(null);
 	let gamedata = $state<GameDataInfo | null>(null);
 	let checking = $state(false);
+	let copied = $state(false);
+
+	const privateLink = $derived.by(() => {
+		if (session.meta?.mode !== 'hosted') return null;
+		const key = currentProfileKey();
+		return key ? `${location.origin}/#key=${key}` : null;
+	});
+
+	async function copyLink() {
+		if (!privateLink) return;
+		try {
+			await navigator.clipboard.writeText(privateLink);
+			copied = true;
+			setTimeout(() => (copied = false), 2000);
+		} catch {
+			message = 'Copy failed; select the link and copy it by hand.';
+		}
+	}
 
 	$effect(() => {
 		api
@@ -66,6 +84,26 @@
 
 {#if message}
 	<div class="panel mt-4 px-5 py-3 text-sm text-gold-200">{message}</div>
+{/if}
+
+{#if privateLink}
+	<section class="panel mt-6 space-y-3 p-6 text-sm text-night-300">
+		<h2 class="text-lg">Your private link</h2>
+		<p>
+			This site has no passwords: your data belongs to this browser. To open it on your phone or
+			another computer (or after clearing this browser), use this link.
+		</p>
+		<div class="flex flex-wrap items-center gap-2">
+			<code
+				class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
+				>{privateLink}</code
+			>
+			<button class="btn btn-ghost" onclick={copyLink}>{copied ? 'Copied ✓' : 'Copy link'}</button>
+		</div>
+		<p class="text-xs text-lost">
+			Treat it like a password: anyone with this link can see and change your data here.
+		</p>
+	</section>
 {/if}
 
 <div class="mt-6 space-y-4">

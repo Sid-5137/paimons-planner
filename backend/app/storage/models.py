@@ -149,3 +149,14 @@ class TrackSetting(SQLModel, table=True):
     history_complete: bool = False
     guarantee: str | None = None  # "yes" | "no"
     radiance: int | None = None
+
+
+class Feedback(SQLModel, table=True):
+    """A "report a problem" message from a visitor (read with scripts/feedback.py)."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: str = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    page: str = ""
+    message: str
+    contact: str = ""
