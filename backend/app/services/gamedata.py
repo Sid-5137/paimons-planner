@@ -51,7 +51,11 @@ def refresh_blocking(
     with factory() as client:
         latest = gen.upstream_meta(client)
         active = generated_dir(data_dir, out_dir)
-        if not force and latest and _meta_of(active) == latest:
+        if (
+            not force
+            and latest
+            and _meta_of(active) == {"_generator": gen.GENERATOR_VERSION, **latest}
+        ):
             return {"status": "current"}
         new = out_dir.with_name(out_dir.name + ".new")
         shutil.rmtree(new, ignore_errors=True)

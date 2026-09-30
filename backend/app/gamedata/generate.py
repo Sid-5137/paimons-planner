@@ -222,6 +222,12 @@ def kit_facts(avatar: dict, promotes: dict[int, dict]) -> dict:
             "skill": skills[1]["Name"] if len(skills) > 1 else None,
             "burst": burst.get("Name"),
         },
+        # Skill ids (Enka reports talent levels by id).
+        "talent_ids": {
+            "normal": skills[0].get("Id") if skills else None,
+            "skill": skills[1].get("Id") if len(skills) > 1 else None,
+            "burst": burst.get("Id"),
+        },
     }
 
 
@@ -622,6 +628,9 @@ UPSTREAM = (
     "Monster",
 )
 META_FILE = "snap_meta.json"
+# Bump when the generated files change shape (new fields), so the app regenerates its own
+# copy and prefers a repo copy made by a newer generator.
+GENERATOR_VERSION = 2
 GENERATED = (
     "items.yaml",
     "banners.yaml",
@@ -692,7 +701,10 @@ def generate(
         "# offset are server-local.\n",
         banners,
     )
-    (out_dir / META_FILE).write_text(json.dumps(meta, indent=1, sort_keys=True), encoding="utf-8")
+    stamped = {"_generator": GENERATOR_VERSION, **meta}
+    (out_dir / META_FILE).write_text(
+        json.dumps(stamped, indent=1, sort_keys=True), encoding="utf-8"
+    )
     problems = check(items, banners, source_dir)
     for problem in problems:
         log.warning("%s", problem)

@@ -9,6 +9,7 @@ server-local time that wish records use.
 from __future__ import annotations
 
 import bisect
+import json
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
@@ -86,13 +87,29 @@ def data_stamp(path: Path) -> str:
     return m.group(1) if m else ""
 
 
+def _freshness(folder: Path) -> tuple[int, str, float]:
+    """(generator version, header date, file time) of a folder's generated files."""
+    items = folder / "items.yaml"
+    try:
+        version = int(
+            json.loads((folder / "snap_meta.json").read_text("utf-8")).get("_generator", 1)
+        )
+    except (OSError, ValueError, AttributeError):
+        version = 1
+    try:
+        mtime = items.stat().st_mtime
+    except OSError:
+        mtime = 0.0
+    return version, data_stamp(items), mtime
+
+
 def generated_dir(data_dir: Path, overlay_dir: Path | None) -> Path:
     """Where to read generated files from: the app's own refresh (overlay) when it's at
-    least as new as the repo's data/, else data/. Always a whole set from one folder."""
+    least as fresh as the repo's data/ (newer generator first, then date, then file time),
+    else data/. Always a whole set from one folder."""
     if overlay_dir is None or not (overlay_dir / "items.yaml").exists():
         return data_dir
-    newer = data_stamp(overlay_dir / "items.yaml") >= data_stamp(data_dir / "items.yaml")
-    return overlay_dir if newer else data_dir
+    return overlay_dir if _freshness(overlay_dir) >= _freshness(data_dir) else data_dir
 
 
 def _read_yaml(path: Path):

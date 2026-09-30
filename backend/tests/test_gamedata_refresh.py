@@ -15,9 +15,11 @@ DATA = Path(__file__).resolve().parents[2] / "data"
 FILES = ("items.yaml", "banners.yaml", "farming.yaml", "endgame.yaml", "artifact_sets.yaml")
 
 
-def copy_generated(to: Path, stamp: str) -> None:
-    """The repo's generated files, re-stamped as if made on `stamp`."""
+def copy_generated(to: Path, stamp: str, meta: dict | None = None) -> None:
+    """The repo's generated files, re-stamped as if made on `stamp` by this generator."""
     to.mkdir(parents=True, exist_ok=True)
+    stamped = {"_generator": gen.GENERATOR_VERSION, **(meta or {})}
+    (to / gen.META_FILE).write_text(json.dumps(stamped), encoding="utf-8")
     for name in FILES:
         text = (DATA / name).read_text(encoding="utf-8")
         first, rest = text.split("\n", 1)
@@ -46,10 +48,32 @@ def test_the_newer_copy_of_generated_files_wins(tmp_path):
     assert data_stamp(DATA / "items.yaml") == Catalog.load(DATA).data_date
 
 
+def test_a_newer_generator_beats_a_newer_date(tmp_path):
+    older_code = tmp_path / "old-generator"
+    copy_generated(older_code, "2099-01-01")
+    (older_code / gen.META_FILE).write_text(json.dumps({"_generator": 1}), encoding="utf-8")
+    assert generated_dir(DATA, older_code) == DATA
+
+
+def test_regenerates_when_the_generator_changed(tmp_path, monkeypatch):
+    out = tmp_path / "gamedata"
+    copy_generated(out, "2099-01-01", {"GachaEvent": "A"})
+    (out / gen.META_FILE).write_text(json.dumps({"_generator": 1, "GachaEvent": "A"}), "utf-8")
+    called = []
+
+    def fake_generate(client, out_dir, source_dir, only=None):
+        called.append(True)
+        copy_generated(out_dir, "2099-01-02", {"GachaEvent": "A"})
+        return {}
+
+    monkeypatch.setattr(gen, "generate", fake_generate)
+    gamedata.refresh_blocking(DATA, out, client_factory=upstream({"GachaEvent": "A"}))
+    assert called
+
+
 def test_nothing_to_do_when_upstream_is_unchanged(tmp_path, monkeypatch):
     out = tmp_path / "gamedata"
-    copy_generated(out, "2099-01-01")
-    (out / gen.META_FILE).write_text(json.dumps({"GachaEvent": "A"}), encoding="utf-8")
+    copy_generated(out, "2099-01-01", {"GachaEvent": "A"})
     monkeypatch.setattr(gen, "generate", lambda *a, **k: pytest.fail("should not regenerate"))
     result = gamedata.refresh_blocking(DATA, out, client_factory=upstream({"GachaEvent": "A"}))
     assert result == {"status": "current"}
@@ -57,12 +81,10 @@ def test_nothing_to_do_when_upstream_is_unchanged(tmp_path, monkeypatch):
 
 def test_a_change_upstream_regenerates_and_swaps_in(tmp_path, monkeypatch):
     out = tmp_path / "gamedata"
-    copy_generated(out, "2099-01-01")
-    (out / gen.META_FILE).write_text(json.dumps({"GachaEvent": "A"}), encoding="utf-8")
+    copy_generated(out, "2099-01-01", {"GachaEvent": "A"})
 
     def fake_generate(client, out_dir, source_dir, only=None):
-        copy_generated(out_dir, "2099-02-02")
-        (out_dir / gen.META_FILE).write_text(json.dumps({"GachaEvent": "B"}), encoding="utf-8")
+        copy_generated(out_dir, "2099-02-02", {"GachaEvent": "B"})
         return {"items": 1, "banners": 1, "problems": []}
 
     monkeypatch.setattr(gen, "generate", fake_generate)
