@@ -1,0 +1,20 @@
+# Endgame rules that aren't in the generated data (data/endgame.yaml). Hand-maintained;
+# re-check every patch.
+#
+# Imaginarium Theater difficulties: acts, the minimum number of characters you must have
+# available, and the level those characters need. Checked 2026-09-30 against the in-game
+# rules as summarised by timesaver.gg ("Imaginarium Theater October 2026") and the
+# Genshin Impact Wiki (Fandom) Imaginarium Theater page.
+# - Opening Characters are provided as trials, so they always count (owning one gives a
+#   20% Max HP/ATK/DEF bonus for the season).
+# - Special Guest Stars count whatever their element, but only if you own them (or borrow
+#   one from a friend as Supporting Cast). They get double the stat bonus.
+theater:
+  difficulties:
+    - { name: Easy, acts: 3, characters: 8, min_level: 60 }
+    - { name: Normal, acts: 6, characters: 12, min_level: 60 }
+    - { name: Hard, acts: 8, characters: 16, min_level: 70 }
+    - { name: Visionary, acts: 10, characters: 22, min_level: 70 }
+    - { name: Lunar, acts: 12, characters: 28, min_level: 70 }
+  opening_bonus: 20% Max HP, ATK and DEF for the season
+  trial_power: 0.8 # trial characters come levelled and geared by the game

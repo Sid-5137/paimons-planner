@@ -20,7 +20,12 @@ from app.storage import repository as repo
 router = APIRouter(prefix="/api")
 
 
-def _member_view(name: str, catalog: Catalog, members: dict[str, Member]) -> dict[str, Any]:
+def _member_view(
+    name: str,
+    catalog: Catalog,
+    members: dict[str, Member],
+    trials: frozenset[str] | set[str] = frozenset(),
+) -> dict[str, Any]:
     item = catalog.items.get(name)
     m = members.get(name)
     return {
@@ -30,14 +35,20 @@ def _member_view(name: str, catalog: Catalog, members: dict[str, Member]) -> dic
         "rarity": m.rarity if m else (item.rarity if item else 4),
         "owned": m.owned if m else False,
         "level": m.level if m and m.level else None,
+        "trial": name in trials,
     }
 
 
-def team_view(r: TeamResult | None, catalog: Catalog, members: dict[str, Member]):
+def team_view(
+    r: TeamResult | None,
+    catalog: Catalog,
+    members: dict[str, Member],
+    trials: frozenset[str] | set[str] = frozenset(),
+):
     if r is None:
         return None
     return {
-        "members": [_member_view(n, catalog, members) for n in r.members],
+        "members": [_member_view(n, catalog, members, trials) for n in r.members],
         "score": r.score,
         "label": r.label,
         "pros": r.pros,

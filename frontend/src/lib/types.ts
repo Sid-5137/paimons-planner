@@ -267,6 +267,7 @@ export interface TeamMemberRef {
 	rarity: number;
 	owned: boolean;
 	level: number | null;
+	trial?: boolean; // a trial character the game lends you (Imaginarium Theater)
 }
 
 export interface TeamView {
@@ -370,4 +371,80 @@ export interface Balances {
 	linked: boolean;
 	primogems: BalanceView;
 	crystals: BalanceView;
+}
+
+export interface EnemyCount {
+	name: string;
+	count: number;
+}
+
+export interface AbyssChamber {
+	chamber: number;
+	enemy_level: number;
+	first_half: EnemyCount[];
+	second_half: EnemyCount[];
+}
+
+export interface AbyssFloor {
+	floor: number;
+	disorders: string[];
+	first_half: string[];
+	second_half: string[];
+	chambers: AbyssChamber[];
+}
+
+export interface AbyssHalf {
+	team: TeamView;
+	fit_bonus: number;
+	fit: string[];
+}
+
+export interface EndgamePeriod {
+	id: number;
+	start: string; // server-local
+	end: string;
+	days_left: number;
+	days_until: number;
+}
+
+export interface AbyssPeriod extends EndgamePeriod {
+	blessing: string | null;
+	blessing_text: string[];
+	floors: AbyssFloor[];
+	plan: { first: AbyssHalf | null; second: AbyssHalf | null; note: string | null };
+}
+
+export interface TheaterPerson extends TeamMemberRef {
+	trial: boolean;
+}
+
+export interface TheaterDifficulty {
+	name: string;
+	acts: number;
+	needed: number;
+	min_level: number;
+	have: number;
+	ok: boolean;
+	level_up: (TeamMemberRef & { level: number })[];
+}
+
+export interface TheaterSeason extends EndgamePeriod {
+	elements: string[];
+	opening: TheaterPerson[];
+	special_guests: TheaterPerson[];
+	difficulties: TheaterDifficulty[];
+	cast_count: number;
+	teams: TeamView[];
+	missing_guests: string[];
+}
+
+export interface Endgame {
+	server_time: string;
+	abyss: { current: AbyssPeriod | null; next: AbyssPeriod | null };
+	theater: {
+		current: TheaterSeason | null;
+		next: TheaterSeason | null;
+		opening_bonus: string | null;
+	};
+	onslaught: (EndgamePeriod & { name: string; team: TeamView | null }) | null;
 }

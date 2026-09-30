@@ -347,6 +347,9 @@ def test_teams_endpoints_respond(linked_client):
     assert r.status_code == 400 and "at least 4" in r.json()["detail"]
     r = c.get(custom, params={"names": ["Furina", "Bennett"]})
     assert r.status_code == 400 and "Bennett" in r.json()["detail"]
+    endgame = c.get(f"/api/accounts/{UID}/endgame")
+    assert endgame.status_code == 200, endgame.text
+    assert set(endgame.json()) >= {"abyss", "theater", "onslaught", "server_time"}
 
 
 def _copy_of(name, element, level):

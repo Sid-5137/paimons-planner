@@ -34,7 +34,7 @@
 				<div
 					class="rounded-xl {highlight.includes(m.name)
 						? 'ring-2 ring-guaranteed'
-						: m.owned
+						: m.owned || m.trial
 							? ''
 							: 'ring-2 ring-gold-400/70'}"
 				>
@@ -47,7 +47,8 @@
 					></span>
 					<span class="line-clamp-1">{m.name}</span>
 				</span>
-				{#if !m.owned}<span class="text-[10px] text-gold-400">not owned</span>
+				{#if m.trial}<span class="text-[10px] text-hydro">trial</span>
+				{:else if !m.owned}<span class="text-[10px] text-gold-400">not owned</span>
 				{:else if m.level}<span class="text-[10px] text-night-400 tabular-nums">Lv {m.level}</span
 					>{/if}
 			</div>

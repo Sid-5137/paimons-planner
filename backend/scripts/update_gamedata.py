@@ -1,10 +1,11 @@
-"""Regenerate data/items.yaml and data/banners.yaml from upstream sources.
+"""Regenerate data/items.yaml, data/banners.yaml and data/endgame.yaml from upstream sources.
 
-Run from backend/:  uv run python scripts/update_gamedata.py
+Run from backend/:  uv run python scripts/update_gamedata.py [--only endgame]
 
 Sources (see docs/research/game-data.md):
 - UIGF item dictionary (name → in-game id): https://api.uigf.org/dict/genshin/en.json
-- Snap.Metadata community fork (MIT): characters, weapons, banner history
+- Snap.Metadata community fork (MIT): characters, weapons, banner history, and the
+  Spiral Abyss / Imaginarium Theater / Stygian Onslaught schedules
   https://github.com/SnapHutaoRemasteringProject/Snap.Metadata
 
 Snap's banner times are all written as UTC+8. In the game only the version-update start
@@ -335,6 +336,112 @@ def apply_patches(banners: list[dict]) -> list[dict]:
     return sorted(by_id.values(), key=lambda b: (b["start"][:19], b["gacha_type"]))
 
 
+# Snap's element enum (the game's ElementType).
+ELEMENTS = {1: "Pyro", 2: "Hydro", 3: "Dendro", 4: "Electro", 5: "Cryo", 7: "Anemo", 8: "Geo"}
+ENDGAME_HISTORY_DAYS = 40  # keep the previous period too, for players finishing it late
+
+
+def _clean(text: str) -> str:
+    return _TAGS.sub("", text).strip()
+
+
+def _names(ids, name_by_id: dict[int, str], where: str) -> list[str]:
+    out = []
+    for i in ids or []:
+        if i in name_by_id:
+            out.append(name_by_id[i])
+        elif i not in TRAVELERS:
+            print(f"  {where}: unknown character id {i}", file=sys.stderr)
+    return out
+
+
+def _monsters(waves: list[dict], monsters: dict[int, dict]) -> list[dict]:
+    counts: dict[str, int] = {}
+    for wave in waves or []:
+        for m in wave.get("Monsters") or []:
+            info = monsters.get(m["Id"]) or {}
+            name = info.get("Name") or info.get("Title")
+            if name:
+                counts[name] = counts.get(name, 0) + int(m.get("Count", 1))
+    return [{"name": n, "count": c} for n, c in counts.items()]
+
+
+def fetch_endgame(client: httpx.Client, name_by_id: dict[int, str]) -> dict:
+    """Current, previous and announced periods of the three endgame modes.
+
+    Times are server-local (the modes reset at 04:00 on each server), except Stygian
+    Onslaught, which follows the version schedule and keeps its offset.
+    """
+    cutoff = datetime.now(UTC) - timedelta(days=ENDGAME_HISTORY_DAYS)
+
+    def recent(rows: list[dict], end_key: str) -> list[dict]:
+        return [r for r in rows if datetime.fromisoformat(r[end_key]) > cutoff]
+
+    theater = [
+        {
+            "id": r["Id"],
+            "start": _time(r["Begin"], keep_offset=False),
+            "end": _time(r["End"], keep_offset=False),
+            "elements": [ELEMENTS[e] for e in r["Elements"] if e in ELEMENTS],
+            "special_guests": _names(r.get("SpecialAvatars"), name_by_id, "theater guests"),
+            "opening": _names(r.get("InitialAvatars"), name_by_id, "theater opening"),
+        }
+        for r in recent(get_json(client, f"{SNAP}/RoleCombatSchedule.json"), "End")
+    ]
+
+    floors = {f["Id"]: f for f in get_json(client, f"{SNAP}/TowerFloor.json")}
+    levels: dict[int, list[dict]] = {}
+    for lv in get_json(client, f"{SNAP}/TowerLevel.json"):
+        levels.setdefault(lv["GroupId"], []).append(lv)
+    monsters = {m["DescribeId"]: m for m in get_json(client, f"{SNAP}/Monster.json")}
+    abyss = []
+    for r in recent(get_json(client, f"{SNAP}/TowerSchedule.json"), "Close"):
+        out_floors = []
+        for fid in r["FloorIds"]:
+            f = floors.get(fid)
+            if f is None:
+                continue
+            chambers = [
+                {
+                    "chamber": lv["Index"],
+                    "enemy_level": lv["MonsterLevel"],
+                    "first_half": _monsters(lv.get("FirstWaves"), monsters),
+                    "second_half": _monsters(lv.get("SecondWaves"), monsters),
+                }
+                for lv in sorted(levels.get(f["LevelGroupId"], []), key=lambda x: x["Index"])
+            ]
+            out_floors.append(
+                {
+                    "floor": f["Index"],
+                    "disorders": [_clean(d) for d in f.get("Descriptions") or []],
+                    "first_half": [_clean(d) for d in f.get("FirstDescriptions") or []],
+                    "second_half": [_clean(d) for d in f.get("SecondDescriptions") or []],
+                    "chambers": chambers,
+                }
+            )
+        abyss.append(
+            {
+                "id": r["Id"],
+                "start": _time(r["Open"], keep_offset=False),
+                "end": _time(r["Close"], keep_offset=False),
+                "blessing": r.get("BuffName"),
+                "blessing_text": [_clean(d) for d in r.get("Descriptions") or []],
+                "floors": sorted(out_floors, key=lambda x: x["floor"]),
+            }
+        )
+
+    onslaught = [
+        {
+            "id": r["Id"],
+            "name": r["Name"],
+            "start": _time(r["Begin"], keep_offset=True),
+            "end": _time(r["End"], keep_offset=True),
+        }
+        for r in recent(get_json(client, f"{SNAP}/HardChallengeSchedule.json"), "End")
+    ]
+    return {"theater": theater, "abyss": abyss, "onslaught": onslaught}
+
+
 def check(items: list[dict], banners: list[dict]) -> list[str]:
     names = {i["name"] for i in items}
     problems = []
@@ -355,9 +462,33 @@ def dump(path: Path, header: str, payload) -> None:
     path.write_text(header + text, encoding="utf-8")
 
 
+def update_endgame(client: httpx.Client, name_by_id: dict[int, str], stamp: str) -> dict:
+    endgame = fetch_endgame(client, name_by_id)
+    note = (
+        f"# GENERATED by backend/scripts/update_gamedata.py on {stamp}. Don't edit by hand.\n"
+        "# Source: Snap.Metadata community fork (MIT). Game data © HoYoverse.\n"
+        "# Times are server-local, except Stygian Onslaught (worldwide, with offset).\n"
+        "# Rules that aren't in the data (character counts per Theater difficulty) live in\n"
+        "# data/endgame_rules.yaml.\n"
+    )
+    dump(DATA / "endgame.yaml", note, endgame)
+    return endgame
+
+
 def main() -> int:
     stamp = datetime.now(UTC).strftime("%Y-%m-%d")
     headers = {"User-Agent": "PaimonsPlanner-gamedata/0.1 (personal wish tracker)"}
+    if sys.argv[1:] == ["--only", "endgame"]:
+        items = yaml.safe_load((DATA / "items.yaml").read_text(encoding="utf-8"))
+        name_by_id = {int(i["id"]): i["name"] for i in items if i["kind"] == "character"}
+        with httpx.Client(headers=headers, follow_redirects=True) as client:
+            e = update_endgame(client, name_by_id, stamp)
+        print(
+            f"Wrote {len(e['theater'])} Theater, {len(e['abyss'])} Abyss and "
+            f"{len(e['onslaught'])} Onslaught periods.",
+            file=sys.stderr,
+        )
+        return 0
     with httpx.Client(headers=headers, follow_redirects=True) as client:
         print("Fetching UIGF dictionary…", file=sys.stderr)
         uigf = get_json(client, UIGF_DICT)
@@ -369,6 +500,8 @@ def main() -> int:
             print(f"  UIGF names not in Snap items: {missing[:10]}", file=sys.stderr)
         print("Fetching banners…", file=sys.stderr)
         banners = apply_patches(fetch_banners(client, name_by_id))
+        print("Fetching endgame schedules…", file=sys.stderr)
+        update_endgame(client, name_by_id, stamp)
 
     items.sort(key=lambda i: (i["kind"], -i["rarity"], i["name"]))
     note = (

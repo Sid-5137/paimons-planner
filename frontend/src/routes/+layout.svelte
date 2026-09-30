@@ -20,6 +20,7 @@
 					{ href: `/u/${uid}`, label: 'Dashboard' },
 					{ href: `/u/${uid}/characters`, label: 'Characters' },
 					{ href: `/u/${uid}/teams`, label: 'Teams' },
+					{ href: `/u/${uid}/endgame`, label: 'Endgame' },
 					{ href: `/u/${uid}/history`, label: 'History' },
 					{ href: `/u/${uid}/planner`, label: 'Planner' },
 					{ href: '/link', label: 'Account' },
@@ -69,7 +70,7 @@
 				>
 			</a>
 
-			<nav class="ml-auto hidden items-center gap-1 md:flex" aria-label="Main">
+			<nav class="ml-auto hidden items-center gap-1 lg:flex" aria-label="Main">
 				{#each links as l (l.href)}
 					<a
 						href={l.href}
@@ -99,7 +100,7 @@
 			{/if}
 
 			<button
-				class="ml-auto rounded-lg p-2 text-gold-200 md:hidden"
+				class="ml-auto rounded-lg p-2 text-gold-200 lg:hidden"
 				aria-label="Menu"
 				aria-expanded={menuOpen}
 				onclick={() => (menuOpen = !menuOpen)}
@@ -111,7 +112,7 @@
 		</div>
 		{#if menuOpen}
 			<nav
-				class="flex flex-col gap-1 border-t border-gold-400/10 px-4 py-3 md:hidden"
+				class="flex flex-col gap-1 border-t border-gold-400/10 px-4 py-3 lg:hidden"
 				aria-label="Main"
 			>
 				{#each links as l (l.href)}

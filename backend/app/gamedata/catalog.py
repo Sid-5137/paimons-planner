@@ -86,6 +86,8 @@ class Catalog:
     profiles: dict[str, Profile] = field(default_factory=dict)
     party_rules: dict[str, list] = field(default_factory=dict)
     support_value: dict[str, int] = field(default_factory=dict)
+    endgame: dict = field(default_factory=dict)  # Abyss / Theater / Onslaught schedules
+    endgame_rules: dict = field(default_factory=dict)  # hand-maintained (Theater difficulties)
 
     def profile_for(self, name: str, element: str) -> Profile:
         """Our curated profile if we have one, else one derived from game-data facts."""
@@ -148,6 +150,8 @@ class Catalog:
             profiles=profiles,
             party_rules=rules,
             support_value=support,
+            endgame=_read_yaml(data_dir / "endgame.yaml") or {},
+            endgame_rules=_read_yaml(data_dir / "endgame_rules.yaml") or {},
         )
 
     @cached_property

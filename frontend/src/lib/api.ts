@@ -5,6 +5,7 @@ import type {
 	WishlistItem,
 	CatalogCharacter,
 	CustomTeams,
+	Endgame,
 	TeamsResponse,
 	WhatIf,
 	LiveStatus,
@@ -147,6 +148,7 @@ export const api = {
 				...around.map((n) => `around=${encodeURIComponent(n)}`)
 			].join('&')}`
 		),
+	endgame: (uid: string) => request<Endgame>(`/api/accounts/${uid}/endgame`),
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),
 	schedule: (uid: string) => request<Schedule>(`/api/accounts/${uid}/schedule`),
 	wishlist: (uid: string) => request<WishlistItem[]>(`/api/accounts/${uid}/wishlist`),
