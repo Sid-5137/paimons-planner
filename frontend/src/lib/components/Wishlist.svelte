@@ -2,7 +2,7 @@
 	import { api, ApiError } from '$lib/api';
 	import { pct, shortDate } from '$lib/format';
 	import ItemIcon from './ItemIcon.svelte';
-	import type { CatalogCharacter, PlanResult, Schedule, WishlistItem } from '$lib/types';
+	import type { CatalogCharacter, PlanResult, Schedule, WhatIf, WishlistItem } from '$lib/types';
 
 	interface Props {
 		uid: string;
@@ -16,6 +16,26 @@
 	let schedule = $state<Schedule | null>(null);
 	let catalog = $state<CatalogCharacter[]>([]);
 	let odds = $state<Record<number, PlanResult>>({});
+	// How each wished-for character would change your best team (null: no roster synced).
+	let fit = $state<Record<string, WhatIf | null>>({});
+
+	$effect(() => {
+		for (const item of items) {
+			if (item.kind !== 'character' || item.name in fit) continue;
+			fit[item.name] = null;
+			api
+				.whatIf(uid, [item.name])
+				.then((w) => (fit[item.name] = w))
+				.catch(() => {});
+		}
+	});
+
+	function fitText(w: WhatIf): string {
+		if (!w.after) return '';
+		if (w.delta > 0)
+			return `Best team +${w.delta}${w.replaces.length ? `, replacing ${w.replaces.join(', ')}` : ''}`;
+		return w.delta === 0 ? "Doesn't change your best team" : 'Weaker than your current best team';
+	}
 	let adding = $state(false);
 	let error = $state<string | null>(null);
 
@@ -196,6 +216,12 @@
 								? ` · ${Math.max(0, Math.floor(item.days_left ?? 0))} days away`
 								: ''}
 						</p>
+						{#if fit[item.name]?.after}
+							{@const w = fit[item.name]!}
+							<p class="mt-1 text-xs {w.delta > 0 ? 'text-guaranteed' : 'text-night-400'}">
+								{fitText(w)}
+							</p>
+						{/if}
 						{#if r}<p class="mt-1 text-xs text-night-300">{advice(r, item)}</p>{/if}
 					</div>
 					{#if r}
