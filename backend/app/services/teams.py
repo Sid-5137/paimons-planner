@@ -21,7 +21,13 @@ def enablers_map(catalog: Catalog) -> dict[str, list[str]]:
 
 
 def to_member(
-    catalog: Catalog, name: str, element: str, rarity: int, power: float, owned: bool
+    catalog: Catalog,
+    name: str,
+    element: str,
+    rarity: int,
+    power: float,
+    owned: bool,
+    level: int = 0,
 ) -> Member:
     item = catalog.items.get(name)
     kit = (item.kit if item else None) or {}
@@ -38,6 +44,7 @@ def to_member(
         team=kit.get("team") or {},
         rules=tuple(catalog.party_rules.get(name, []) or []),
         owned=owned,
+        level=level,
     )
 
 
@@ -52,7 +59,9 @@ def roster_members(
         check = check_build(c, profile, adventure_rank=adventure_rank, talent_names=names)
         checks[c["name"]] = check
         power = power_of(c["level"], check.score if check.grade != "-" else None, check.status)
-        members.append(to_member(catalog, c["name"], c["element"], c["rarity"], power, True))
+        members.append(
+            to_member(catalog, c["name"], c["element"], c["rarity"], power, True, int(c["level"]))
+        )
     return members, checks
 
 

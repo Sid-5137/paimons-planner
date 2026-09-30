@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import TeamBuilder from '$lib/components/TeamBuilder.svelte';
 	import TeamCard from '$lib/components/TeamCard.svelte';
 	import type { Addition, CatalogCharacter, TeamsResponse, WhatIf } from '$lib/types';
 
@@ -92,6 +93,8 @@
 			<p class="mt-2 text-night-300">Level at least four characters to 20+ to get team ideas.</p>
 		{/if}
 	</section>
+
+	{#if data.roster.length}<TeamBuilder {uid} roster={data.roster} />{/if}
 
 	{#if data.current_banner.length}
 		<section class="mt-8">

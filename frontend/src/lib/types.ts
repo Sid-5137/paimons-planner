@@ -266,6 +266,7 @@ export interface TeamMemberRef {
 	element: string | null;
 	rarity: number;
 	owned: boolean;
+	level: number | null;
 }
 
 export interface TeamView {
@@ -289,6 +290,25 @@ export interface TeamsResponse {
 	best_additions: Addition[];
 	current_banner: Addition[];
 	banner_pair: { names: string[]; delta: number; replaces: string[]; after: TeamView } | null;
+	roster: RosterEntry[];
+}
+
+/** An owned character as the team builder sees it. `ready` = levelled and geared enough to use. */
+export interface RosterEntry {
+	name: string;
+	icon: string | null;
+	element: string;
+	rarity: number;
+	level: number;
+	constellation: number;
+	status: 'unbuilt' | 'early' | 'building' | 'built';
+	grade: string;
+	ready: boolean;
+}
+
+export interface CustomTeams {
+	teams: TeamView[];
+	pool_capped: boolean;
 }
 
 export interface WhatIf {

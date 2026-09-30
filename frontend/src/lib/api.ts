@@ -4,6 +4,7 @@ import type {
 	Schedule,
 	WishlistItem,
 	CatalogCharacter,
+	CustomTeams,
 	TeamsResponse,
 	WhatIf,
 	LiveStatus,
@@ -138,6 +139,13 @@ export const api = {
 	whatIf: (uid: string, names: string[]) =>
 		request<WhatIf>(
 			`/api/accounts/${uid}/teams/whatif?${names.map((n) => `names=${encodeURIComponent(n)}`).join('&')}`
+		),
+	customTeams: (uid: string, names: string[], around: string[]) =>
+		request<CustomTeams>(
+			`/api/accounts/${uid}/teams/custom?${[
+				...names.map((n) => `names=${encodeURIComponent(n)}`),
+				...around.map((n) => `around=${encodeURIComponent(n)}`)
+			].join('&')}`
 		),
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),
 	schedule: (uid: string) => request<Schedule>(`/api/accounts/${uid}/schedule`),

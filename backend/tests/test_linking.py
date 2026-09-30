@@ -340,6 +340,63 @@ def test_teams_endpoints_respond(linked_client):
     assert w["after"] is None
     chars = c.get("/api/catalog/characters").json()
     assert any(ch["name"] == "Furina" for ch in chars)
+    assert [r["name"] for r in teams["roster"]] == ["Furina"]
+    assert teams["roster"][0]["level"] == 90 and teams["roster"][0]["ready"]
+    custom = f"/api/accounts/{UID}/teams/custom"
+    r = c.get(custom, params={"names": ["Furina"]})
+    assert r.status_code == 400 and "at least 4" in r.json()["detail"]
+    r = c.get(custom, params={"names": ["Furina", "Bennett"]})
+    assert r.status_code == 400 and "Bennett" in r.json()["detail"]
+
+
+def _copy_of(name, element, level):
+    base = ROSTER[0]
+    weapon = {**base["weapon"], "level": level}
+    artifacts = base["artifacts"] if level > 20 else []
+    return {
+        **base,
+        "name": name,
+        "element": element,
+        "level": level,
+        "weapon": weapon,
+        "artifacts": artifacts,
+    }
+
+
+def test_custom_teams_use_only_the_picked_characters(linked_client, monkeypatch):
+    c = linked_client
+    roster = [
+        ROSTER[0],
+        _copy_of("Bennett", "Pyro", 80),
+        _copy_of("Xiangling", "Pyro", 80),
+        _copy_of("Kaeya", "Cryo", 70),
+        _copy_of("Barbara", "Hydro", 1),
+        _copy_of("Sucrose", "Anemo", 80),
+    ]
+
+    async def big_roster(cookies, uid):
+        return roster
+
+    monkeypatch.setattr(hoyolab, "fetch_roster", big_roster)
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
+    c.post(f"/api/link/{link['id']}/sync")
+
+    listed = {r["name"]: r for r in c.get(f"/api/accounts/{UID}/teams").json()["roster"]}
+    assert not listed["Barbara"]["ready"] and listed["Bennett"]["ready"]
+
+    picked = ["Furina", "Bennett", "Kaeya", "Barbara"]
+    out = c.get(f"/api/accounts/{UID}/teams/custom", params={"names": picked}).json()
+    assert len(out["teams"]) == 1  # exactly one team from four picks, even with unbuilt Barbara
+    team = out["teams"][0]
+    assert {m["name"] for m in team["members"]} == set(picked)
+    assert {m["name"]: m["level"] for m in team["members"]}["Barbara"] == 1
+    assert "Barbara is only level 1." in team["cons"]
+
+    out = c.get(
+        f"/api/accounts/{UID}/teams/custom", params={"names": list(listed), "around": ["Kaeya"]}
+    ).json()
+    assert out["teams"] and all("Kaeya" in {m["name"] for m in t["members"]} for t in out["teams"])
 
 
 def test_schedule_and_wishlist(linked_client):

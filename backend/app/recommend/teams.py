@@ -59,6 +59,7 @@ class Member:
     team: dict[str, Any] = field(default_factory=dict, hash=False, compare=False)
     rules: tuple[dict[str, Any], ...] = field(default=(), hash=False, compare=False)
     owned: bool = True
+    level: int = 0  # 0 when unknown (a character you don't own yet)
 
 
 @dataclass
@@ -99,6 +100,10 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
     best_support = max(others, key=lambda m: m.support * m.power)
     if best_support.support >= 7 and best_support.power >= 0.5:
         pros.append(f"{best_support.name} gives the team a big boost.")
+
+    for m in members:
+        if m.owned and 0 < m.level < 40:
+            cons.append(f"{m.name} is only level {m.level}.")
 
     on_field = [m for m in members if m.role == "dps"]
     if len(on_field) >= 2:
@@ -250,12 +255,19 @@ def candidate_pool(members: list[Member], limit: int = 14) -> list[Member]:
 
 
 def best_teams(
-    members: list[Member], enablers: dict[str, list[str]], k: int = 5
+    members: list[Member],
+    enablers: dict[str, list[str]],
+    k: int = 5,
+    must: tuple[Member, ...] = (),
+    pool_limit: int = 14,
 ) -> list[TeamResult]:
-    pool = candidate_pool(members)
-    if len(pool) < 4:
+    """The `k` best varied teams from `members`; every team includes all of `must`."""
+    fixed = {m.name for m in must}
+    pool = [m for m in candidate_pool(members, pool_limit) if m.name not in fixed]
+    need = 4 - len(must)
+    if need < 0 or len(pool) < need:
         return []
-    results = [score_team(team, enablers) for team in combinations(pool, 4)]
+    results = [score_team((*must, *rest), enablers) for rest in combinations(pool, need)]
     results.sort(key=lambda r: -r.score)
     picked: list[TeamResult] = []
     for r in results:
@@ -271,17 +283,12 @@ def what_if(
     members: list[Member], candidates: list[Member], enablers: dict[str, list[str]]
 ) -> dict[str, Any]:
     """Best team now vs. the best team that includes all `candidates` (1 or 2 characters)."""
-    names = {c.name for c in candidates}
-    pool = [m for m in candidate_pool(members) if m.name not in names]
     before = best_teams(members, enablers, k=1)
     base = before[0] if before else None
-    need = 4 - len(candidates)
-    if len(pool) < need:
+    with_them = best_teams(members, enablers, k=1, must=tuple(candidates))
+    if not with_them:
         return {"before": base, "after": None, "delta": 0, "replaced": []}
-    after = max(
-        (score_team((*candidates, *rest), enablers) for rest in combinations(pool, need)),
-        key=lambda r: r.score,
-    )
+    after = with_them[0]
     delta = after.score - (base.score if base else 0)
     replaced = [n for n in (base.members if base else ()) if n not in after.members]
     return {"before": base, "after": after, "delta": delta, "replaced": replaced}

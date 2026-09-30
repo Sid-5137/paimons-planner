@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -28,6 +29,7 @@ def _member_view(name: str, catalog: Catalog, members: dict[str, Member]) -> dic
         "element": m.element if m else (item.element if item else None),
         "rarity": m.rarity if m else (item.rarity if item else 4),
         "owned": m.owned if m else False,
+        "level": m.level if m and m.level else None,
     }
 
 
@@ -61,13 +63,37 @@ def _load(session, account, catalog: Catalog):
     if snapshot is None:
         raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
     roster = json.loads(snapshot.data)
-    members, _ = roster_members(catalog, roster, account.adventure_rank)
-    return snapshot, members
+    members, checks = roster_members(catalog, roster, account.adventure_rank)
+    return snapshot, members, roster, checks
+
+
+def _roster_view(catalog: Catalog, roster, members: list[Member], checks) -> list[dict[str, Any]]:
+    """Owned characters with level and build grade; `ready` = levelled and geared enough to use."""
+    power = {m.name: m.power for m in members}
+    out = []
+    for c in roster:
+        check = checks[c["name"]]
+        item = catalog.items.get(c["name"])
+        out.append(
+            {
+                "name": c["name"],
+                "icon": item.icon if item else None,
+                "element": c["element"],
+                "rarity": c["rarity"],
+                "level": c["level"],
+                "constellation": c["constellation"],
+                "status": check.status,
+                "grade": check.grade,
+                "ready": check.status in ("building", "built") and power[c["name"]] > 0,
+            }
+        )
+    out.sort(key=lambda r: (-r["level"], -r["rarity"], r["name"]))
+    return out
 
 
 @router.get("/accounts/{uid}/teams")
 def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request: Request):
-    snapshot, members = _load(session, account, catalog)
+    snapshot, members, roster, checks = _load(session, account, catalog)
     cache: dict = request.app.state.__dict__.setdefault("teams_cache", {})
     key = (account.id, str(snapshot.fetched_at))
     if key in cache:
@@ -126,6 +152,7 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
         "best_additions": best,
         "current_banner": banner,
         "banner_pair": pair,
+        "roster": _roster_view(catalog, roster, members, checks),
     }
     cache.clear()  # one roster at a time is plenty
     cache[key] = result
@@ -139,7 +166,7 @@ def teams_what_if(
     catalog: CatalogDep,
     names: Annotated[list[str], Query(max_length=2)],
 ):
-    _, members = _load(session, account, catalog)
+    _, members, _, _ = _load(session, account, catalog)
     by_name = {m.name: m for m in members}
     cands = []
     for n in names[:2]:
@@ -154,6 +181,39 @@ def teams_what_if(
         "after": team_view(w["after"], catalog, everyone),
         "delta": w["delta"],
         "replaces": w["replaced"],
+    }
+
+
+CUSTOM_POOL_LIMIT = 18  # C(18, 4) = 3060 teams to score: instant
+UNBUILT_POWER = 0.02  # an unbuilt character you picked yourself can fill a slot, but ranks last
+
+
+@router.get("/accounts/{uid}/teams/custom")
+def teams_custom(
+    account: AccountDep,
+    session: SessionDep,
+    catalog: CatalogDep,
+    names: Annotated[list[str], Query(max_length=200)],
+    around: Annotated[list[str], Query(max_length=3)] = [],  # noqa: B006 (FastAPI query default)
+):
+    """Best teams using only the characters you picked, optionally built around 1-3 of them."""
+    _, members, _, _ = _load(session, account, catalog)
+    by_name = {m.name: m for m in members}
+    unknown = [n for n in [*names, *around] if n not in by_name]
+    if unknown:
+        raise HTTPException(400, f"Not in your synced characters: {', '.join(unknown[:3])}.")
+    picked = [
+        m if m.power > 0 else replace(m, power=UNBUILT_POWER)
+        for m in (by_name[n] for n in dict.fromkeys([*names, *around]))
+    ]
+    if len(picked) < 4:
+        raise HTTPException(400, "Pick at least 4 characters.")
+    must = tuple(m for m in picked if m.name in set(around))
+    top = best_teams(picked, enablers_map(catalog), k=3, must=must, pool_limit=CUSTOM_POOL_LIMIT)
+    everyone = {m.name: m for m in picked}
+    return {
+        "teams": [team_view(t, catalog, everyone) for t in top],
+        "pool_capped": len(picked) - len(must) > CUSTOM_POOL_LIMIT,
     }
 
 

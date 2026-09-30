@@ -47,7 +47,9 @@
 					></span>
 					<span class="line-clamp-1">{m.name}</span>
 				</span>
-				{#if !m.owned}<span class="text-[10px] text-gold-400">not owned</span>{/if}
+				{#if !m.owned}<span class="text-[10px] text-gold-400">not owned</span>
+				{:else if m.level}<span class="text-[10px] text-night-400 tabular-nums">Lv {m.level}</span
+					>{/if}
 			</div>
 		{/each}
 	</div>

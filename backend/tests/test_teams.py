@@ -104,3 +104,19 @@ def test_best_teams_are_varied_and_what_if_pair_beats_single():
     pair = what_if(roster, [vody, vesna], ENABLERS)
     assert pair["after"].score > alone["after"].score
     assert set(pair["after"].members) >= {"Vesna", "Vodyanitsa"}
+
+
+def test_best_teams_can_be_built_around_chosen_characters():
+    roster = [DILUC, XIANGLING, BARBARA, SUCROSE, KAEYA, m("Lisa", "Electro"), m("Amber", "Pyro")]
+    teams = best_teams(roster, ENABLERS, k=3, must=(KAEYA, BARBARA))
+    assert teams and all({"Kaeya", "Barbara"} <= set(t.members) for t in teams)
+    assert best_teams(roster[:3], ENABLERS, must=(DILUC,)) == []  # not enough for 4
+
+
+def test_low_level_characters_are_called_out():
+    iansan = m("Iansan", "Electro", "sub_dps", power=0.2, level=20)
+    r = score_team((DILUC, XIANGLING, BARBARA, iansan), {})
+    assert "Iansan is only level 20." in r.cons
+    assert not any(
+        "only level" in c for c in score_team((DILUC, XIANGLING, BARBARA, KAEYA), {}).cons
+    )
