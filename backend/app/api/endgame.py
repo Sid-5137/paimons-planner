@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
-from app.api.teams import _load, _member_view, team_view
+from app.api.teams import _load, _member_view, remember, team_view
 from app.api.views import server_now
 from app.gamedata.catalog import Catalog, _parse_time
 from app.gamedata.regions import utc_offset
@@ -170,6 +170,5 @@ def endgame(account: AccountDep, session: SessionDep, catalog: CatalogDep, reque
         if onslaught_now
         else None,
     }
-    cache.clear()
-    cache[key] = result
+    remember(cache, key, result)
     return result

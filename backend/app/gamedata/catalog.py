@@ -225,6 +225,18 @@ class Catalog:
         )
 
     @cached_property
+    def icon_names(self) -> frozenset[str]:
+        """Every icon the app shows: items, the Travelers, and each artifact set's 5 pieces.
+        The icon proxy fetches only these, so visitors can't make it download anything else."""
+        names = {n for i in self.items.values() for n in (i.icon, i.side_icon) if n}
+        names |= {n for pair in TRAVELER_ICONS.values() for n in pair}
+        for s in self.artifact_sets:
+            base = (s.get("icon") or "").rsplit("_", 1)[0]
+            if base:
+                names |= {f"{base}_{n}" for n in range(1, 6)}
+        return frozenset(names)
+
+    @cached_property
     def by_id(self) -> dict[str, Item]:
         return {i.id: i for i in self.items.values() if i.id}
 

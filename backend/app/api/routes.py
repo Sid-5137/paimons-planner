@@ -331,12 +331,15 @@ _ICON_SOURCES = ("https://enka.network/ui/{}.png", "https://gi.yatta.moe/assets/
 
 
 @router.get("/icons/{name}.png")
-async def icon(name: str, request: Request, cfg: SettingsDep):
-    """Serve game icons from a local disk cache, fetching each one at most once."""
+async def icon(name: str, request: Request, cfg: SettingsDep, catalog: CatalogDep):
+    """Serve game icons from a local disk cache, fetching each one at most once (and only
+    icons the game data knows, so the cache can't be filled with arbitrary downloads)."""
     if not _ICON_RE.match(name):
         raise HTTPException(404)
     cache_dir = cfg.db_path.parent / "icons"
     path = cache_dir / f"{name}.png"
+    if not path.exists() and name not in catalog.icon_names:
+        raise HTTPException(404)
     if not path.exists():
         cache_dir.mkdir(parents=True, exist_ok=True)
         http = request.app.state.http

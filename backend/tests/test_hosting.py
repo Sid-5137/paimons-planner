@@ -126,3 +126,11 @@ def test_rate_limiter_window_slides():
 def test_local_mode_is_not_rate_limited(client):
     for _ in range(15):
         assert client.post("/api/profile").status_code == 200
+
+
+def test_icon_proxy_only_fetches_icons_the_game_data_knows(client, fake):
+    assert client.get("/api/icons/UI_Not_A_Real_Icon.png").status_code == 404
+    assert client.get("/api/icons/..%2Fsecrets.png").status_code == 404
+    assert fake.enka_calls == 0  # refused without downloading anything
+    client.get("/api/icons/UI_AvatarIcon_Diluc.png")  # known: the proxy tries upstream
+    assert fake.enka_calls == 1

@@ -64,6 +64,15 @@ def team_view(
     }
 
 
+CACHE_SIZE = 64  # accounts whose results stay computed (the oldest is dropped first)
+
+
+def remember(cache: dict, key, value) -> None:
+    cache[key] = value
+    while len(cache) > CACHE_SIZE:
+        cache.pop(next(iter(cache)))
+
+
 def _current_banner_names(catalog: Catalog, region: str | None) -> list[str]:
     game = catalog.for_region(utc_offset(region))
     now = server_now(region)
@@ -156,6 +165,7 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
     by_name = {m.name: m for m in members}
     owned = set(by_name)
     top = best_teams(members, enablers, k=5)
+    base = top[0] if top else None  # the current best team, worked out once
 
     banner_names = _current_banner_names(catalog, account.region)
     pool = [
@@ -168,7 +178,7 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
         cand = candidate(catalog, name, account.adventure_rank)
         if cand is None:
             continue
-        w = what_if(members, [cand], enablers)
+        w = what_if(members, [cand], enablers, before=base)
         if w["after"] is None:
             continue
         additions.append(
@@ -188,7 +198,7 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
     fresh = [n for n in banner_names if n not in owned]
     if len(fresh) >= 2:
         cands = [candidate(catalog, n, account.adventure_rank) for n in fresh[:2]]
-        w = what_if(members, [c for c in cands if c], enablers)
+        w = what_if(members, [c for c in cands if c], enablers, before=base)
         if w["after"] is not None:
             pair = {
                 "names": fresh[:2],
@@ -208,8 +218,7 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
         "banner_pair": pair,
         "roster": _roster_view(catalog, roster, members, checks),
     }
-    cache.clear()  # one roster at a time is plenty
-    cache[key] = result
+    remember(cache, key, result)
     return result
 
 

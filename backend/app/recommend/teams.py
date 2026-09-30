@@ -293,12 +293,23 @@ def best_teams(
     return picked
 
 
+_UNSET: Any = object()
+
+
 def what_if(
-    members: list[Member], candidates: list[Member], enablers: dict[str, list[str]]
+    members: list[Member],
+    candidates: list[Member],
+    enablers: dict[str, list[str]],
+    before: TeamResult | None = _UNSET,
 ) -> dict[str, Any]:
-    """Best team now vs. the best team that includes all `candidates` (1 or 2 characters)."""
-    before = best_teams(members, enablers, k=1)
-    base = before[0] if before else None
+    """Best team now vs. the best team that includes all `candidates` (1 or 2 characters).
+
+    Pass `before` (the current best team, or None) when asking about many candidates, so
+    it's worked out once."""
+    if before is _UNSET:
+        found = best_teams(members, enablers, k=1)
+        before = found[0] if found else None
+    base = before
     with_them = best_teams(members, enablers, k=1, must=tuple(candidates))
     if not with_them:
         return {"before": base, "after": None, "delta": 0, "replaced": []}
