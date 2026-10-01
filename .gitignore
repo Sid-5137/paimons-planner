@@ -35,3 +35,6 @@ Thumbs.db
 
 # Packaged browser helper (extension/tools/package.py)
 dist/
+
+# This PC's AWS connection for Claude Code (project-only; names a local AWS profile)
+.mcp.json
