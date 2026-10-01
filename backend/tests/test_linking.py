@@ -625,3 +625,24 @@ def test_app_login_email_check_by_header():
     )
     result = asyncio.run(hoyolab.app_login(_FakeAppClient(reply), "a@b.c", "pw", device_id="d"))
     assert type(result).__name__ == "ActionTicket"
+
+
+def test_login_reuses_the_profiles_device(fake_auth):
+    client = fake_auth([AppLoginResult(**LOGIN_COOKIES), AppLoginResult(**LOGIN_COOKIES)])
+    flows = hoyolab.LoginFlows()
+    run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
+    run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
+    assert [c[1] for c in client.calls if c[0] == "login"] == ["dev-1", "dev-1"]
+
+
+def test_profile_keeps_one_login_device(client):
+    from sqlmodel import Session
+
+    from app.storage import repository as repo
+    from app.storage.db import get_engine
+
+    with Session(get_engine()) as s:
+        profile = repo.ensure_local_profile(s)
+        ids = iter(["first", "second"])
+        assert repo.login_device_id(s, profile, lambda: next(ids)) == "first"
+        assert repo.login_device_id(s, profile, lambda: next(ids)) == "first"

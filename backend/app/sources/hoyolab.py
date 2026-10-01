@@ -72,20 +72,21 @@ class LoginFlow:
     ticket: ActionTicket | None = None
 
 
+def new_device_id() -> str:
+    return genshin.Client.generate_app_device_id()
+
+
 class LoginFlows:
     """In-progress logins. Holds only HoYoverse's challenge state, never the password."""
 
     def __init__(self) -> None:
         self._flows: dict[str, LoginFlow] = {}
 
-    def get_or_create(self, flow_id: str | None) -> LoginFlow:
+    def get_or_create(self, flow_id: str | None, device_id: str | None = None) -> LoginFlow:
         self._expire()
         if flow_id and flow_id in self._flows:
             return self._flows[flow_id]
-        flow = LoginFlow(
-            id=secrets.token_urlsafe(12),
-            device_id=genshin.Client.generate_app_device_id(),
-        )
+        flow = LoginFlow(id=secrets.token_urlsafe(12), device_id=device_id or new_device_id())
         self._flows[flow.id] = flow
         return flow
 
@@ -233,8 +234,9 @@ async def login_step(
     flow_id: str | None = None,
     captcha: dict[str, Any] | None = None,
     email_code: str | None = None,
+    device_id: str | None = None,
 ) -> LoginStep:
-    flow = flows.get_or_create(flow_id)
+    flow = flows.get_or_create(flow_id, device_id)
     client = make_client()
     try:
         if flow.stage == "email_code":

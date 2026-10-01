@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import logging
 import re
 import zipfile
 from typing import Any
@@ -24,6 +25,7 @@ from app.storage import repository as repo
 from app.storage.db import get_engine
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger(__name__)
 
 
 def _error(exc: SourceError, status: int = 400) -> JSONResponse:
@@ -39,7 +41,9 @@ class LoginRequest(BaseModel):
 
 
 @router.post("/link/login")
-async def link_login(body: LoginRequest, request: Request, profile: ProfileDep):
+async def link_login(
+    body: LoginRequest, request: Request, session: SessionDep, profile: ProfileDep
+):
     box = request.app.state.secret_box
     try:
         linking.require_box(box)
@@ -50,11 +54,14 @@ async def link_login(body: LoginRequest, request: Request, profile: ProfileDep):
             flow_id=body.flow_id,
             captcha=body.captcha,
             email_code=body.email_code,
+            device_id=repo.login_device_id(session, profile, hoyolab.new_device_id),
         )
+        log.info("Login step: %s", step.status)
         if step.status != "linked":
             return {"status": step.status, "flow_id": step.flow_id, "captcha": step.captcha}
         link = await linking.finish_link(get_engine(), box, profile.id, "password", step.cookies)
     except SourceError as exc:
+        log.info("Login step failed: %s", exc.code)
         return _error(exc)
     return {"status": "linked", "link": link}
 

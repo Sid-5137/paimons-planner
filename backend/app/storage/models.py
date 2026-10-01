@@ -17,6 +17,9 @@ class Profile(SQLModel, table=True):
     id: str = Field(primary_key=True)
     key_hash: str | None = Field(default=None, index=True)  # hosted mode only
     created_at: datetime = Field(default_factory=utcnow)
+    # The "device" this profile logs in to HoYoverse from. Reusing it means HoYoverse asks
+    # for an email code once, not on every attempt.
+    hoyo_device_id: str | None = None
 
 
 class Account(SQLModel, table=True):

@@ -59,6 +59,16 @@ def create_keyed_profile(s: Session) -> tuple[Profile, str]:
     return profile, key
 
 
+def login_device_id(s: Session, profile: Profile, new_id) -> str:
+    """This profile's HoYoverse login device id, created (with `new_id()`) on first use."""
+    if not profile.hoyo_device_id:
+        profile.hoyo_device_id = new_id()
+        s.add(profile)
+        s.commit()
+        s.refresh(profile)
+    return profile.hoyo_device_id
+
+
 def profile_by_key(s: Session, key: str) -> Profile | None:
     return s.exec(select(Profile).where(Profile.key_hash == hash_key(key))).first()
 
