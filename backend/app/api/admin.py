@@ -49,13 +49,24 @@ def overview(_: OwnerDep, request: Request, session: SessionDep, cfg: SettingsDe
     ).all():
         sources.setdefault(account_id, set()).add(source)
 
+    def label(profile_id: str) -> str:
+        """How a person is shown: the username they chose, never an in-game name. Everyone is
+        asked for one at setup; until then a neutral tag from their (random) profile id."""
+        p = profiles.get(profile_id)
+        if p and p.username:
+            return p.username
+        if profile_id == repo.LOCAL_PROFILE_ID:
+            return "You (admin)"
+        return f"Visitor {profile_id[:4]}"
+
     people: dict[str, dict] = {}
 
     def person(profile_id: str) -> dict:
         if profile_id not in people:
             p = profiles.get(profile_id)
             people[profile_id] = {
-                "name": p.username if p else None,
+                "name": label(profile_id),
+                "named": bool(p and p.username),
                 "yours": profile_id == repo.LOCAL_PROFILE_ID,
                 "joined": utc(p.created_at) if p else None,
                 "delete_after": utc(p.delete_after) if p else None,
@@ -79,17 +90,13 @@ def overview(_: OwnerDep, request: Request, session: SessionDep, cfg: SettingsDe
                 "last_error": link.last_error,
             }
         )
+    # Anyone who chose a name is listed even before adding data. The admin's own profile only
+    # appears when it holds data (on a server it's just the console's identity).
     for p in profiles.values():
-        if p.username or p.id == repo.LOCAL_PROFILE_ID:
+        if p.username and p.id != repo.LOCAL_PROFILE_ID:
             person(p.id)
     for row in people.values():
         row["data_from"] = sorted(row["data_from"])
-
-    def who(profile_id: str) -> str:
-        if profile_id == repo.LOCAL_PROFILE_ID:
-            return "You"
-        p = profiles.get(profile_id)
-        return (p.username if p else None) or "No name yet"
 
     runs = session.exec(select(ImportRun).order_by(ImportRun.started_at.desc()).limit(25)).all()
     local = profiles.get(repo.LOCAL_PROFILE_ID)
@@ -114,7 +121,7 @@ def overview(_: OwnerDep, request: Request, session: SessionDep, cfg: SettingsDe
         "people": sorted(people.values(), key=lambda r: (not r["yours"], r["joined"] or "")),
         "runs": [
             {
-                "who": who(r.profile_id),
+                "who": label(r.profile_id),
                 "source": r.source,
                 "status": r.status,
                 "added": r.added,
@@ -125,7 +132,7 @@ def overview(_: OwnerDep, request: Request, session: SessionDep, cfg: SettingsDe
         ],
         "feedback": [
             {
-                "who": who(f.profile_id),
+                "who": label(f.profile_id),
                 "at": utc(f.created_at),
                 "page": f.page,
                 "message": f.message,

@@ -5,6 +5,23 @@
 	import Icon, { type IconName } from '$lib/components/Icon.svelte';
 	import type { AdminOverview } from '$lib/types';
 
+	type Tab = 'overview' | 'people' | 'activity' | 'system';
+	const TABS: { key: Tab; label: string; icon: IconName }[] = [
+		{ key: 'overview', label: 'Overview', icon: 'home' },
+		{ key: 'people', label: 'People', icon: 'users' },
+		{ key: 'activity', label: 'Activity', icon: 'clock' },
+		{ key: 'system', label: 'System', icon: 'database' }
+	];
+	function readTab(): Tab {
+		const h = typeof location !== 'undefined' ? location.hash.slice(1) : '';
+		return (TABS.some((t) => t.key === h) ? h : 'overview') as Tab;
+	}
+	let tab = $state<Tab>(readTab());
+	function show(next: Tab) {
+		tab = next;
+		history.replaceState(history.state, '', `#${next}`);
+	}
+
 	let data = $state<AdminOverview | null>(null);
 	let error = $state<string | null>(null);
 	let message = $state<string | null>(null);
@@ -19,7 +36,7 @@
 			data = await api.admin();
 			error = null;
 		} catch (e) {
-			error = e instanceof ApiError ? e.message : 'Could not load the admin page.';
+			error = e instanceof ApiError ? e.message : 'Could not load the admin console.';
 		}
 	}
 
@@ -27,6 +44,7 @@
 		if (owner) load();
 	});
 
+	const siteHost = $derived(data?.site.public_url?.replace(/^https:\/\//, '') ?? null);
 	const phoneLink = $derived(
 		data?.site.public_url && phoneKey ? `${data.site.public_url}/#key=${phoneKey}` : null
 	);
@@ -66,7 +84,7 @@
 			await api.removePhoneLink();
 			phoneKey = null;
 			await session.refresh();
-			return 'Phone link turned off. Anyone who had it can no longer open your data.';
+			return 'Phone link turned off. Anyone who had it can no longer open that data.';
 		});
 	const backup = () =>
 		act('backup', async () => {
@@ -87,6 +105,9 @@
 		if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
 		return `${(n / 1024 / 1024).toFixed(1)} MB`;
 	}
+	function hoursSince(iso: string | null): number {
+		return iso ? (Date.now() - new Date(iso).getTime()) / 3_600_000 : Infinity;
+	}
 
 	const SOURCE: Record<string, string> = {
 		hoyolab: 'HoYoLAB',
@@ -97,9 +118,14 @@
 		auto: 'Auto-sync',
 		link: 'Sync'
 	};
-	// What each table holds, in plain words.
+	const METHOD: Record<string, string> = {
+		password: 'email login',
+		helper: 'browser helper',
+		cookies: 'cookies'
+	};
 	const TABLES: Record<string, string> = {
-		profile: 'Browsers / people (yours is "local")',
+		profile: 'People and browsers',
+		profilekey: 'Extra device keys',
 		account: 'Game UIDs',
 		wish: 'Wish records',
 		hoyolablink: 'Linked logins (encrypted)',
@@ -114,305 +140,493 @@
 		feedback: 'Problem reports'
 	};
 
+	type Health = 'good' | 'stale' | 'error' | 'none';
+	type Person = AdminOverview['people'][number];
+	function health(p: Person): Health {
+		if (!p.logins.length) return 'none';
+		if (p.logins.some((l) => l.last_error)) return 'error';
+		const limit = 2 * (data?.site.auto_sync_hours || 6);
+		return p.logins.every((l) => hoursSince(l.last_sync_at) <= limit) ? 'good' : 'stale';
+	}
+	const DOT: Record<Health, string> = {
+		good: 'bg-guaranteed',
+		stale: 'bg-gold-400',
+		error: 'bg-lost',
+		none: 'bg-night-600'
+	};
+	const HEALTH_LABEL: Record<Health, string> = {
+		good: 'Syncing normally',
+		stale: 'Sync is behind',
+		error: 'Sync failing',
+		none: 'Not linked'
+	};
+
+	// What deserves a look, most urgent first.
+	type Item = { tone: 'bad' | 'warn' | 'info'; text: string; to?: Tab };
+	const attention = $derived.by<Item[]>(() => {
+		if (!data) return [];
+		const items: Item[] = [];
+		for (const p of data.people) {
+			for (const l of p.logins) {
+				if (l.last_error)
+					items.push({ tone: 'bad', text: `${p.name}: ${l.last_error}`, to: 'people' });
+			}
+			if (health(p) === 'stale') {
+				const last = p.logins.map((l) => l.last_sync_at ?? '').sort()[0] || null;
+				items.push({ tone: 'warn', text: `${p.name}: last synced ${timeAgo(last)}`, to: 'people' });
+			}
+			if (p.delete_after) {
+				const on = new Date(p.delete_after).toLocaleDateString();
+				items.push({
+					tone: 'warn',
+					text: `${p.name} asked to delete their account (on ${on})`,
+					to: 'people'
+				});
+			}
+		}
+		const unnamed = data.people.filter((p) => !p.named && !p.yours).length;
+		if (unnamed) {
+			items.push({
+				tone: 'info',
+				text: `${unnamed} ${unnamed === 1 ? 'person hasn’t' : 'people haven’t'} chosen a username yet (they’re asked on their next visit)`,
+				to: 'people'
+			});
+		}
+		if (data.feedback.length) {
+			const n = data.feedback.length;
+			items.push({
+				tone: 'info',
+				text: `${n} problem ${n === 1 ? 'report' : 'reports'}`,
+				to: 'activity'
+			});
+		}
+		if (!data.site.public_url) {
+			items.push({ tone: 'warn', text: 'The public link is offline', to: 'system' });
+		}
+		return items;
+	});
+
 	const stats = $derived<{ icon: IconName; label: string; value: number }[]>(
 		data
 			? [
 					{ icon: 'users', label: 'People', value: data.counts.people },
-					{ icon: 'database', label: 'Game accounts', value: data.counts.game_accounts },
 					{ icon: 'link', label: 'Linked logins', value: data.counts.linked },
+					{ icon: 'database', label: 'Game accounts', value: data.counts.game_accounts },
 					{ icon: 'star', label: 'Wishes stored', value: data.counts.wishes }
 				]
 			: []
 	);
 </script>
 
-<svelte:head><title>Admin · Paimon's Planner</title></svelte:head>
+<svelte:head><title>Admin console · Paimon's Planner</title></svelte:head>
 
-<p class="eyebrow">Only you can see this</p>
-<h1 class="page-title mt-1.5">Admin</h1>
-
-{#if session.loaded && !owner}
-	<div class="panel mt-6 p-6 text-sm text-night-300">
-		The admin page only opens on the computer that runs the planner, at
-		<code class="text-gold-200">http://localhost:8000</code>.
-	</div>
-{:else if error}
-	<div class="panel mt-6 p-6 text-lost">{error}</div>
-{:else if !data}
-	<div class="mt-6 grid gap-3 sm:grid-cols-4">
-		{#each [0, 1, 2, 3] as i (i)}<div class="skeleton h-24"></div>{/each}
-	</div>
-{:else}
-	<p class="page-sub">
-		v{data.site.app_version} · running since {new Date(data.site.started_at).toLocaleString()}
-	</p>
-
-	{#if message}
-		<div class="panel mt-4 px-5 py-3 text-sm text-gold-200">{message}</div>
-	{/if}
-
-	<section class="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-		{#each stats as s (s.label)}
-			<div class="panel flex items-center gap-3 p-4">
-				<span class="grid h-10 w-10 place-items-center rounded-xl bg-gold-400/10 text-gold-300">
-					<Icon name={s.icon} size={19} />
-				</span>
-				<div>
-					<p class="font-display text-2xl leading-none font-semibold text-night-100 tabular-nums">
-						{s.value.toLocaleString()}
-					</p>
-					<p class="mt-1 text-xs text-night-400">{s.label}</p>
-				</div>
-			</div>
-		{/each}
-	</section>
-
-	<section class="mt-4 grid gap-4 lg:grid-cols-3">
-		<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
-			<div class="flex items-center gap-2.5">
-				<Icon name="globe" size={18} class="text-gold-300" />
-				<h2 class="text-base">Public link</h2>
-				<span
-					class="chip ml-auto {data.site.public_url
-						? 'bg-guaranteed/10 text-guaranteed'
-						: 'bg-white/[0.05] text-night-400'}">{data.site.public_url ? 'Online' : 'Offline'}</span
-				>
-			</div>
-			{#if data.site.public_url}
-				<div class="flex items-center gap-2">
-					<code
-						class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
-						>{data.site.public_url}</code
-					>
-					<button class="btn btn-ghost px-3" onclick={() => copy(data!.site.public_url)}>
-						<Icon name={copied === data.site.public_url ? 'check' : 'copy'} size={16} />
-					</button>
-				</div>
-				<p class="text-xs text-night-400">Share this link with friends.</p>
-			{:else}
-				<p>Start <b>host.cmd</b> to give others a link. You keep using this address.</p>
-			{/if}
-		</div>
-
-		<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
-			<div class="flex items-center gap-2.5">
-				<Icon name="phone" size={18} class="text-gold-300" />
-				<h2 class="text-base">Your phone</h2>
-				{#if data.site.phone_link}<span class="chip ml-auto bg-guaranteed/10 text-guaranteed"
-						>On</span
-					>{/if}
-			</div>
-			{#if phoneLink}
-				<div class="flex items-center gap-2">
-					<code
-						class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
-						>{phoneLink}</code
-					>
-					<button class="btn btn-ghost px-3" onclick={() => copy(phoneLink)}>
-						<Icon name={copied === phoneLink ? 'check' : 'copy'} size={16} />
-					</button>
-				</div>
-				<p class="text-xs text-lost">
-					Like a password: anyone with it can see and change your data.
-				</p>
-			{:else if data.site.public_url}
-				<p>A private link that opens your own data through the public link.</p>
-			{:else}
-				<p>Works while the public link is online.</p>
-			{/if}
-			<div class="mt-auto flex flex-wrap gap-2">
-				{#if data.site.public_url && !phoneLink}
-					<button class="btn btn-gold" disabled={busy === 'phone'} onclick={makePhoneLink}>
-						{data.site.phone_link ? 'Make a new link' : 'Make my phone link'}
-					</button>
-				{/if}
-				{#if data.site.phone_link}
-					<button class="btn btn-ghost" disabled={busy === 'phone'} onclick={removePhoneLink}
-						>Turn off</button
-					>
-				{/if}
-			</div>
-		</div>
-
-		<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
-			<div class="flex items-center gap-2.5">
-				<Icon name="refresh" size={18} class="text-gold-300" />
-				<h2 class="text-base">Game data</h2>
-			</div>
-			<p>
-				From {data.site.game_data_date ?? 'an unknown date'}. Checked daily while the app runs;
-				linked accounts sync every {data.site.auto_sync_hours} hours.
-			</p>
-			<button
-				class="btn btn-ghost mt-auto self-start"
-				disabled={busy === 'gamedata'}
-				onclick={checkGamedata}
+<div class="relative z-10 min-h-screen">
+	<header class="sticky top-0 z-20 border-b border-white/[0.07] bg-night-950/90 backdrop-blur-md">
+		<div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 pt-3 sm:px-6">
+			<span
+				class="grid h-9 w-9 place-items-center rounded-xl border border-[#8b7cf6]/40 bg-[#8b7cf6]/15 text-[#b9adff]"
 			>
-				{busy === 'gamedata' ? 'Checking… (up to a minute)' : 'Check for updates'}
-			</button>
-		</div>
-	</section>
-
-	<section class="panel mt-6 overflow-hidden">
-		<div class="flex flex-wrap items-baseline justify-between gap-3 px-5 pt-5">
-			<div>
-				<h2 class="text-lg">People</h2>
-				<p class="text-xs text-night-400">
-					By the username they chose. In-game names and UIDs stay private.
+				<Icon name="shield" size={19} />
+			</span>
+			<div class="min-w-0">
+				<p class="font-display text-base leading-tight font-semibold text-night-100">
+					Admin console
 				</p>
+				<p class="text-xs text-night-400">Paimon's Planner · only you can open this</p>
 			</div>
-			{#if data.counts.visitors_without_data}
-				<span class="text-xs text-night-400"
-					>+{data.counts.visitors_without_data} visitors who haven't added anything</span
-				>
-			{/if}
-		</div>
-		<div class="mt-3 overflow-x-auto">
-			<table class="w-full min-w-[640px] text-left text-sm">
-				<thead class="text-[11px] tracking-[0.08em] text-night-400 uppercase">
-					<tr class="border-b border-white/[0.06]">
-						<th class="px-5 py-2 font-semibold">Username</th>
-						<th class="px-3 py-2 font-semibold">Game accounts</th>
-						<th class="px-3 py-2 font-semibold">Wishes</th>
-						<th class="px-3 py-2 font-semibold">Login</th>
-						<th class="px-5 py-2 font-semibold">Joined</th>
-					</tr>
-				</thead>
-				<tbody>
-					{#each data.people as person, i (i)}
-						<tr class="border-b border-white/[0.04] last:border-0">
-							<td class="px-5 py-3">
-								<p class="font-medium text-night-100">
-									{person.name ?? 'No name yet'}
-									{#if person.yours}<span class="chip ml-1 bg-gold-400/15 text-gold-300">You</span
-										>{/if}
-								</p>
-								{#if person.delete_after}
-									<p class="text-xs text-lost">
-										Deleting {new Date(person.delete_after).toLocaleDateString()}
-									</p>
-								{:else if person.data_from.length}
-									<p class="text-xs text-night-400">
-										{person.data_from.map((d) => SOURCE[d] ?? d).join(', ')}
-									</p>
-								{/if}
-							</td>
-							<td class="px-3 py-3 text-night-200 tabular-nums">{person.game_accounts}</td>
-							<td class="px-3 py-3 text-night-200 tabular-nums">{person.wishes.toLocaleString()}</td
-							>
-							<td class="px-3 py-3 text-xs">
-								{#each person.logins as login, k (k)}
-									<p class="text-night-200">
-										Linked ({login.method}) · synced {timeAgo(login.last_sync_at)}
-									</p>
-									{#if login.last_error}<p class="text-lost">{login.last_error}</p>{/if}
-								{:else}
-									<span class="text-night-400">Not linked</span>
-								{/each}
-							</td>
-							<td class="px-5 py-3 text-xs text-night-400">{timeAgo(person.joined)}</td>
-						</tr>
-					{/each}
-				</tbody>
-			</table>
-		</div>
-	</section>
-
-	<section class="mt-6 grid gap-4 lg:grid-cols-2">
-		<div class="panel p-5">
-			<div class="flex items-baseline justify-between gap-3">
-				<h2 class="text-lg">Problem reports</h2>
-				<span class="text-xs text-night-400">{data.feedback.length}</span>
-			</div>
-			{#if data.feedback.length}
-				<ul class="mt-3 space-y-2">
-					{#each data.feedback as f, i (i)}
-						<li class="well p-3 text-sm">
-							<p class="whitespace-pre-line text-night-100">{f.message}</p>
-							<p class="mt-1 text-xs text-night-400">
-								{f.who} · {timeAgo(f.at)}{f.page ? ` · on ${f.page}` : ''}{f.contact
-									? ` · contact: ${f.contact}`
-									: ''}
-							</p>
-						</li>
-					{/each}
-				</ul>
-			{:else}
-				<p class="mt-3 text-sm text-night-400">No reports yet.</p>
-			{/if}
-		</div>
-
-		<div class="panel p-5">
-			<h2 class="text-lg">Recent imports and syncs</h2>
-			<ul class="mt-3 space-y-1.5 text-sm">
-				{#each data.runs as r, i (i)}
-					<li class="flex items-start gap-2">
-						<span
-							class="mt-1.5 h-2 w-2 shrink-0 rounded-full {r.status === 'done'
-								? 'bg-guaranteed'
-								: r.status === 'error'
-									? 'bg-lost'
-									: 'bg-gold-400'}"
+			<div class="ml-auto flex flex-wrap items-center gap-2">
+				{#if data}
+					<span
+						class="chip {siteHost
+							? 'bg-guaranteed/10 text-guaranteed'
+							: 'bg-white/[0.05] text-night-400'}"
+					>
+						<span class="h-1.5 w-1.5 rounded-full {siteHost ? 'bg-guaranteed' : 'bg-night-400'}"
 						></span>
-						<div class="min-w-0 flex-1">
-							<p class="text-night-200">
-								{r.who} · {SOURCE[r.source] ?? r.source} ·
-								<span class="text-night-400"
-									>{r.status === 'done' ? `+${r.added} wishes` : r.status}</span
-								>
-							</p>
-							{#if r.error}<p class="text-xs text-lost">{r.error}</p>{/if}
-						</div>
-						<span class="shrink-0 text-xs text-night-400">{timeAgo(r.started_at)}</span>
-					</li>
-				{:else}
-					<li class="text-night-400">Nothing yet.</li>
-				{/each}
-			</ul>
-		</div>
-	</section>
-
-	<section class="panel mt-6 p-5">
-		<div class="flex flex-wrap items-start justify-between gap-3">
-			<div>
-				<h2 class="text-lg">Database</h2>
-				<p class="mt-1 text-sm text-night-400">
-					{data.database.engine} · {bytes(data.database.bytes)} · {data.database.journal.toUpperCase()}
-					journal
-				</p>
+						{siteHost ?? 'Public link offline'}
+					</span>
+				{/if}
+				<a
+					href={data?.site.public_url ?? '/'}
+					target={data?.site.public_url ? '_blank' : undefined}
+					rel="noopener"
+					class="btn btn-ghost px-3 py-1.5 text-xs"
+				>
+					Open the site <Icon name="chevronRight" size={14} />
+				</a>
 			</div>
-			<button class="btn btn-ghost" disabled={busy === 'backup'} onclick={backup}>
-				<Icon name="download" size={16} />
-				{busy === 'backup' ? 'Backing up…' : 'Back up now'}
-			</button>
 		</div>
-		<code class="mt-3 block truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
-			>{data.database.path}</code
-		>
-		<div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-			{#each data.database.tables as t (t.name)}
-				<div class="well flex items-center justify-between gap-3 px-3 py-2 text-sm">
-					<div class="min-w-0">
-						<p class="font-mono text-xs text-night-200">{t.name}</p>
-						<p class="truncate text-xs text-night-400">{TABLES[t.name] ?? ''}</p>
-					</div>
-					<span class="font-semibold text-night-100 tabular-nums">{t.rows.toLocaleString()}</span>
-				</div>
+		<nav class="mx-auto mt-3 flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6" aria-label="Admin">
+			{#each TABS as t (t.key)}
+				<button
+					class="flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-sm font-medium transition {tab ===
+					t.key
+						? 'border-[#8b7cf6] text-night-100'
+						: 'border-transparent text-night-400 hover:text-night-200'}"
+					aria-current={tab === t.key ? 'page' : undefined}
+					onclick={() => show(t.key)}
+				>
+					<Icon name={t.icon} size={16} />
+					{t.label}
+					{#if t.key === 'overview' && attention.some((a) => a.tone !== 'info')}
+						<span class="h-1.5 w-1.5 rounded-full bg-lost"></span>
+					{/if}
+				</button>
 			{/each}
-		</div>
-		<h3 class="mt-5 text-sm">Backups</h3>
-		<p class="text-xs text-night-400">{data.database.backups_dir}</p>
-		{#if data.database.backups.length}
-			<ul class="mt-2 space-y-1 text-xs">
-				{#each data.database.backups as b (b.file)}
-					<li class="flex justify-between gap-3 text-night-300">
-						<span class="truncate font-mono">{b.file}</span>
-						<span class="shrink-0 text-night-400">{bytes(b.bytes)} · {timeAgo(b.at)}</span>
-					</li>
-				{/each}
-			</ul>
+		</nav>
+	</header>
+
+	<main class="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-6">
+		{#if session.loaded && !owner}
+			<div class="panel p-6 text-sm text-night-300">
+				The admin console only opens on the computer that runs the planner (for the cloud server,
+				double-click <b>admin.cmd</b>).
+			</div>
+		{:else if error}
+			<div class="panel p-6 text-lost">{error}</div>
+		{:else if !data}
+			<div class="grid gap-3 sm:grid-cols-4">
+				{#each [0, 1, 2, 3] as i (i)}<div class="skeleton h-24"></div>{/each}
+			</div>
 		{:else}
-			<p class="mt-2 text-xs text-night-400">None yet.</p>
+			{#if message}
+				<div class="panel mb-4 px-5 py-3 text-sm text-night-100">{message}</div>
+			{/if}
+
+			{#if tab === 'overview'}
+				<section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+					{#each stats as s (s.label)}
+						<div class="panel p-4">
+							<div class="flex items-center gap-2 text-xs font-medium text-night-400">
+								<Icon name={s.icon} size={15} class="text-[#b9adff]" />
+								{s.label}
+							</div>
+							<p
+								class="mt-2 font-display text-3xl leading-none font-semibold text-night-100 tabular-nums"
+							>
+								{s.value.toLocaleString()}
+							</p>
+						</div>
+					{/each}
+				</section>
+
+				<section class="mt-4 grid gap-4 lg:grid-cols-3">
+					<div class="panel p-5 lg:col-span-2">
+						<h2 class="text-base">Needs attention</h2>
+						{#if attention.length}
+							<ul class="mt-3 space-y-2">
+								{#each attention as item, i (i)}
+									<li>
+										<button
+											class="well flex w-full items-start gap-3 px-3 py-2.5 text-left text-sm transition hover:border-white/15"
+											onclick={() => item.to && show(item.to)}
+										>
+											<span
+												class="mt-1.5 h-2 w-2 shrink-0 rounded-full {item.tone === 'bad'
+													? 'bg-lost'
+													: item.tone === 'warn'
+														? 'bg-gold-400'
+														: 'bg-[#8b7cf6]'}"
+											></span>
+											<span class="flex-1 text-night-200">{item.text}</span>
+											<Icon name="chevronRight" size={16} class="mt-0.5 text-night-400" />
+										</button>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="mt-3 flex items-center gap-2 text-sm text-guaranteed">
+								<Icon name="check" size={16} /> All good: no sync errors, nothing pending.
+							</p>
+						{/if}
+					</div>
+
+					<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
+						<h2 class="text-base">Server</h2>
+						<dl class="space-y-2">
+							<div class="flex justify-between gap-3">
+								<dt class="text-night-400">Running since</dt>
+								<dd class="text-right text-night-200">{timeAgo(data.site.started_at)}</dd>
+							</div>
+							<div class="flex justify-between gap-3">
+								<dt class="text-night-400">Version</dt>
+								<dd class="text-night-200">v{data.site.app_version}</dd>
+							</div>
+							<div class="flex justify-between gap-3">
+								<dt class="text-night-400">Game data</dt>
+								<dd class="text-night-200">{data.site.game_data_date ?? 'unknown'}</dd>
+							</div>
+							<div class="flex justify-between gap-3">
+								<dt class="text-night-400">Auto-sync</dt>
+								<dd class="text-night-200">every {data.site.auto_sync_hours} h</dd>
+							</div>
+							<div class="flex justify-between gap-3">
+								<dt class="text-night-400">Database</dt>
+								<dd class="text-night-200">{bytes(data.database.bytes)}</dd>
+							</div>
+						</dl>
+						{#if data.site.public_url}
+							<div class="mt-auto flex items-center gap-2">
+								<code
+									class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
+									>{data.site.public_url}</code
+								>
+								<button
+									class="btn btn-ghost px-3"
+									onclick={() => copy(data!.site.public_url)}
+									aria-label="Copy the public link"
+								>
+									<Icon name={copied === data.site.public_url ? 'check' : 'copy'} size={16} />
+								</button>
+							</div>
+						{/if}
+					</div>
+				</section>
+			{:else if tab === 'people'}
+				<div class="flex flex-wrap items-baseline justify-between gap-2">
+					<p class="text-sm text-night-400">
+						People appear by the username they chose; in-game names and UIDs stay private.
+					</p>
+					{#if data.counts.visitors_without_data}
+						<p class="text-xs text-night-400">
+							+{data.counts.visitors_without_data} visitors who only looked around
+						</p>
+					{/if}
+				</div>
+				{#if data.people.length}
+					<section class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+						{#each data.people as p, i (i)}
+							{@const h = health(p)}
+							<article class="panel flex flex-col gap-3 p-4">
+								<div class="flex items-center gap-3">
+									<span
+										class="grid h-10 w-10 shrink-0 place-items-center rounded-full font-display font-semibold {p.named
+											? 'bg-linear-to-br from-[#b9adff] to-[#6d5fd6] text-[#120f24]'
+											: 'border border-dashed border-white/20 text-night-400'}"
+									>
+										{p.named ? p.name.slice(0, 1).toUpperCase() : '?'}
+									</span>
+									<div class="min-w-0 flex-1">
+										<p class="truncate font-medium text-night-100">
+											{p.name}
+											{#if p.yours}<span class="chip ml-1 bg-gold-400/15 text-gold-300">You</span
+												>{/if}
+										</p>
+										<p class="text-xs text-night-400">joined {timeAgo(p.joined)}</p>
+									</div>
+									<span class="flex items-center gap-1.5 text-[11px] text-night-400">
+										<span class="h-2.5 w-2.5 rounded-full {DOT[h]}"></span>
+										<span class="hidden sm:inline">{HEALTH_LABEL[h]}</span>
+									</span>
+								</div>
+								<div class="grid grid-cols-2 gap-2 text-center">
+									<div class="well py-2">
+										<p class="font-display text-lg font-semibold text-night-100 tabular-nums">
+											{p.game_accounts}
+										</p>
+										<p class="text-[11px] text-night-400">game accounts</p>
+									</div>
+									<div class="well py-2">
+										<p class="font-display text-lg font-semibold text-night-100 tabular-nums">
+											{p.wishes.toLocaleString()}
+										</p>
+										<p class="text-[11px] text-night-400">wishes</p>
+									</div>
+								</div>
+								<div class="space-y-1 text-xs">
+									{#each p.logins as l, k (k)}
+										<p class="text-night-300">
+											Linked by {METHOD[l.method] ?? l.method} · synced {timeAgo(l.last_sync_at)}
+										</p>
+										{#if l.last_error}<p class="text-lost">{l.last_error}</p>{/if}
+									{:else}
+										<p class="text-night-400">
+											Not linked{p.data_from.length
+												? ` · data from ${p.data_from.map((d) => SOURCE[d] ?? d).join(', ')}`
+												: ''}
+										</p>
+									{/each}
+									{#if p.delete_after}
+										<p class="chip bg-lost/10 text-lost">
+											Deleting on {new Date(p.delete_after).toLocaleDateString()}
+										</p>
+									{/if}
+								</div>
+							</article>
+						{/each}
+					</section>
+				{:else}
+					<div class="panel mt-4 p-6 text-sm text-night-400">Nobody has joined yet.</div>
+				{/if}
+			{:else if tab === 'activity'}
+				<section class="grid gap-4 lg:grid-cols-2">
+					<div class="panel p-5">
+						<div class="flex items-baseline justify-between gap-3">
+							<h2 class="text-base">Problem reports</h2>
+							<span class="text-xs text-night-400">{data.feedback.length}</span>
+						</div>
+						{#if data.feedback.length}
+							<ul class="mt-3 space-y-2">
+								{#each data.feedback as f, i (i)}
+									<li class="well p-3 text-sm">
+										<p class="whitespace-pre-line text-night-100">{f.message}</p>
+										<p class="mt-1 text-xs text-night-400">
+											{f.who} · {timeAgo(f.at)}{f.page ? ` · on ${f.page}` : ''}{f.contact
+												? ` · contact: ${f.contact}`
+												: ''}
+										</p>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="mt-3 text-sm text-night-400">No reports yet.</p>
+						{/if}
+					</div>
+					<div class="panel p-5">
+						<h2 class="text-base">Imports and syncs</h2>
+						<ul class="mt-3 space-y-2 text-sm">
+							{#each data.runs as r, i (i)}
+								<li class="flex items-start gap-2.5">
+									<span
+										class="mt-1.5 h-2 w-2 shrink-0 rounded-full {r.status === 'done'
+											? 'bg-guaranteed'
+											: r.status === 'error'
+												? 'bg-lost'
+												: 'bg-gold-400'}"
+									></span>
+									<div class="min-w-0 flex-1">
+										<p class="text-night-200">
+											<b class="font-medium text-night-100">{r.who}</b> · {SOURCE[r.source] ??
+												r.source}
+											<span class="text-night-400"
+												>· {r.status === 'done' ? `+${r.added} wishes` : r.status}</span
+											>
+										</p>
+										{#if r.error}<p class="text-xs text-lost">{r.error}</p>{/if}
+									</div>
+									<span class="shrink-0 text-xs text-night-400">{timeAgo(r.started_at)}</span>
+								</li>
+							{:else}
+								<li class="text-night-400">Nothing yet.</li>
+							{/each}
+						</ul>
+					</div>
+				</section>
+			{:else}
+				<section class="grid gap-4 lg:grid-cols-2">
+					<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
+						<div class="flex items-center gap-2.5">
+							<Icon name="refresh" size={18} class="text-[#b9adff]" />
+							<h2 class="text-base">Game data</h2>
+						</div>
+						<p>
+							From {data.site.game_data_date ?? 'an unknown date'}. Checked daily while the app
+							runs.
+						</p>
+						<button
+							class="btn btn-ghost self-start"
+							disabled={busy === 'gamedata'}
+							onclick={checkGamedata}
+						>
+							{busy === 'gamedata' ? 'Checking… (up to a minute)' : 'Check for updates'}
+						</button>
+					</div>
+
+					<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
+						<div class="flex items-center gap-2.5">
+							<Icon name="phone" size={18} class="text-[#b9adff]" />
+							<h2 class="text-base">Phone link to the admin's own data</h2>
+							{#if data.site.phone_link}<span class="chip ml-auto bg-guaranteed/10 text-guaranteed"
+									>On</span
+								>{/if}
+						</div>
+						{#if phoneLink}
+							<div class="flex items-center gap-2">
+								<code
+									class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
+									>{phoneLink}</code
+								>
+								<button
+									class="btn btn-ghost px-3"
+									onclick={() => copy(phoneLink)}
+									aria-label="Copy"
+								>
+									<Icon name={copied === phoneLink ? 'check' : 'copy'} size={16} />
+								</button>
+							</div>
+							<p class="text-xs text-lost">
+								Like a password: anyone with it can see and change that data.
+							</p>
+						{:else}
+							<p>
+								Only needed for data kept in the admin profile itself (your PC's planner). On the
+								server, just use the public site like everyone else.
+							</p>
+						{/if}
+						<div class="flex flex-wrap gap-2">
+							{#if data.site.public_url && !phoneLink}
+								<button class="btn btn-ghost" disabled={busy === 'phone'} onclick={makePhoneLink}>
+									{data.site.phone_link ? 'Make a new link' : 'Make a phone link'}
+								</button>
+							{/if}
+							{#if data.site.phone_link}
+								<button class="btn btn-ghost" disabled={busy === 'phone'} onclick={removePhoneLink}
+									>Turn off</button
+								>
+							{/if}
+						</div>
+					</div>
+
+					<div class="panel p-5 lg:col-span-2">
+						<div class="flex flex-wrap items-start justify-between gap-3">
+							<div>
+								<h2 class="text-base">Database</h2>
+								<p class="mt-1 text-sm text-night-400">
+									{data.database.engine} · {bytes(data.database.bytes)} · {data.database.journal.toUpperCase()}
+									journal
+								</p>
+							</div>
+							<button class="btn btn-ghost" disabled={busy === 'backup'} onclick={backup}>
+								<Icon name="download" size={16} />
+								{busy === 'backup' ? 'Backing up…' : 'Back up now'}
+							</button>
+						</div>
+						<code
+							class="mt-3 block truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
+							>{data.database.path}</code
+						>
+						<div class="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+							{#each data.database.tables as t (t.name)}
+								<div class="well flex items-center justify-between gap-3 px-3 py-2 text-sm">
+									<div class="min-w-0">
+										<p class="font-mono text-xs text-night-200">{t.name}</p>
+										<p class="truncate text-xs text-night-400">{TABLES[t.name] ?? ''}</p>
+									</div>
+									<span class="font-semibold text-night-100 tabular-nums"
+										>{t.rows.toLocaleString()}</span
+									>
+								</div>
+							{/each}
+						</div>
+						<h3 class="mt-5 text-sm">Backups</h3>
+						<p class="text-xs text-night-400">
+							{data.database.backups_dir} · daily at 04:00 on the server, 14 days kept
+						</p>
+						{#if data.database.backups.length}
+							<ul class="mt-2 space-y-1 text-xs">
+								{#each data.database.backups as b (b.file)}
+									<li class="flex justify-between gap-3 text-night-300">
+										<span class="truncate font-mono">{b.file}</span>
+										<span class="shrink-0 text-night-400">{bytes(b.bytes)} · {timeAgo(b.at)}</span>
+									</li>
+								{/each}
+							</ul>
+						{:else}
+							<p class="mt-2 text-xs text-night-400">None yet.</p>
+						{/if}
+					</div>
+				</section>
+			{/if}
 		{/if}
-	</section>
-{/if}
+	</main>
+</div>

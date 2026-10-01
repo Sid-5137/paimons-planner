@@ -574,7 +574,9 @@ export interface AdminOverview {
 		wishes: number;
 	};
 	people: {
-		name: string | null;
+		/** The username, or a neutral "Visitor ab12" tag until they choose one. */
+		name: string;
+		named: boolean;
 		yours: boolean;
 		joined: string | null;
 		delete_after: string | null;

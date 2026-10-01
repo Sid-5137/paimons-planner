@@ -151,6 +151,17 @@ def test_admin_shows_usernames_not_game_names(site):
     public.put("/api/profile", json={"username": "Paimon fan"}, headers=me)
     public.post("/api/link/cookies", json={"cookies": COOKIES}, headers=me)
     admin = owner.get("/api/admin")
-    names = [p["name"] for p in admin.json()["people"] if not p["yours"]]
-    assert names == ["Paimon fan"]
+    assert [p["name"] for p in admin.json()["people"]] == ["Paimon fan"]  # no empty admin row
     assert "SecretName" not in admin.text and "700000009" not in admin.text
+    assert "No name yet" not in admin.text
+
+
+def test_admin_tags_people_who_have_not_chosen_a_name(site, fake):
+    owner, public = site
+    from test_enka import SHOWCASE
+
+    fake.enka["700000011"] = (200, SHOWCASE)
+    me = new_visitor(public)
+    public.post("/api/enka/700000011", headers=me)
+    person = owner.get("/api/admin").json()["people"][0]
+    assert person["name"].startswith("Visitor ") and person["named"] is False

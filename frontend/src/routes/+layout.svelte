@@ -121,16 +121,20 @@
 		session.profile = await api.cancelDeletion();
 	}
 
-	// Account setup: everyone picks a username once they have something here.
+	// The admin console has its own screen, without the planner's navigation.
+	const adminConsole = $derived(
+		page.url.pathname === '/admin' || page.url.pathname.startsWith('/admin/')
+	);
+
+	// Account setup: everyone chooses a username (required) once they have something here.
 	let nameDraft = $state('');
 	let nameError = $state<string | null>(null);
-	let nameLater = $state(false);
 	const askName = $derived(
 		session.loaded &&
 			!!session.profile &&
 			!session.profile.username &&
 			session.accounts.length > 0 &&
-			!nameLater &&
+			!adminConsole &&
 			page.url.pathname !== '/helper-privacy'
 	);
 	async function saveName(e: Event) {
@@ -212,241 +216,245 @@
 	{/if}
 {/snippet}
 
-<div class="aurora" aria-hidden="true"></div>
+{#if adminConsole}
+	<div class="aurora" aria-hidden="true"></div>
+	{@render children()}
+{:else}
+	<div class="aurora" aria-hidden="true"></div>
 
-<!-- Desktop: sidebar -->
-<aside
-	class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-6 border-r border-white/[0.06] bg-night-950/70 px-4 py-5 lg:flex"
->
-	<div class="px-1">{@render logo('logo-side')}</div>
-	{@render accountCard(false)}
-	<nav class="flex flex-col gap-0.5" aria-label="Main">
-		{#each primary as l (l.href)}
-			{@const on = active(l.href)}
-			<a
-				href={l.href}
-				class="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition {on
-					? 'bg-white/[0.06] text-night-100'
-					: 'text-night-300 hover:bg-white/[0.03] hover:text-night-100'}"
-				aria-current={on ? 'page' : undefined}
-			>
-				{#if on}
-					<span class="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-gold-400"></span>
-				{/if}
-				<Icon
-					name={l.icon}
-					size={19}
-					class={on ? 'text-gold-300' : 'text-night-400 group-hover:text-night-200'}
-				/>
-				{l.label}
-			</a>
-		{/each}
-	</nav>
-	<div class="mt-auto flex flex-col gap-0.5">
-		{#each secondary as l (l.href)}
-			{@const on = active(l.href)}
-			<a
-				href={l.href}
-				class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition {on
-					? 'bg-white/[0.06] text-night-100'
-					: 'text-night-300 hover:bg-white/[0.03] hover:text-night-100'}"
-				aria-current={on ? 'page' : undefined}
-			>
-				<Icon name={l.icon} size={19} class={on ? 'text-gold-300' : 'text-night-400'} />
-				{l.label}
-			</a>
-		{/each}
-		<a
-			href={feedbackHref}
-			class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-night-300 transition hover:bg-white/[0.03] hover:text-night-100"
-		>
-			<Icon name="message" size={19} class="text-night-400" />
-			Report a problem
-		</a>
-		{#if signedIn}
-			<button
-				class="flex items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-night-300 transition hover:bg-white/[0.03] hover:text-night-100"
-				onclick={() => (session.askLogout = true)}
-			>
-				<Icon name="logout" size={19} class="text-night-400" />
-				Log out
-			</button>
-		{/if}
-		{#if session.meta?.game_version}
-			<p class="mt-3 px-3 text-[11px] text-night-400/80">
-				Game data {session.meta.game_version} · v{session.meta.app_version}
-			</p>
-		{/if}
-	</div>
-</aside>
-
-<div class="relative z-10 flex min-h-screen flex-col lg:pl-64">
-	<!-- Phones and tablets: top bar -->
-	<header
-		class="sticky top-0 z-20 flex items-center gap-3 border-b border-white/[0.06] bg-night-900/85 px-4 py-2.5 backdrop-blur-md lg:hidden"
+	<!-- Desktop: sidebar -->
+	<aside
+		class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-6 border-r border-white/[0.06] bg-night-950/70 px-4 py-5 lg:flex"
 	>
-		{@render logo('logo-top')}
-		<div class="ml-auto max-w-[55%]">{@render accountCard(true)}</div>
-	</header>
-
-	<main class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12">
-		{#if session.error}
-			<div class="panel mb-6 border-lost/40 px-5 py-4 text-sm text-lost">{session.error}</div>
-		{/if}
-		{#if deleteOn}
-			<div
-				class="mb-6 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-lost/30 bg-lost/[0.08] px-5 py-3 text-sm text-night-100"
-			>
-				<span class="min-w-0 flex-1">
-					Your account and all its data will be deleted on <b>{deleteOn}</b>.
-				</span>
-				<button class="btn btn-ghost py-1.5" onclick={cancelDeletion}>Cancel deletion</button>
-			</div>
-		{/if}
-		{@render children()}
-	</main>
-
-	<footer
-		class="mx-auto w-full max-w-6xl px-4 pb-28 text-center text-xs text-night-400/80 sm:px-6 lg:px-10 lg:pb-8 lg:text-left"
-	>
-		Fan-made and not affiliated with HoYoverse. Genshin Impact, its characters and artwork are
-		trademarks and © of HoYoverse.
-		<a href={feedbackHref} class="ml-1 text-gold-400 underline-offset-2 hover:underline lg:hidden"
-			>Report a problem</a
-		>
-	</footer>
-</div>
-
-<!-- Phones: bottom tab bar -->
-<nav
-	class="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.07] bg-night-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
-	aria-label="Main"
->
-	<div class="mx-auto flex max-w-lg">
-		{#each tabs as l (l.href)}
-			{@const on = active(l.href)}
+		<div class="px-1">{@render logo('logo-side')}</div>
+		{@render accountCard(false)}
+		<nav class="flex flex-col gap-0.5" aria-label="Main">
+			{#each primary as l (l.href)}
+				{@const on = active(l.href)}
+				<a
+					href={l.href}
+					class="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition {on
+						? 'bg-white/[0.06] text-night-100'
+						: 'text-night-300 hover:bg-white/[0.03] hover:text-night-100'}"
+					aria-current={on ? 'page' : undefined}
+				>
+					{#if on}
+						<span class="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-gold-400"></span>
+					{/if}
+					<Icon
+						name={l.icon}
+						size={19}
+						class={on ? 'text-gold-300' : 'text-night-400 group-hover:text-night-200'}
+					/>
+					{l.label}
+				</a>
+			{/each}
+		</nav>
+		<div class="mt-auto flex flex-col gap-0.5">
+			{#each secondary as l (l.href)}
+				{@const on = active(l.href)}
+				<a
+					href={l.href}
+					class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition {on
+						? 'bg-white/[0.06] text-night-100'
+						: 'text-night-300 hover:bg-white/[0.03] hover:text-night-100'}"
+					aria-current={on ? 'page' : undefined}
+				>
+					<Icon name={l.icon} size={19} class={on ? 'text-gold-300' : 'text-night-400'} />
+					{l.label}
+				</a>
+			{/each}
 			<a
-				href={l.href}
-				class="flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition {on
-					? 'text-gold-300'
-					: 'text-night-400'}"
-				aria-current={on ? 'page' : undefined}
+				href={feedbackHref}
+				class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-night-300 transition hover:bg-white/[0.03] hover:text-night-100"
 			>
-				<Icon name={l.icon} size={22} stroke={on ? 2 : 1.8} />
-				{l.label.replace(' account', '').replace(' wishes', '')}
+				<Icon name="message" size={19} class="text-night-400" />
+				Report a problem
 			</a>
-		{/each}
-		{#if overflow.length}
-			<button
-				class="flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition {overflowActive ||
-				moreOpen
-					? 'text-gold-300'
-					: 'text-night-400'}"
-				aria-expanded={moreOpen}
-				onclick={() => (moreOpen = !moreOpen)}
-			>
-				<Icon name="more" size={22} />
-				More
-			</button>
-		{/if}
-	</div>
-</nav>
-
-{#if moreOpen}
-	<button
-		class="fixed inset-0 z-30 bg-black/50 lg:hidden"
-		aria-label="Close menu"
-		onclick={() => (moreOpen = false)}
-	></button>
-	<div
-		class="rise fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-white/10 bg-night-800 p-2 shadow-2xl lg:hidden"
-	>
-		{#each overflow as l (l.href)}
-			<a
-				href={l.href}
-				class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium {active(l.href)
-					? 'bg-white/[0.06] text-night-100'
-					: 'text-night-200'}"
-			>
-				<Icon name={l.icon} size={20} class="text-night-400" />
-				{l.label}
-			</a>
-		{/each}
-		<a
-			href={feedbackHref}
-			class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-night-200"
-		>
-			<Icon name="message" size={20} class="text-night-400" />
-			Report a problem
-		</a>
-		{#if signedIn}
-			<button
-				class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-night-200"
-				onclick={() => (session.askLogout = true)}
-			>
-				<Icon name="logout" size={20} class="text-night-400" />
-				Log out
-			</button>
-		{/if}
-	</div>
-{/if}
-
-{#if session.askLogout}
-	<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
-		<div
-			class="panel rise w-full max-w-sm p-5"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="logout-title"
-		>
-			<h2 id="logout-title" class="text-lg">Log out?</h2>
-			<p class="mt-2 text-sm text-night-300">
-				{#if hosted}
-					Your planner disappears from this browser but stays saved. To come back, log in with the
-					same HoYoverse account, or open your private link from the Data page.
-				{:else}
-					Your planner disappears from this browser until you log back in. Everything stays saved on
-					this computer.
-				{/if}
-			</p>
-			<div class="mt-5 flex justify-end gap-2">
-				<button class="btn btn-ghost" onclick={() => (session.askLogout = false)}>Stay</button>
-				<button class="btn btn-gold" onclick={logout}>Log out</button>
-			</div>
-		</div>
-	</div>
-{/if}
-
-{#if askName}
-	<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
-		<div
-			class="panel rise w-full max-w-sm p-5"
-			role="dialog"
-			aria-modal="true"
-			aria-labelledby="name-title"
-		>
-			<form onsubmit={saveName}>
-				<p class="eyebrow">Account setup</p>
-				<h2 id="name-title" class="mt-1 text-lg">Choose a username</h2>
-				<p class="mt-2 text-sm text-night-300">
-					This is how the planner greets you, instead of your in-game name. You can change it later
-					on the Data page.
+			{#if signedIn}
+				<button
+					class="flex items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-night-300 transition hover:bg-white/[0.03] hover:text-night-100"
+					onclick={() => (session.askLogout = true)}
+				>
+					<Icon name="logout" size={19} class="text-night-400" />
+					Log out
+				</button>
+			{/if}
+			{#if session.meta?.game_version}
+				<p class="mt-3 px-3 text-[11px] text-night-400/80">
+					Game data {session.meta.game_version} · v{session.meta.app_version}
 				</p>
-				<input
-					class="input mt-4"
-					placeholder="e.g. Traveler"
-					maxlength="24"
-					autocomplete="nickname"
-					bind:value={nameDraft}
-				/>
-				{#if nameError}<p class="mt-2 text-xs text-lost">{nameError}</p>{/if}
-				<div class="mt-5 flex justify-end gap-2">
-					<button type="button" class="btn btn-ghost" onclick={() => (nameLater = true)}
-						>Later</button
-					>
-					<button class="btn btn-gold" disabled={nameDraft.trim().length < 2}>Save</button>
-				</div>
-			</form>
+			{/if}
 		</div>
+	</aside>
+
+	<div class="relative z-10 flex min-h-screen flex-col lg:pl-64">
+		<!-- Phones and tablets: top bar -->
+		<header
+			class="sticky top-0 z-20 flex items-center gap-3 border-b border-white/[0.06] bg-night-900/85 px-4 py-2.5 backdrop-blur-md lg:hidden"
+		>
+			{@render logo('logo-top')}
+			<div class="ml-auto max-w-[55%]">{@render accountCard(true)}</div>
+		</header>
+
+		<main
+			class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12"
+		>
+			{#if session.error}
+				<div class="panel mb-6 border-lost/40 px-5 py-4 text-sm text-lost">{session.error}</div>
+			{/if}
+			{#if deleteOn}
+				<div
+					class="mb-6 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-lost/30 bg-lost/[0.08] px-5 py-3 text-sm text-night-100"
+				>
+					<span class="min-w-0 flex-1">
+						Your account and all its data will be deleted on <b>{deleteOn}</b>.
+					</span>
+					<button class="btn btn-ghost py-1.5" onclick={cancelDeletion}>Cancel deletion</button>
+				</div>
+			{/if}
+			{@render children()}
+		</main>
+
+		<footer
+			class="mx-auto w-full max-w-6xl px-4 pb-28 text-center text-xs text-night-400/80 sm:px-6 lg:px-10 lg:pb-8 lg:text-left"
+		>
+			Fan-made and not affiliated with HoYoverse. Genshin Impact, its characters and artwork are
+			trademarks and © of HoYoverse.
+			<a href={feedbackHref} class="ml-1 text-gold-400 underline-offset-2 hover:underline lg:hidden"
+				>Report a problem</a
+			>
+		</footer>
 	</div>
+
+	<!-- Phones: bottom tab bar -->
+	<nav
+		class="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.07] bg-night-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+		aria-label="Main"
+	>
+		<div class="mx-auto flex max-w-lg">
+			{#each tabs as l (l.href)}
+				{@const on = active(l.href)}
+				<a
+					href={l.href}
+					class="flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition {on
+						? 'text-gold-300'
+						: 'text-night-400'}"
+					aria-current={on ? 'page' : undefined}
+				>
+					<Icon name={l.icon} size={22} stroke={on ? 2 : 1.8} />
+					{l.label.replace(' account', '').replace(' wishes', '')}
+				</a>
+			{/each}
+			{#if overflow.length}
+				<button
+					class="flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition {overflowActive ||
+					moreOpen
+						? 'text-gold-300'
+						: 'text-night-400'}"
+					aria-expanded={moreOpen}
+					onclick={() => (moreOpen = !moreOpen)}
+				>
+					<Icon name="more" size={22} />
+					More
+				</button>
+			{/if}
+		</div>
+	</nav>
+
+	{#if moreOpen}
+		<button
+			class="fixed inset-0 z-30 bg-black/50 lg:hidden"
+			aria-label="Close menu"
+			onclick={() => (moreOpen = false)}
+		></button>
+		<div
+			class="rise fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-white/10 bg-night-800 p-2 shadow-2xl lg:hidden"
+		>
+			{#each overflow as l (l.href)}
+				<a
+					href={l.href}
+					class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium {active(l.href)
+						? 'bg-white/[0.06] text-night-100'
+						: 'text-night-200'}"
+				>
+					<Icon name={l.icon} size={20} class="text-night-400" />
+					{l.label}
+				</a>
+			{/each}
+			<a
+				href={feedbackHref}
+				class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-night-200"
+			>
+				<Icon name="message" size={20} class="text-night-400" />
+				Report a problem
+			</a>
+			{#if signedIn}
+				<button
+					class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-night-200"
+					onclick={() => (session.askLogout = true)}
+				>
+					<Icon name="logout" size={20} class="text-night-400" />
+					Log out
+				</button>
+			{/if}
+		</div>
+	{/if}
+
+	{#if session.askLogout}
+		<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
+			<div
+				class="panel rise w-full max-w-sm p-5"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="logout-title"
+			>
+				<h2 id="logout-title" class="text-lg">Log out?</h2>
+				<p class="mt-2 text-sm text-night-300">
+					{#if hosted}
+						Your planner disappears from this browser but stays saved. To come back, log in with the
+						same HoYoverse account, or open your private link from the Data page.
+					{:else}
+						Your planner disappears from this browser until you log back in. Everything stays saved
+						on this computer.
+					{/if}
+				</p>
+				<div class="mt-5 flex justify-end gap-2">
+					<button class="btn btn-ghost" onclick={() => (session.askLogout = false)}>Stay</button>
+					<button class="btn btn-gold" onclick={logout}>Log out</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	{#if askName}
+		<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
+			<div
+				class="panel rise w-full max-w-sm p-5"
+				role="dialog"
+				aria-modal="true"
+				aria-labelledby="name-title"
+			>
+				<form onsubmit={saveName}>
+					<p class="eyebrow">Account setup</p>
+					<h2 id="name-title" class="mt-1 text-lg">Choose a username</h2>
+					<p class="mt-2 text-sm text-night-300">
+						Pick a name to finish setting up. It's how the planner greets you, instead of your
+						in-game name. You can change it later on the Data page.
+					</p>
+					<input
+						class="input mt-4"
+						placeholder="e.g. Traveler"
+						maxlength="24"
+						autocomplete="nickname"
+						bind:value={nameDraft}
+					/>
+					{#if nameError}<p class="mt-2 text-xs text-lost">{nameError}</p>{/if}
+					<button class="btn btn-gold mt-5 w-full" disabled={nameDraft.trim().length < 2}
+						>Continue</button
+					>
+				</form>
+			</div>
+		</div>
+	{/if}
 {/if}
