@@ -9,7 +9,9 @@ Fan-made, read-only, and not affiliated with HoYoverse.
 1. Install [uv](https://docs.astral.sh/uv/) and [Node.js LTS](https://nodejs.org/). On Windows:
    `winget install astral-sh.uv OpenJS.NodeJS.LTS`
 2. Double-click **`start.cmd`**. It builds the site and opens http://localhost:8000.
-3. Click **Import my wishes** and follow the steps.
+   To have friends use it too, double-click **`host.cmd`** instead: same app and data for
+   you at http://localhost:8000, plus a public link for friends (see [HOSTING.md](HOSTING.md)).
+3. Link your HoYoverse account (or import your wishes) and follow the steps.
 
 To look around before importing your own wishes, load the demo history:
 
@@ -35,7 +37,7 @@ cd frontend && npm run dev                          # http://localhost:5173
 | Backend lint | `cd backend && uv run ruff check . && uv run ruff format --check .` |
 | Frontend type check | `cd frontend && npm run check` |
 | Frontend tests | `cd frontend && npm test` |
-| Put the friends' site online from this PC | double-click `host.cmd` (see [HOSTING.md](HOSTING.md)) |
+| Put the site online for friends from this PC | double-click `host.cmd` (see [HOSTING.md](HOSTING.md)) |
 | Read friends' problem reports | `cd backend && uv run python scripts/feedback.py` |
 | Update game data (new patch) | automatic while the app runs (daily); by hand: `cd backend && uv run python scripts/update_gamedata.py` |
 
