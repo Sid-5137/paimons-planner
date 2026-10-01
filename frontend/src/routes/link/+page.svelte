@@ -255,12 +255,20 @@
 								{#if link.can_fetch_wishes === false}· characters only (no wish access){/if}
 							</p>
 						</div>
-						<div class="flex gap-2">
+						<div class="flex flex-wrap gap-2">
 							<button class="btn btn-gold" disabled={!!run} onclick={() => sync(link.id)}>
 								{run ? 'Syncing…' : 'Sync now'}
 							</button>
-							<button class="btn btn-ghost" disabled={!!run} onclick={() => unlink(link.id)}>
+							<button
+								class="btn btn-ghost"
+								disabled={!!run}
+								onclick={() => unlink(link.id)}
+								title="Deletes the saved HoYoverse login; your data stays"
+							>
 								Unlink
+							</button>
+							<button class="btn btn-ghost" onclick={() => (session.askLogout = true)}>
+								<Icon name="logout" size={16} /> Log out
 							</button>
 						</div>
 					</div>

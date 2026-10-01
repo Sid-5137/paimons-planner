@@ -2,12 +2,23 @@ import { adoptProfileKey, api, ApiError, forgetProfileKey, getMeta } from './api
 import type { AccountSummary, Meta, ProfileInfo } from './types';
 
 const UID_STORAGE = 'pp.uid';
+// On the owner's own address there are no keys, so logging out is remembered in the browser.
+const SIGNED_OUT = 'pp.signedOut';
 
-function remembered(): string | null {
+function remembered(key = UID_STORAGE): string | null {
 	try {
-		return localStorage.getItem(UID_STORAGE);
+		return localStorage.getItem(key);
 	} catch {
 		return null;
+	}
+}
+
+function remember(key: string, value: string | null): void {
+	try {
+		if (value === null) localStorage.removeItem(key);
+		else localStorage.setItem(key, value);
+	} catch {
+		/* private mode: fine */
 	}
 }
 
@@ -18,6 +29,10 @@ class Session {
 	profile = $state<ProfileInfo | null>(null);
 	loaded = $state(false);
 	error = $state<string | null>(null);
+	/** Logged out on the owner's address: nothing is shown until "Log in". */
+	signedOut = $state(remembered(SIGNED_OUT) === '1');
+	/** The "Log out?" dialog is open (any page can ask for it). */
+	askLogout = $state(false);
 
 	get current(): AccountSummary | null {
 		return this.accounts.find((a) => a.uid === this.uid) ?? this.accounts[0] ?? null;
@@ -26,6 +41,13 @@ class Session {
 	async refresh(): Promise<void> {
 		try {
 			this.meta = await getMeta();
+			if (this.meta.mode === 'local' && this.signedOut) {
+				this.accounts = [];
+				this.profile = null;
+				this.uid = null;
+				this.error = null;
+				return;
+			}
 			this.accounts = await api.accounts();
 			this.profile = await api.profile();
 			if (!this.accounts.some((a) => a.uid === this.uid)) {
@@ -41,16 +63,25 @@ class Session {
 
 	/** Log out: forget this browser's profile and clear everything shown. */
 	async logout(): Promise<void> {
-		forgetProfileKey();
+		this.askLogout = false;
+		if (this.meta?.mode === 'local') {
+			this.signedOut = true; // the owner's address: hide everything until "Log in"
+			remember(SIGNED_OUT, '1');
+		} else {
+			forgetProfileKey(); // the public site: this browser forgets its profile
+		}
 		this.accounts = [];
 		this.profile = null;
 		this.uid = null;
-		try {
-			localStorage.removeItem(UID_STORAGE);
-		} catch {
-			/* private mode: fine */
-		}
-		await this.refresh(); // a fresh, empty profile
+		remember(UID_STORAGE, null);
+		await this.refresh();
+	}
+
+	/** Log back in on the owner's address. */
+	async logIn(): Promise<void> {
+		this.signedOut = false;
+		remember(SIGNED_OUT, null);
+		await this.refresh();
 	}
 
 	/** Logging in brought back an earlier planner: switch this browser to it. */

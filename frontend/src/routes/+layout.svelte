@@ -37,7 +37,9 @@
 	);
 	// Admin only on the owner's own address (the server refuses everyone else too).
 	const admin = $derived<NavLink[]>(
-		session.meta?.mode === 'local' ? [{ href: '/admin', label: 'Admin', icon: 'shield' }] : []
+		session.meta?.mode === 'local' && !session.signedOut
+			? [{ href: '/admin', label: 'Admin', icon: 'shield' }]
+			: []
 	);
 	const secondary = $derived<NavLink[]>(
 		uid
@@ -81,16 +83,29 @@
 			: ''
 	);
 	const hosted = $derived(session.meta?.mode === 'hosted');
-	const signedIn = $derived(hosted && !!(session.accounts.length || session.profile?.username));
+	const signedIn = $derived(!!(session.accounts.length || session.profile?.username));
 
-	// Log out (public site): this browser forgets the profile; the data stays saved.
-	let confirmLogout = $state(false);
+	// Log out: the planner disappears from this browser; the data stays saved.
 	async function logout() {
-		confirmLogout = false;
 		moreOpen = false;
 		await session.logout();
 		goto('/');
 	}
+
+	// Logged out: no account pages (an old link goes back to the start), and on the owner's
+	// address nothing but the start page until "Log in".
+	$effect(() => {
+		if (!session.loaded || !session.meta) return;
+		const path = page.url.pathname;
+		const open = path === '/' || path === '/helper-privacy' || path.startsWith('/feedback');
+		const account = /^\/u\/(\d+)/.exec(path);
+		if (
+			(session.meta.mode === 'local' && session.signedOut && !open) ||
+			(account && !session.accounts.some((a) => a.uid === account[1]))
+		) {
+			goto('/', { replaceState: true });
+		}
+	});
 
 	// Pending "delete my account".
 	const deleteOn = $derived(
@@ -251,7 +266,7 @@
 		{#if signedIn}
 			<button
 				class="flex items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-night-300 transition hover:bg-white/[0.03] hover:text-night-100"
-				onclick={() => (confirmLogout = true)}
+				onclick={() => (session.askLogout = true)}
 			>
 				<Icon name="logout" size={19} class="text-night-400" />
 				Log out
@@ -367,7 +382,7 @@
 		{#if signedIn}
 			<button
 				class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-night-200"
-				onclick={() => (confirmLogout = true)}
+				onclick={() => (session.askLogout = true)}
 			>
 				<Icon name="logout" size={20} class="text-night-400" />
 				Log out
@@ -376,7 +391,7 @@
 	</div>
 {/if}
 
-{#if confirmLogout}
+{#if session.askLogout}
 	<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
 		<div
 			class="panel rise w-full max-w-sm p-5"
@@ -386,11 +401,16 @@
 		>
 			<h2 id="logout-title" class="text-lg">Log out?</h2>
 			<p class="mt-2 text-sm text-night-300">
-				Your planner disappears from this browser but stays saved. To come back, log in with the
-				same HoYoverse account, or open your private link from the Data page.
+				{#if hosted}
+					Your planner disappears from this browser but stays saved. To come back, log in with the
+					same HoYoverse account, or open your private link from the Data page.
+				{:else}
+					Your planner disappears from this browser until you log back in. Everything stays saved on
+					this computer.
+				{/if}
 			</p>
 			<div class="mt-5 flex justify-end gap-2">
-				<button class="btn btn-ghost" onclick={() => (confirmLogout = false)}>Stay</button>
+				<button class="btn btn-ghost" onclick={() => (session.askLogout = false)}>Stay</button>
 				<button class="btn btn-gold" onclick={logout}>Log out</button>
 			</div>
 		</div>

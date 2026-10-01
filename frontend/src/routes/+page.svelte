@@ -46,7 +46,18 @@
 
 <svelte:head><title>Paimon's Planner</title></svelte:head>
 
-{#if !session.loaded || session.current}
+{#if session.loaded && session.signedOut && session.meta?.mode === 'local'}
+	<section class="rise mx-auto max-w-sm pt-16 text-center">
+		<span
+			class="mx-auto grid h-14 w-14 place-items-center rounded-2xl border border-gold-400/25 bg-gold-400/10 text-gold-300"
+		>
+			<Icon name="logout" size={26} />
+		</span>
+		<h1 class="page-title mt-5">You're logged out</h1>
+		<p class="page-sub">Your planner is hidden on this browser. Everything is still saved.</p>
+		<button class="btn btn-gold mt-6 px-8" onclick={() => session.logIn()}>Log in</button>
+	</section>
+{:else if !session.loaded || session.current}
 	<div class="grid gap-4 py-16">
 		<div class="skeleton mx-auto h-10 w-2/3 max-w-md"></div>
 		<div class="skeleton mx-auto h-5 w-1/2 max-w-sm"></div>

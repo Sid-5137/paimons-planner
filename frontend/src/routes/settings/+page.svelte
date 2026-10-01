@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { api, ApiError, currentProfileKey, downloadExport } from '$lib/api';
 	import { timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
@@ -74,11 +73,6 @@
 				})
 			: null
 	);
-
-	async function logout() {
-		await session.logout();
-		goto('/');
-	}
 
 	async function remove(uid: string) {
 		try {
@@ -213,16 +207,17 @@
 	</section>
 {/if}
 
-{#if session.meta?.mode === 'hosted' && (session.accounts.length || session.profile?.username)}
+{#if session.accounts.length || session.profile?.username}
 	<section class="panel mt-8 flex flex-wrap items-center gap-4 p-6 text-sm text-night-300">
 		<div class="min-w-0 flex-1 space-y-1">
 			<h2 class="text-lg">Log out</h2>
 			<p>
-				Your planner disappears from this browser but stays saved. Log in with the same HoYoverse
-				account (or use your private link above) to come back.
+				{session.meta?.mode === 'hosted'
+					? 'Your planner disappears from this browser but stays saved. Log in with the same HoYoverse account (or use your private link above) to come back.'
+					: 'Your planner disappears from this browser until you log back in. Everything stays saved on this computer.'}
 			</p>
 		</div>
-		<button class="btn btn-ghost" onclick={logout}>
+		<button class="btn btn-ghost" onclick={() => (session.askLogout = true)}>
 			<Icon name="logout" size={16} /> Log out
 		</button>
 	</section>
