@@ -705,6 +705,28 @@ def best_teams(
     return [replace(r, pros=list(r.pros), cons=list(r.cons)) for r in hit[1][: max(1, k)]]
 
 
+_SCORES: OrderedDict = OrderedDict()
+SCORES_SIZE = 16
+
+
+def team_scores(pool: list[Member]) -> list[int]:
+    """Every 4-member team of `pool` scored, in `itertools.combinations` order (the same
+    numbers `score_team` gives, without the explanations). Recent pools are kept."""
+    key = tuple(_member_key(m) for m in pool)
+    with _MEMO_LOCK:
+        hit = _SCORES.get(key)
+        if hit is not None:
+            _SCORES.move_to_end(key)
+            return hit
+    facts = _facts(pool)
+    scores = [_score(team) for team in combinations(facts, 4)]
+    with _MEMO_LOCK:
+        _SCORES[key] = scores
+        while len(_SCORES) > SCORES_SIZE:
+            _SCORES.popitem(last=False)
+    return scores
+
+
 _UNSET: Any = object()
 
 

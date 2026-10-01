@@ -7,6 +7,7 @@ import pytest
 import team_reference as ref
 
 from app.recommend import teams
+from app.recommend.endgame import abyss_plan, disjoint_teams, parse_focus
 from app.recommend.teams import Member, best_teams, score_team
 
 ELEMENTS = ["Pyro", "Hydro", "Cryo", "Electro", "Dendro", "Anemo", "Geo"]
@@ -186,3 +187,35 @@ def test_memo_is_bounded():
     for i in range(teams.MEMO_SIZE + 20):
         best_teams([replace(m, level=i) for m in roster], ENABLERS, k=1)
     assert len(teams._MEMO) == teams.MEMO_SIZE
+
+
+def _half(h):
+    return None if h is None else (_view([h.team]), h.fit.bonus, h.fit.reasons)
+
+
+@pytest.mark.parametrize("seed", range(3))
+def test_abyss_and_theater_plans_match_the_reference(seed):
+    rng = random.Random(100 + seed)
+    disorders = [
+        "Characters' Swirl DMG increased by 200% and Stellar Swirl DMG increased by 75%.",
+        "Characters' Electro-Charged DMG increased by 200%.",
+        "All party members gain a 75% Cryo DMG Bonus.",
+        "Characters' Normal Attack Pyro DMG increased by 75%.",
+        "Bloom and Lunar-Bloom DMG increased; Hydro DMG +50%.",
+    ]
+    for _ in range(12):
+        roster = _roster(rng, rng.choice([3, 6, 9, 14, 20]))
+        first = parse_focus(rng.sample(disorders, rng.randint(0, 2)))
+        second = parse_focus(rng.sample(disorders, rng.randint(0, 2)))
+        shortlist = rng.choice([5, 250])
+        got = abyss_plan(roster, ENABLERS, first, second, shortlist=shortlist)
+        want = ref.abyss_plan(roster, ENABLERS, first, second, shortlist=shortlist)
+        assert (_half(got.first), _half(got.second), got.note) == (
+            _half(want.first),
+            _half(want.second),
+            want.note,
+        )
+        count = rng.choice([1, 3])
+        assert _view(disjoint_teams(roster, ENABLERS, count)) == _view(
+            ref.disjoint_teams(roster, ENABLERS, count)
+        )
