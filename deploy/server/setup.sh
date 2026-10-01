@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run on the server (Ubuntu) from the unpacked planner folder: bash deploy/server/setup.sh
 # Safe to run again: it updates the app and keeps all data.
+# Without a terminal it can run unattended: SITE_DOMAIN=… (and optionally PP_SECRET_KEY=…) in
+# the environment. BUILD_ONLY=1 installs Docker and builds the app without starting it.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -31,11 +33,24 @@ if ! command -v netfilter-persistent >/dev/null; then
 fi
 sudo netfilter-persistent save
 
+if [ "${BUILD_ONLY:-}" = 1 ]; then
+  say "Building the app (it starts once the site's address is set)..."
+  sudo docker build -q -t paimons-planner:latest -f ../../Dockerfile ../.. >/dev/null
+  say "Built. Run this again with the site's address to start it."
+  exit 0
+fi
+
 say "3/5  Settings..."
 if [ ! -f .env ]; then
-  read -rp "Your site's address (e.g. paimon.duckdns.org): " domain
-  echo "Linked-account encryption key: paste the one from your PC to keep linked accounts,"
-  read -rp "or press Enter to make a new one: " key
+  domain="${SITE_DOMAIN:-}"
+  key="${PP_SECRET_KEY:-}"
+  if [ -z "$domain" ]; then
+    read -rp "Your site's address (e.g. paimon.duckdns.org): " domain
+  fi
+  if [ -z "$key" ] && [ -t 0 ]; then
+    echo "Linked-account encryption key: paste the one from your PC to keep linked accounts,"
+    read -rp "or press Enter to make a new one: " key
+  fi
   if [ -z "$key" ]; then
     key=$(python3 -c 'import base64, os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())')
   fi
