@@ -64,9 +64,8 @@
 
 <h1 class="page-title">Teams</h1>
 <p class="mt-1 text-sm text-night-400">
-	Built from everything you've put into your characters (level, weapon, talents, artifacts,
-	constellations) and each kit's team rules (Moonsign, Nightsoul, Lunar and Stellar reactions,
-	resonances…). An estimate, not a damage simulation.
+	From your characters' levels, weapons, talents, artifacts and constellations, plus each kit's
+	team rules. An estimate, not a damage simulation.
 </p>
 
 {#if error}

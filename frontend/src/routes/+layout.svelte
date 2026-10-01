@@ -16,7 +16,8 @@
 
 	type NavLink = { href: string; label: string; icon: IconName };
 
-	const uid = $derived(session.current?.uid ?? null);
+	// Before the account list arrives, the address already says which account this is.
+	const uid = $derived(session.current?.uid ?? page.params.uid ?? null);
 	const primary = $derived<NavLink[]>(
 		uid
 			? [
