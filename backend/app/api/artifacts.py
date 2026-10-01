@@ -9,7 +9,7 @@ from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
-from app.api.teams import remember
+from app.api.teams import kept
 from app.recommend.artifacts import (
     SLOT_NAME,
     Piece,
@@ -115,7 +115,7 @@ def artifacts(account: AccountDep, session: SessionDep, catalog: CatalogDep, req
     snapshot = repo.current_roster(session, account.id)
     if snapshot is None:
         raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
-    good = repo.get_roster(session, account.id, source="good")
+    good_at = repo.roster_fetched_at(session, account.id, "good")
     # The answer depends only on these (no clock), so it's kept until one of them changes:
     # a sync or GOOD import saves a new snapshot time, a game-data update a new catalog.
     cache: dict = request.app.state.__dict__.setdefault("artifacts_cache", {})
@@ -123,18 +123,15 @@ def artifacts(account: AccountDep, session: SessionDep, catalog: CatalogDep, req
         account.id,
         snapshot.source,
         str(snapshot.fetched_at),
-        str(good.fetched_at) if good else None,
+        str(good_at) if good_at else None,
         account.adventure_rank,
         id(catalog),
     )
-    result = cache.get(key)
-    if result is None:
-        result = _artifacts(account, snapshot, good, catalog)
-        remember(cache, key, result)
-    return result
+    return kept(cache, key, lambda: _artifacts(session, account, snapshot, catalog))
 
 
-def _artifacts(account, snapshot, good, catalog) -> dict[str, Any]:
+def _artifacts(session, account, snapshot, catalog) -> dict[str, Any]:
+    good = repo.get_roster(session, account.id, source="good")
     roster = json.loads(snapshot.data)
     members, checks = roster_members(catalog, roster, account.adventure_rank)
     element = {c["name"]: c["element"] for c in roster}

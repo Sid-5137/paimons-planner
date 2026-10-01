@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Request
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
-from app.api.teams import _load, _member_view, remember, team_view
+from app.api.teams import _member_view, _members, _snapshot, kept, team_view
 from app.api.views import server_now
 from app.gamedata.catalog import Catalog, _parse_time
 from app.gamedata.regions import utc_offset
@@ -130,14 +130,16 @@ def _theater_view(
 
 @router.get("/accounts/{uid}/endgame")
 def endgame(account: AccountDep, session: SessionDep, catalog: CatalogDep, request: Request):
-    snapshot, members, _, _ = _load(session, account, catalog)
-    offset = utc_offset(account.region)
+    snapshot = _snapshot(session, account)
     now = server_now(account.region)
     cache: dict = request.app.state.__dict__.setdefault("endgame_cache", {})
     key = (account.id, str(snapshot.fetched_at), now.strftime("%Y-%m-%d %H"), id(catalog))
-    if key in cache:
-        return cache[key]
+    return kept(cache, key, lambda: _endgame(account, snapshot, catalog, now))
 
+
+def _endgame(account, snapshot, catalog: Catalog, now: datetime) -> dict[str, Any]:
+    members, _, _ = _members(snapshot, account, catalog)
+    offset = utc_offset(account.region)
     data = catalog.endgame or {}
     rules = (catalog.endgame_rules or {}).get("theater") or {}
     enablers = enablers_map(catalog)
@@ -170,5 +172,4 @@ def endgame(account: AccountDep, session: SessionDep, catalog: CatalogDep, reque
         if onslaught_now
         else None,
     }
-    remember(cache, key, result)
     return result

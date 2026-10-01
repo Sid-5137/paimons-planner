@@ -1,6 +1,7 @@
 import json
+from datetime import datetime
 
-from fake_hoyo import UID, page_url
+from fake_hoyo import UID, make_records, page_url
 
 
 def _import(client) -> dict:
@@ -40,6 +41,36 @@ def test_import_overview_and_wishes(client):
 
     # Importing again adds nothing.
     assert _import(client)["added"] == 0
+
+
+def test_dashboard_follows_new_wishes_settings_and_game_data(client, fake):
+    _import(client)
+    url = f"/api/accounts/{UID}/overview"
+    char = lambda o: next(t for t in o["tracks"] if t["track"] == "character")  # noqa: E731
+    before = client.get(url).json()
+    assert char(before)["pity5"] == 15
+    assert client.get(url).json()["tracks"] == before["tracks"]
+
+    # Three newer pulls arrive: the next look must count them (the state isn't served stale).
+    newest = max(int(r["id"]) for r in fake.by_type["301"])
+    later = datetime(2026, 9, 2)
+    fake.by_type["301"] += make_records("301", 3, newest, later, {})
+    assert _import(client)["added"] == 3
+    assert char(client.get(url).json())["pity5"] == 18
+    assert client.get(f"/api/accounts/{UID}/wishes").json()["total"] == 83
+
+    # A setting changes the answer too.
+    r = client.put(f"/api/accounts/{UID}/tracks/character", json={"guarantee": "no"})
+    assert char(r.json())["override"]["guarantee"] == "no"
+
+    # A game-data update starts from scratch (the kept states live on the old catalog).
+    from app.services.gamedata import reload_catalog
+
+    old = client.app.state.catalog
+    assert old._memo["engine_states"]
+    reload_catalog(client.app, client.app.state.settings)
+    assert client.app.state.catalog is not old
+    assert client.get(url).json()["tracks"] == client.get(url).json()["tracks"]
 
 
 def test_weapon_target_and_fate_points(client):

@@ -5,8 +5,9 @@ from __future__ import annotations
 import hashlib
 import secrets
 from collections.abc import Iterable
+from datetime import datetime
 
-from sqlmodel import Session, delete, select
+from sqlmodel import Session, delete, func, select
 
 from app.pity.config import Track
 from app.pity.engine import TrackOverride, Tri, Wish
@@ -158,17 +159,37 @@ def load_records(s: Session, account_id: int) -> list[WishRecord]:
     return list(s.exec(select(WishRecord).where(WishRecord.account_id == account_id)).all())
 
 
-def load_wishes(s: Session, account_id: int) -> list[Wish]:
-    return [
-        Wish(
-            id=r.id,
-            gacha_type=r.gacha_type,
-            time=r.time,
-            name=r.name,
-            item_type=r.item_type,
-            rank=r.rank,
+def wish_fingerprint(s: Session, account_id: int) -> tuple[int, str | None, str | None]:
+    """(count, highest id, lowest id) of an account's wishes. Wishes are only ever added
+    (never edited or removed one by one), so this changes whenever anything new is stored."""
+    count, top, bottom = s.exec(
+        select(func.count(), func.max(WishRecord.id), func.min(WishRecord.id)).where(
+            WishRecord.account_id == account_id
         )
-        for r in load_records(s, account_id)
+    ).one()
+    return count, top, bottom
+
+
+def wish_count(s: Session, account_id: int) -> int:
+    return s.exec(
+        select(func.count()).select_from(WishRecord).where(WishRecord.account_id == account_id)
+    ).one()
+
+
+def load_wishes(s: Session, account_id: int) -> list[Wish]:
+    # Just the columns the engine reads: no ORM objects (a long history has thousands).
+    rows = s.exec(
+        select(
+            WishRecord.id,
+            WishRecord.gacha_type,
+            WishRecord.time,
+            WishRecord.name,
+            WishRecord.item_type,
+            WishRecord.rank,
+        ).where(WishRecord.account_id == account_id)
+    ).all()
+    return [
+        Wish(id=i, gacha_type=g, time=t, name=n, item_type=k, rank=r) for i, g, t, n, k, r in rows
     ]
 
 
@@ -308,9 +329,31 @@ def get_roster(s: Session, account_id: int, source: str = "hoyolab") -> RosterSn
     return s.get(RosterSnapshot, (account_id, source))
 
 
+def roster_fetched_at(s: Session, account_id: int, source: str) -> datetime | None:
+    """When a roster snapshot was saved, without loading the snapshot itself."""
+    return s.exec(
+        select(RosterSnapshot.fetched_at).where(
+            RosterSnapshot.account_id == account_id, RosterSnapshot.source == source
+        )
+    ).first()
+
+
 def current_roster(s: Session, account_id: int) -> RosterSnapshot | None:
     """The best character list we have: HoYoLAB (every character) over the Enka showcase."""
     return get_roster(s, account_id, "hoyolab") or get_roster(s, account_id, "enka")
+
+
+def has_roster(s: Session, account_id: int) -> bool:
+    """Whether `current_roster` would find one, without loading the (large) roster itself."""
+    return (
+        s.exec(
+            select(RosterSnapshot.source).where(
+                RosterSnapshot.account_id == account_id,
+                RosterSnapshot.source.in_(("hoyolab", "enka")),  # type: ignore[attr-defined]
+            )
+        ).first()
+        is not None
+    )
 
 
 def delete_roster(s: Session, account_id: int, source: str) -> None:
@@ -402,14 +445,16 @@ def add_currency_log(s: Session, account_id: int, kind: str, entries: list[dict]
     return added
 
 
-def currency_log(s: Session, account_id: int, kind: str) -> list[CurrencyLogEntry]:
-    return list(
-        s.exec(
-            select(CurrencyLogEntry).where(
+def currency_changes(s: Session, account_id: int, kind: str) -> list[tuple[datetime, int]]:
+    """(time, amount) of every logged change (columns only: logs run to thousands of rows)."""
+    return [
+        (t, a)
+        for t, a in s.exec(
+            select(CurrencyLogEntry.time, CurrencyLogEntry.amount).where(
                 CurrencyLogEntry.account_id == account_id, CurrencyLogEntry.kind == kind
             )
         ).all()
-    )
+    ]
 
 
 def get_anchor(s: Session, account_id: int, kind: str) -> BalanceAnchor | None:

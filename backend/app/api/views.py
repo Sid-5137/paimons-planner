@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections import OrderedDict
 from datetime import UTC, datetime, timedelta
+from threading import Lock
 
 from sqlmodel import Session
 
@@ -35,18 +37,46 @@ def server_now(region: str | None) -> datetime:
     return (datetime.now(UTC) + timedelta(hours=utc_offset(region))).replace(tzinfo=None)
 
 
+STATES_KEPT = 16  # accounts whose engine state stays worked out, per catalog
+_STATES_LOCK = Lock()
+
+
 def compute(s: Session, account: Account, catalog: Catalog):
-    """Returns (game data, engine inputs, states, whether full history was auto-detected)."""
+    """Returns (game data, engine inputs, states, whether full history was auto-detected).
+
+    The result is kept (on the catalog, so a game-data update starts afresh) until the
+    account's wishes or settings change. Wishes are only ever added, never edited, so their
+    count and id range tell whether there's anything new. Callers only read the result."""
     game = catalog.for_region(utc_offset(account.region))
-    wishes = repo.load_wishes(s, account.id)
     overrides = repo.track_overrides(s, account.id)
+    targets = repo.targets(s, account.id)
+    key = (
+        account.id,
+        account.uid,
+        str(account.created_at),
+        account.region,
+        repo.wish_fingerprint(s, account.id),
+        tuple(sorted((t.value, o) for t, o in overrides.items())),
+        tuple(sorted(targets.items())),
+    )
+    kept: OrderedDict = catalog._memo.setdefault("engine_states", OrderedDict())
+    with _STATES_LOCK:
+        hit = kept.get(key)
+        if hit is not None:
+            kept.move_to_end(key)
+            return (game, *hit)
+    wishes = repo.load_wishes(s, account.id)
     detected = history_looks_complete(wishes)
     if detected:
         # A user's explicit setting for a track still wins.
         for track in Track:
             overrides.setdefault(track, TrackOverride(history_complete=True))
-    inputs = EngineInputs(targets=repo.targets(s, account.id), overrides=overrides)
+    inputs = EngineInputs(targets=targets, overrides=overrides)
     states = compute_states(wishes, game, inputs)
+    with _STATES_LOCK:
+        kept[key] = (inputs, states, detected)
+        while len(kept) > STATES_KEPT:
+            kept.popitem(last=False)
     return game, inputs, states, detected
 
 
@@ -179,11 +209,11 @@ def account_summary(s: Session, account: Account) -> dict:
         "uid": account.uid,
         "region": account.region,
         "region_label": REGION_LABEL.get(account.region or "", "Unknown"),
-        "wish_count": len(repo.known_ids(s, account.id)),
+        "wish_count": repo.wish_count(s, account.id),
         "link_id": account.link_id,
         "nickname": account.nickname,
         "adventure_rank": account.adventure_rank,
-        "has_characters": repo.current_roster(s, account.id) is not None,
+        "has_characters": repo.has_roster(s, account.id),
         "last_import_at": _utc_iso(account.last_import_at),
     }
 

@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import replace
 from threading import Lock
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, Response
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
 from app.api.views import server_now
@@ -78,6 +81,16 @@ def remember(cache: dict, key, value) -> None:
             cache.pop(next(iter(cache)))
 
 
+def kept(cache: dict, key, compute: Callable[[], Any]) -> Response:
+    """The JSON answer for `key`, worked out and encoded (exactly as FastAPI would encode
+    the returned value) the first time, then served from `cache` as it is."""
+    body = cache.get(key)
+    if body is None:
+        body = JSONResponse(jsonable_encoder(compute())).body
+        remember(cache, key, body)
+    return Response(body, media_type="application/json")
+
+
 def _current_banner_names(catalog: Catalog, region: str | None) -> list[str]:
     game = catalog.for_region(utc_offset(region))
     now = server_now(region)
@@ -91,13 +104,22 @@ def _current_banner_names(catalog: Catalog, region: str | None) -> list[str]:
     return names
 
 
-def _load(session, account, catalog: Catalog):
+def _snapshot(session, account):
     snapshot = repo.current_roster(session, account.id)
     if snapshot is None:
         raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
+    return snapshot
+
+
+def _members(snapshot, account, catalog: Catalog):
     roster = json.loads(snapshot.data)
     members, checks = roster_members(catalog, roster, account.adventure_rank)
-    return snapshot, members, roster, checks
+    return members, roster, checks
+
+
+def _load(session, account, catalog: Catalog):
+    snapshot = _snapshot(session, account)
+    return (snapshot, *_members(snapshot, account, catalog))
 
 
 def _roster_view(catalog: Catalog, roster, members: list[Member], checks) -> list[dict[str, Any]]:
@@ -160,12 +182,14 @@ def _potential(members: list[Member], adventure_rank: int | None, enablers, cata
 
 @router.get("/accounts/{uid}/teams")
 def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request: Request):
-    snapshot, members, roster, checks = _load(session, account, catalog)
+    snapshot = _snapshot(session, account)
     cache: dict = request.app.state.__dict__.setdefault("teams_cache", {})
     key = (account.id, str(snapshot.fetched_at))
-    if key in cache:
-        return cache[key]
+    return kept(cache, key, lambda: _teams(account, snapshot, catalog))
 
+
+def _teams(account, snapshot, catalog: Catalog) -> dict[str, Any]:
+    members, roster, checks = _members(snapshot, account, catalog)
     enablers = enablers_map(catalog)
     by_name = {m.name: m for m in members}
     owned = set(by_name)
@@ -223,7 +247,6 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
         "banner_pair": pair,
         "roster": _roster_view(catalog, roster, members, checks),
     }
-    remember(cache, key, result)
     return result
 
 

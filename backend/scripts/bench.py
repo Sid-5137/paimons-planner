@@ -7,6 +7,7 @@ Run from backend/:
   uv run python scripts/bench.py --profile teams        # cProfile one endpoint's first call
   uv run python scripts/bench.py --synthetic 90         # a made-up roster of 90 characters
   uv run python scripts/bench.py --good 1500            # plus a GOOD inventory (1500 spare)
+  uv run python scripts/bench.py --wishes 6000          # plus 6000 older made-up wishes
 
 "Cold" is the first call in a fresh process (nothing cached); "fresh" is the first call
 after a sync (kept answers dropped, server warm); "warm" is the median of
@@ -101,6 +102,57 @@ def synthesize_roster(db: Path, gamedata: Path, count: int, seed: int = 7) -> No
     con.execute(
         "UPDATE rostersnapshot SET data = ? WHERE account_id = ? AND source = ?",
         (json.dumps(roster), account_id, source),
+    )
+    con.commit()
+    con.close()
+
+
+def synthesize_wishes(db: Path, gamedata: Path, count: int, seed: int = 13) -> None:
+    """Add `count` made-up older wishes to the first account (a long-time player's history):
+    4-stars about every 9 pulls, 5-stars every 60-90, spread over the years before the
+    real history, on the character, weapon, standard and chronicled banners."""
+    from datetime import timedelta
+
+    from app.gamedata.catalog import Catalog
+
+    catalog = Catalog.load(BACKEND.parent / "data", gamedata)
+    items = list(catalog.items.values())
+    five_chars = [i.name for i in items if i.kind == "character" and i.rarity == 5]
+    five_weapons = [i.name for i in items if i.kind == "weapon" and i.rarity == 5]
+    fours = [i for i in items if i.rarity == 4]
+    threes = [i.name for i in items if i.kind == "weapon" and i.rarity == 3] or ["Debate Club"]
+    con = sqlite3.connect(db)
+    account_id, first_id, first_time = con.execute(
+        "SELECT account_id, MIN(id), MIN(time) FROM wish GROUP BY account_id ORDER BY account_id"
+    ).fetchone()
+    rng = random.Random(seed)
+    start = datetime.fromisoformat(first_time) - timedelta(days=count // 40 + 1)
+    pity = {t: [0, 0, rng.randint(60, 90)] for t in ("301", "302", "200", "500")}
+    rows = []
+    next_id = int(first_id) - count * 120 - 1000
+    for n in range(count):
+        gacha = rng.choices(("301", "302", "200", "500"), (55, 20, 20, 5))[0]
+        p4, p5, at = pity[gacha]
+        p4, p5 = p4 + 1, p5 + 1
+        if p5 >= at:
+            name = rng.choice(five_weapons if gacha == "302" else five_chars)
+            kind = "Weapon" if gacha == "302" else "Character"
+            rank, p5, at = 5, 0, rng.randint(60, 90)
+        elif p4 >= 9 or rng.random() < 0.05:
+            item = rng.choice(fours)
+            name, kind, rank, p4 = item.name, item.kind.title(), 4, 0
+        else:
+            name, kind, rank = rng.choice(threes), "Weapon", 3
+        pity[gacha] = [p4, p5, at]
+        when = start + timedelta(minutes=n * 15)
+        next_id += rng.randint(1, 10) if n % 10 else 1000
+        rows.append(
+            (account_id, str(next_id), gacha, when.isoformat(sep=" "), name, kind, rank, "uigf")
+        )
+    con.executemany(
+        "INSERT INTO wish (account_id, id, gacha_type, time, name, item_type, rank, source, "
+        "imported_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '2026-10-01 12:00:00')",
+        rows,
     )
     con.commit()
     con.close()
@@ -273,6 +325,9 @@ def forget_results(app) -> None:
     for value in list(vars(app.state).values()):
         if isinstance(value, dict) and value is not vars(app.state).get("_state"):
             value.clear()
+    memo = getattr(app.state.catalog, "_memo", None)  # engine states (new wishes miss it)
+    if isinstance(memo, dict):
+        memo.clear()
     teams = sys.modules.get("app.recommend.teams")
     for memo in ("_MEMO", "_SCORES"):
         if isinstance(getattr(teams, memo, None), dict):
@@ -355,6 +410,7 @@ def main() -> int:
     ap.add_argument("--no-cold", action="store_true", help="skip the fresh-process cold runs")
     ap.add_argument("--synthetic", type=int, help="replace the roster with N made-up characters")
     ap.add_argument("--good", type=int, help="add a GOOD inventory with N extra spare pieces")
+    ap.add_argument("--wishes", type=int, help="add N made-up older wishes")
     ap.add_argument("--child", help=argparse.SUPPRESS)
     ap.add_argument("--params", help=argparse.SUPPRESS)
     args = ap.parse_args()
@@ -371,6 +427,8 @@ def main() -> int:
         synthesize_roster(args.db, args.gamedata, args.synthetic)
     if args.good is not None:
         synthesize_good(args.db, args.gamedata, args.good)
+    if args.wishes:
+        synthesize_wishes(args.db, args.gamedata, args.wishes)
     p = endpoint_params(args.db, args.gamedata)
     if args.profile:
         profile(args, p)
