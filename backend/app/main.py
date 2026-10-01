@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -80,6 +81,8 @@ def create_app(
         allow_headers=["*"],
     )
     install_protection(app, cfg)
+    # JSON and the site's scripts shrink ~4x; it matters on phones over the tunnel.
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
@@ -106,12 +109,24 @@ def create_app(
     return app
 
 
+class BuildAssets(StaticFiles):
+    """The site's built files. Names under immutable/ change whenever their content does, so
+    browsers may keep them for a year instead of asking again on every visit."""
+
+    async def get_response(self, path: str, scope):
+        response = await super().get_response(path, scope)
+        immutable = path.replace("\\", "/").startswith("immutable/")  # Windows paths
+        if immutable and response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
+
 def _mount_frontend(app: FastAPI, build_dir: Path) -> None:
     """Serve the built SvelteKit SPA in production; unknown paths fall back to index.html."""
     index = build_dir / "index.html"
     if not index.exists():
         return
-    app.mount("/_app", StaticFiles(directory=build_dir / "_app"), name="assets")
+    app.mount("/_app", BuildAssets(directory=build_dir / "_app"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
@@ -122,7 +137,7 @@ def _mount_frontend(app: FastAPI, build_dir: Path) -> None:
             # Scripts are served as text so `irm … | iex` receives a string.
             media = "text/plain; charset=utf-8" if candidate.suffix == ".ps1" else None
             return FileResponse(candidate, media_type=media)
-        return FileResponse(index)
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})  # always the latest
 
 
 app = create_app()

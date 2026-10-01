@@ -90,3 +90,25 @@ def test_public_address_is_rate_limited_and_the_owner_is_not(both):
     assert not any(limiter.hits.values())
     public.get("/api/meta", headers={"CF-Connecting-IP": "198.51.100.9"})
     assert any(limiter.hits.values())
+
+
+def test_built_site_is_cached_and_compressed(tmp_path, fake):
+    build = tmp_path / "build"
+    (build / "_app" / "immutable").mkdir(parents=True)
+    (build / "index.html").write_text("<!doctype html>" + "x" * 2000)
+    (build / "_app" / "immutable" / "app.abc123.js").write_text("console.log(1);" * 200)
+    cfg = replace(
+        settings,
+        db_path=tmp_path / "planner.db",
+        frontend_dir=build,
+        auto_sync_hours=0,
+        gamedata_refresh_hours=0,
+        gamedata_dir=tmp_path / "gamedata",
+    )
+    app = create_app(cfg, http=httpx.AsyncClient(transport=httpx.MockTransport(fake)))
+    with TestClient(app) as c:
+        asset = c.get("/_app/immutable/app.abc123.js", headers={"Accept-Encoding": "gzip"})
+        assert "immutable" in asset.headers["cache-control"]
+        assert asset.headers["content-encoding"] == "gzip"
+        page = c.get("/u/700000001", headers={"Accept-Encoding": "gzip"})
+        assert page.headers["cache-control"] == "no-cache"  # a new version shows up at once
