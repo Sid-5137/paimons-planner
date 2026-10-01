@@ -69,6 +69,23 @@ def login_device_id(s: Session, profile: Profile, new_id) -> str:
     return profile.hoyo_device_id
 
 
+def set_local_profile_key(s: Session) -> str:
+    """Give the owner's profile a (new) private key, so it opens on the friends' site too."""
+    profile = ensure_local_profile(s)
+    key = secrets.token_urlsafe(24)
+    profile.key_hash = hash_key(key)
+    s.add(profile)
+    s.commit()
+    return key
+
+
+def clear_local_profile_key(s: Session) -> None:
+    profile = ensure_local_profile(s)
+    profile.key_hash = None
+    s.add(profile)
+    s.commit()
+
+
 def profile_by_key(s: Session, key: str) -> Profile | None:
     return s.exec(select(Profile).where(Profile.key_hash == hash_key(key))).first()
 

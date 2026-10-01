@@ -1,7 +1,8 @@
 """Protection for the hosted (friends) site: per-visitor rate limits, a request size cap, and
 security headers.
 
-The limits only apply in hosted mode; the size cap and headers always do. A visitor is
+The limits only apply to hosted-mode requests (the friends' address when app.serve runs
+both); the size cap and headers always do. A visitor is
 their IP address, taken from the proxy's header when the site runs behind a tunnel or proxy
 (settings.client_ip_header, e.g. Cloudflare's CF-Connecting-IP), else from the connection.
 """
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from app.settings import Settings
+from app.settings import Settings, request_mode
 
 
 @dataclass(frozen=True)
@@ -108,7 +109,8 @@ def install(app: FastAPI, cfg: Settings) -> None:
                 {"code": "too_large", "message": "That upload is too big."}, status_code=413
             )
         who = visitor(request, cfg)
-        counted = cfg.mode == "hosted"
+        hosted = request_mode(request.scope, cfg) == "hosted"
+        counted = hosted
         if counted:
             wait = limiter.check(request.method, request.url.path, who)
             if wait is not None:
@@ -132,6 +134,6 @@ def install(app: FastAPI, cfg: Settings) -> None:
             limiter.refund(request.method, request.url.path, who)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
-        if cfg.mode == "hosted":
+        if hosted:
             response.headers.setdefault("Strict-Transport-Security", "max-age=15552000")
         return response

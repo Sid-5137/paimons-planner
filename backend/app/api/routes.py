@@ -8,7 +8,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from app.api import views
-from app.api.deps import AccountDep, CatalogDep, ProfileDep, SessionDep, SettingsDep
+from app.api.deps import AccountDep, CatalogDep, ModeDep, ProfileDep, SessionDep, SettingsDep
 from app.pity.config import DEFAULT_RULES, Track
 from app.pity.engine import Tri
 from app.pity.planner import (
@@ -38,17 +38,33 @@ APP_VERSION = "0.1.0"
 
 
 @router.get("/meta")
-def meta(catalog: CatalogDep, cfg: SettingsDep):
+def meta(catalog: CatalogDep, cfg: SettingsDep, mode: ModeDep, session: SessionDep):
     latest = max((b.version for b in catalog.banners), default=None, key=_version_key)
+    owner = mode == "local"
     return {
-        "mode": cfg.mode,
+        "mode": mode,
         "app_version": APP_VERSION,
         "game_version": latest,
         "items": len(catalog.items),
         "banners": len(catalog.banners),
-        # Local mode: where the browser helper lives, for its install instructions.
-        "extension_dir": str(REPO_DIR / "extension") if cfg.mode == "local" else None,
+        # The owner only: where the browser helper lives, the friends' site address while
+        # host.cmd runs, and whether their own data can be opened there (phone link).
+        "extension_dir": str(REPO_DIR / "extension") if owner else None,
+        "public_url": public_url(cfg) if owner else None,
+        "phone_link": bool(repo.ensure_local_profile(session).key_hash) if owner else None,
     }
+
+
+PUBLIC_URL = re.compile(r"^https://[a-z0-9.-]+$")
+
+
+def public_url(cfg) -> str | None:
+    """The friends' site address, which host.cmd writes next to the database while it runs."""
+    try:
+        url = (cfg.db_path.parent / "public-url.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return url if PUBLIC_URL.match(url) else None
 
 
 def _version_key(v: str) -> tuple[int, ...]:
@@ -56,12 +72,30 @@ def _version_key(v: str) -> tuple[int, ...]:
 
 
 @router.post("/profile")
-def create_profile(session: SessionDep, cfg: SettingsDep):
+def create_profile(session: SessionDep, mode: ModeDep):
     """Hosted mode: create a profile and return its private key (shown once)."""
-    if cfg.mode == "local":
+    if mode == "local":
         return {"mode": "local", "key": None}
     _, key = repo.create_keyed_profile(session)
-    return {"mode": cfg.mode, "key": key}
+    return {"mode": mode, "key": key}
+
+
+@router.post("/profile/phone-link")
+def make_phone_link(session: SessionDep, mode: ModeDep):
+    """The owner: a private key that opens their own data on the friends' site (a phone).
+
+    Making a new one turns the previous one off. Shown once; only its hash is stored.
+    """
+    if mode != "local":
+        raise HTTPException(403, "Only on the planner's own computer.")
+    return {"key": repo.set_local_profile_key(session)}
+
+
+@router.delete("/profile/phone-link", status_code=204)
+def remove_phone_link(session: SessionDep, mode: ModeDep):
+    if mode != "local":
+        raise HTTPException(403, "Only on the planner's own computer.")
+    repo.clear_local_profile_key(session)
 
 
 # --- Imports ----------------------------------------------------------------------------

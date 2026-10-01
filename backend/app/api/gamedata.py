@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.api.deps import CatalogDep
+from app.api.deps import CatalogDep, ModeDep
 from app.services.gamedata import refresh
 
 router = APIRouter(prefix="/api")
@@ -22,8 +22,8 @@ def gamedata_info(catalog: CatalogDep, request: Request):
 
 
 @router.post("/gamedata/refresh")
-async def gamedata_refresh(request: Request):
+async def gamedata_refresh(request: Request, mode: ModeDep):
     cfg = request.app.state.settings
-    if cfg.mode != "local":
+    if mode != "local":
         raise HTTPException(403, "Game data refreshes on its own on the hosted site.")
     return await refresh(request.app, cfg)

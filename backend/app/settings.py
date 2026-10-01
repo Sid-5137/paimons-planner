@@ -56,3 +56,8 @@ def load_settings() -> Settings:
 
 
 settings = load_settings()
+
+
+def request_mode(scope, cfg: Settings) -> str:
+    """The mode for one request: the one its address was given (see app.serve), else cfg's."""
+    return scope.get("pp_mode") or cfg.mode

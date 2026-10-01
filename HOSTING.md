@@ -1,9 +1,16 @@
 # Hosting Paimon's Planner for friends
 
-Your own copy (`start.cmd`, http://localhost:8000) is private to you. For friends, run a
-**separate friends' site**: it has its own database, gives every visitor a private profile
-(no passwords, nobody sees anyone else's data or yours), and adds protections for the public
-internet (rate limits per visitor, upload size cap, security headers, no API explorer).
+One app serves you and your friends from one database, at two addresses:
+
+- **You:** http://localhost:8000, exactly as before (no key, your own data). Only this PC can
+  open it.
+- **Friends:** a public `https://` link. Every visitor gets a private profile (no passwords;
+  nobody sees anyone else's data or yours), with protections for the public internet (rate
+  limits per visitor, upload size cap, security headers, no API explorer).
+
+Which address a request comes in on is the only thing that decides who is the owner, so no
+visitor can pretend to be you. `start.cmd` still runs just your address, without the public
+link; use one or the other.
 
 ## Option 1: from this PC (free)
 
@@ -14,20 +21,25 @@ without opening any ports on your router:
 winget install --id Cloudflare.cloudflared
 ```
 
-**Each time you want the site online:** double-click **`host.cmd`**. It builds the site,
-starts the friends' copy on port 8001, opens the tunnel and prints the link (also copied to
-your clipboard), for example `https://calm-river-1234.trycloudflare.com`. Send that link to
-your friends.
+**Each time you want the site online:** double-click **`host.cmd`** (close `start.cmd`
+first if it's open). It builds the site, starts the app (yours on port 8000, the friends'
+address on 8001), opens the tunnel and prints the link (also copied to your clipboard), for
+example `https://calm-river-1234.trycloudflare.com`. Send that link to your friends. Your
+**Data** page shows it too while `host.cmd` runs.
 
 - Keep the window open. Closing it (or turning off / sleeping the PC) takes the site offline.
 - The link changes every time you run `host.cmd`; send the new one. (A permanent link needs a
-  free Cloudflare account with your own domain, or the cloud option below.)
-- Your own copy on port 8000 keeps running as usual; the two don't share data.
-- Friends' data lives in `backend/var/hosted.db` on this PC. Back it up by copying that file
-  while the site is stopped.
+  free Cloudflare account with your own domain, or the cloud option below.) If the app itself
+  restarts (an update, a crash), the window starts it again and the link stays the same.
+- **Your own data on your phone:** Data page → **Open on your phone** makes a private link
+  to the friends' address that opens your profile. Making a new one turns the old one off.
+- Everyone's data lives in `backend/var/planner.db` on this PC. Back it up by copying that
+  file while the site is stopped. (Before the two were merged on 2026-10-01, friends had their
+  own `hosted.db`; it was copied in by `backend/scripts/merge_db.py`, with backups in
+  `backend/var/backups/`.)
 - Read what friends send through "Report a problem":
   `cd backend` then `uv run python scripts/feedback.py`
-- Logs if something goes wrong: `backend/var/hosted-app.log`, `backend/var/hosted-tunnel.log`.
+- Logs if something goes wrong: `backend/var/app.log`, `backend/var/tunnel.log`.
 
 ### What your friends do
 
@@ -78,8 +90,9 @@ Notes:
   automatic account syncs only run while it's awake. Set it to 1 to keep syncing around the
   clock (costs a little more).
 - Game data refreshes itself daily into the volume, same as on your PC.
-- Moving friends from the PC version: stop `host.cmd`, then upload `backend/var/hosted.db`
-  as `/data/planner.db` (`fly sftp shell`, then `put`). Their private links keep working
+- Moving everyone from the PC version: stop `host.cmd`, then upload `backend/var/planner.db`
+  as `/data/planner.db` (`fly sftp shell`, then `put`). In the cloud everyone, you included,
+  opens their profile with a private link (yours: make a phone link on the PC first). Their private links keep working
   with the new address (only the part before `/#key=` changes),
   but linked accounts must be linked again (the cloud has a different encryption key).
 
@@ -87,9 +100,9 @@ Notes:
 
 | Variable | What it does | PC friends' site | Cloud |
 |---|---|---|---|
-| `PP_MODE` | `local` (one owner) or `hosted` (private profiles, protections) | `hosted` | `hosted` |
-| `PP_DB_PATH` | Database file | `backend/var/hosted.db` | `/data/planner.db` |
-| `PP_GAMEDATA_DIR` | Where the daily game-data refresh writes | `backend/var/gamedata-hosted` | `/data/gamedata` |
+| `PP_MODE` | `local` (one owner) or `hosted` (private profiles, protections); on the PC your own address is always `local` | `hosted` | `hosted` |
+| `PP_DB_PATH` | Database file | `backend/var/planner.db` | `/data/planner.db` |
+| `PP_GAMEDATA_DIR` | Where the daily game-data refresh writes | `backend/var/gamedata` | `/data/gamedata` |
 | `PP_CLIENT_IP_HEADER` | Header with the visitor's address behind a proxy | `cf-connecting-ip` | `fly-client-ip` |
 | `PP_SECRET_KEY` | Encryption key for linked accounts | Credential Manager | Fly secret |
 | `PP_AUTO_SYNC_HOURS` | Re-sync linked accounts this often (0 = off) | 6 | 6 |

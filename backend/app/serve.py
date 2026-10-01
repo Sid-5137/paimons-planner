@@ -1,0 +1,93 @@
+"""Run the planner for you and your friends at once: one process, one database.
+
+    uv run python -m app.serve                     # just you, at http://127.0.0.1:8000
+    uv run python -m app.serve --public-port 8001  # plus the friends' site on 8001
+
+The owner's address works like local mode always has: no key, your own profile. The public
+port is the friends' site (hosted mode: a private key per visitor, rate limits); only the
+tunnel should point at it. Which address a request came in on is the only thing that
+decides this, so nothing a visitor sends can make them the owner.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import contextlib
+import signal
+
+import uvicorn
+
+OWNER, PUBLIC = "local", "hosted"
+
+
+class Tagged:
+    """Marks every request with the mode of the address it arrived on."""
+
+    def __init__(self, app, mode: str):
+        self.app = app
+        self.mode = mode
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] in ("http", "websocket"):
+            scope["pp_mode"] = self.mode
+        await self.app(scope, receive, send)
+
+
+class _Server(uvicorn.Server):
+    # Two servers share one process; Ctrl+C is handled once, below, for both.
+    @contextlib.contextmanager
+    def capture_signals(self):
+        yield
+
+
+async def serve(app, host: str, owner_port: int, public_port: int | None) -> None:
+    owner = _Server(
+        uvicorn.Config(Tagged(app, OWNER), host=host, port=owner_port, server_header=False)
+    )
+    servers = [owner]
+
+    def stop(*_):
+        for s in servers:
+            s.should_exit = True
+
+    signal.signal(signal.SIGINT, stop)
+    signal.signal(signal.SIGTERM, stop)
+
+    tasks = [asyncio.create_task(owner.serve())]
+    # The friends' address opens only once startup (game data, database) is done.
+    while not owner.started and not tasks[0].done():
+        await asyncio.sleep(0.05)
+    if public_port and owner.started:
+        public = _Server(
+            uvicorn.Config(
+                Tagged(app, PUBLIC),
+                host=host,
+                port=public_port,
+                lifespan="off",  # the owner's server already runs startup and shutdown
+                server_header=False,
+            )
+        )
+        servers.append(public)
+        tasks.append(asyncio.create_task(public.serve()))
+    done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+    stop()  # if either stops, stop both
+    await asyncio.gather(*tasks, return_exceptions=True)
+    for task in done:
+        task.result()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--owner-port", type=int, default=8000)
+    parser.add_argument("--public-port", type=int, default=None)
+    args = parser.parse_args()
+
+    from app.main import app
+
+    asyncio.run(serve(app, args.host, args.owner_port, args.public_port))
+
+
+if __name__ == "__main__":
+    main()
