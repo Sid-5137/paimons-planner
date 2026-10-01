@@ -156,3 +156,16 @@ def test_public_address_from_settings_on_a_server(tmp_path, fake):
     app = create_app(cfg, http=httpx.AsyncClient(transport=httpx.MockTransport(fake)))
     with TestClient(Tagged(app, OWNER)) as owner:
         assert owner.get("/api/meta").json()["public_url"] == "https://paimon.duckdns.org"
+
+
+def test_listen_binds_several_addresses_and_skips_unusable_ones():
+    from app.serve import listen
+
+    socks = listen(["127.0.0.1", "203.0.113.77"], 0)  # the second isn't on this machine
+    try:
+        assert len(socks) == 1 and socks[0].getsockname()[0] == "127.0.0.1"
+    finally:
+        for s in socks:
+            s.close()
+    with pytest.raises(OSError):
+        listen(["203.0.113.77"], 0)

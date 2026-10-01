@@ -15,6 +15,8 @@ import argparse
 import asyncio
 import contextlib
 import signal
+import socket
+import sys
 
 import uvicorn
 
@@ -41,10 +43,42 @@ class _Server(uvicorn.Server):
         yield
 
 
+def listen(hosts: list[str], port: int) -> list[socket.socket]:
+    """Bound sockets for several addresses at once, e.g. 0.0.0.0 and :: in a container (Docker
+    forwards over IPv4, Fly's private network uses IPv6). An address that can't be bound here
+    (no IPv6, say) is skipped as long as another one works."""
+    socks, errors = [], []
+    for host in hosts:
+        family = socket.AF_INET6 if ":" in host else socket.AF_INET
+        sock = socket.socket(family, socket.SOCK_STREAM)
+        try:
+            if family == socket.AF_INET6:
+                sock.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 1)
+            if sys.platform != "win32":  # on Windows this would let others share the port
+                sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind((host, port))
+        except OSError as exc:
+            sock.close()
+            errors.append(f"{host}: {exc}")
+            continue
+        socks.append(sock)
+    if not socks:
+        raise OSError(f"Can't listen on port {port}: {'; '.join(errors)}")
+    return socks
+
+
+def _server(app, mode: str, hosts: list[str], port: int, **options) -> tuple[_Server, dict]:
+    """A server for one address (uvicorn binds it) or several (we bind them)."""
+    if len(hosts) == 1:
+        config = uvicorn.Config(Tagged(app, mode), host=hosts[0], port=port, **options)
+        return _Server(config), {}
+    config = uvicorn.Config(Tagged(app, mode), **options)
+    return _Server(config), {"sockets": listen(hosts, port)}
+
+
 async def serve(app, host: str, owner_port: int, public_port: int | None) -> None:
-    owner = _Server(
-        uvicorn.Config(Tagged(app, OWNER), host=host, port=owner_port, server_header=False)
-    )
+    hosts = [h.strip() for h in host.split(",") if h.strip()]
+    owner, owner_bind = _server(app, OWNER, hosts, owner_port, server_header=False)
     servers = [owner]
 
     def stop(*_):
@@ -54,22 +88,21 @@ async def serve(app, host: str, owner_port: int, public_port: int | None) -> Non
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
 
-    tasks = [asyncio.create_task(owner.serve())]
+    tasks = [asyncio.create_task(owner.serve(**owner_bind))]
     # The friends' address opens only once startup (game data, database) is done.
     while not owner.started and not tasks[0].done():
         await asyncio.sleep(0.05)
     if public_port and owner.started:
-        public = _Server(
-            uvicorn.Config(
-                Tagged(app, PUBLIC),
-                host=host,
-                port=public_port,
-                lifespan="off",  # the owner's server already runs startup and shutdown
-                server_header=False,
-            )
+        public, public_bind = _server(
+            app,
+            PUBLIC,
+            hosts,
+            public_port,
+            lifespan="off",  # the owner's server already runs startup and shutdown
+            server_header=False,
         )
         servers.append(public)
-        tasks.append(asyncio.create_task(public.serve()))
+        tasks.append(asyncio.create_task(public.serve(**public_bind)))
     done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
     stop()  # if either stops, stop both
     await asyncio.gather(*tasks, return_exceptions=True)
@@ -79,7 +112,7 @@ async def serve(app, host: str, owner_port: int, public_port: int | None) -> Non
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--host", default="127.0.0.1", help="one address, or several: 0.0.0.0,::")
     parser.add_argument("--owner-port", type=int, default=8000)
     parser.add_argument("--public-port", type=int, default=None)
     args = parser.parse_args()
