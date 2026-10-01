@@ -553,15 +553,70 @@ def test_helper_codes_expire_and_stay_few():
     assert codes.redeem(fresh) is None  # expired
 
 
-def test_helper_zip_has_the_extension(client):
+def test_helper_code_survives_a_refused_login(linked_client):
+    c = linked_client
+    code = c.post("/api/link/helper-code").json()["code"]
+
+    def send(cookies):
+        body = json.dumps({"code": code, "cookies": cookies})
+        return c.post("/api/link/helper", content=body, headers={"Content-Type": "text/plain"})
+
+    refused = send("_ga=1; foo=bar; baz=qux")  # e.g. signed out of HoYoLAB meanwhile
+    assert refused.status_code == 400 and refused.json()["code"] == "bad_cookies"
+    good = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    assert send(good).status_code == 200  # the same code still works after a refusal
+    assert send(good).json()["code"] == "bad_code"  # and is spent once it linked
+
+
+def _helper_zip(client):
     import io
     import zipfile
 
     r = client.get("/api/helper.zip")
     assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
-    names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
-    assert "paimons-planner-helper/manifest.json" in names
-    assert "paimons-planner-helper/popup.js" in names
+    return zipfile.ZipFile(io.BytesIO(r.content))
+
+
+def test_helper_zip_has_the_extension(client):
+    z = _helper_zip(client)
+    names = z.namelist()
+    prefix = "paimons-planner-helper/"
+    assert all(n.startswith(prefix) for n in names)  # one folder, for "Load unpacked"
+    files = {n.removeprefix(prefix) for n in names}
+    assert {"manifest.json", "popup.html", "popup.css", "popup.js", "README.md"} <= files
+    assert {f"icons/icon-{px}.png" for px in (16, 32, 48, 128)} <= files
+    # Developer and store material stays out of the download.
+    assert not [f for f in files if f.startswith(("tools/", "store/"))]
+
+    manifest = json.loads(z.read(prefix + "manifest.json"))
+    assert manifest["manifest_version"] == 3
+    assert all(part.isdigit() for part in manifest["version"].split("."))
+    assert len(manifest["description"]) <= 132  # the Chrome Web Store's limit
+    referenced = [
+        *manifest["icons"].values(),
+        *manifest["action"]["default_icon"].values(),
+        manifest["action"]["default_popup"],
+    ]
+    assert set(referenced) <= files
+    assert "<all_urls>" not in manifest.get("host_permissions", [])
+    assert z.read(prefix + "icons/icon-128.png").startswith(b"\x89PNG")
+
+
+def test_helper_zip_matches_the_store_package(client):
+    """The friends' download and extension/tools/package.py ship the same files."""
+    import importlib.util
+
+    from app.settings import REPO_DIR
+
+    spec = importlib.util.spec_from_file_location(
+        "helper_package", REPO_DIR / "extension" / "tools" / "package.py"
+    )
+    package = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(package)
+    names = _helper_zip(client).namelist()
+    assert sorted(n.removeprefix("paimons-planner-helper/") for n in names) == (
+        package.runtime_files()
+    )
 
 
 class _FakeResponse:

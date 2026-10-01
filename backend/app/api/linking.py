@@ -7,6 +7,7 @@ import json
 import logging
 import re
 import zipfile
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
@@ -92,8 +93,31 @@ async def link_cookies(body: CookieRequest, request: Request, profile: ProfileDe
 # valid one-time code. The helper sends text/plain so the browser skips the CORS preflight.
 
 HELPER_CORS = {"Access-Control-Allow-Origin": "*"}
-EXTENSION_FILES = ("manifest.json", "popup.html", "popup.js", "README.md")
+# What the helper needs at run time: the files a browser loads from the top of extension/
+# (manifest, popup page, styles, script) plus the README, and every asset in these folders.
+# tools/ (icon and packaging scripts) and store/ (store listing) stay out of the download.
+# extension/tools/package.py picks the same files for the web-store zip.
+EXTENSION_TOP_TYPES = frozenset({".json", ".html", ".css", ".js", ".md"})
+EXTENSION_DIRS = ("icons", "_locales")
+EXTENSION_DIR_TYPES = frozenset({".png", ".svg", ".json"})
 _HELPER_ZIP: dict[str, bytes] = {}
+
+
+def extension_files(folder: Path) -> list[str]:
+    """The helper's runtime files, as sorted '/'-separated paths relative to extension/."""
+
+    def wanted(path: Path, types: frozenset[str]) -> bool:
+        return path.is_file() and not path.name.startswith(".") and path.suffix in types
+
+    names = [p.name for p in folder.iterdir() if wanted(p, EXTENSION_TOP_TYPES)]
+    for sub in EXTENSION_DIRS:
+        if (folder / sub).is_dir():
+            names += [
+                p.relative_to(folder).as_posix()
+                for p in (folder / sub).rglob("*")
+                if wanted(p, EXTENSION_DIR_TYPES)
+            ]
+    return sorted(names)
 
 
 class HelperRequest(BaseModel):
@@ -116,7 +140,10 @@ async def link_with_helper(request: Request):
         body = HelperRequest.model_validate_json(await request.body())
     except ValidationError:
         return reply({"code": "bad_request", "message": "The helper sent something odd."}, 400)
-    profile_id = request.app.state.helper_codes.redeem(body.code)
+    codes = request.app.state.helper_codes
+    # Look first, use up later: if the login is refused (say HoYoLAB signed the user out), the
+    # helper can try again with the same code instead of sending them back to the site.
+    profile_id = codes.peek(body.code)
     if profile_id is None:
         return reply(
             {
@@ -134,6 +161,7 @@ async def link_with_helper(request: Request):
         link = await linking.finish_link(get_engine(), box, profile_id, "helper", cookies)
     except SourceError as exc:
         return reply({"code": exc.code, "message": exc.message}, 400)
+    codes.redeem(body.code)  # linked: the code is spent
     return reply({"status": "linked", "link": link})
 
 
@@ -145,10 +173,10 @@ def helper_zip():
         if not (folder / "manifest.json").exists():
             raise HTTPException(404, "The browser helper isn't included in this installation.")
         buffer = io.BytesIO()
+        # Inside a folder, so "Load unpacked" can point at the unzipped folder directly.
         with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
-            for name in EXTENSION_FILES:
-                if (folder / name).exists():
-                    z.write(folder / name, f"paimons-planner-helper/{name}")
+            for name in extension_files(folder):
+                z.write(folder / name, f"paimons-planner-helper/{name}")
         _HELPER_ZIP["zip"] = buffer.getvalue()
     return Response(
         _HELPER_ZIP["zip"],
