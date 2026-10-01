@@ -1,0 +1,592 @@
+/* Paimon's Planner helper popup. Colours match the planner site; all tokens live here. */
+
+:root {
+  color-scheme: dark;
+  --ink: #0a0c14;
+  --surface: #12151f;
+  --surface-2: #181c29;
+  --line: rgb(255 255 255 / 0.07);
+  --line-strong: rgb(255 255 255 / 0.12);
+  --gold-1: #f3d58f;
+  --gold-2: #d9a84e;
+  --on-gold: #14110a;
+  --text: #c9cede;
+  --text-strong: #eef0f6;
+  --muted: #7f879e;
+  --ok: #5fd3b4;
+  --bad: #f07f74;
+  --radius: 14px;
+  --radius-sm: 12px;
+  --font: ui-sans-serif, system-ui, "Segoe UI", Inter, -apple-system, Roboto, sans-serif;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ink);
+}
+
+body {
+  width: 360px;
+  color: var(--text);
+  font: 13px/1.5 var(--font);
+  -webkit-font-smoothing: antialiased;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+p {
+  margin: 0;
+}
+
+b {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+/* --- Header ---------------------------------------------------------------------------- */
+
+.top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--surface-2), var(--ink));
+}
+
+.logo {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+
+.brand-name {
+  color: var(--gold-1);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.brand-sub {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* --- Views ----------------------------------------------------------------------------- */
+
+main {
+  padding: 16px;
+}
+
+.view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.view.center {
+  align-items: center;
+  text-align: center;
+  padding: 18px 0 10px;
+}
+
+h1 {
+  margin: 0;
+  color: var(--text-strong);
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.lead {
+  color: var(--text);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.small {
+  font-size: 12px;
+}
+
+.card {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.note {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-size: 12px;
+}
+
+.note-gold {
+  border-color: rgb(243 213 143 / 0.25);
+  background: rgb(243 213 143 / 0.06);
+  color: var(--text-strong);
+}
+
+.warn {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* --- Steps (not on a planner tab) ------------------------------------------------------ */
+
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.step {
+  display: flex;
+  gap: 12px;
+  padding: 12px 14px;
+  counter-increment: step;
+}
+
+.step + .step {
+  border-top: 1px solid var(--line);
+}
+
+.step-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border: 1px solid rgb(243 213 143 / 0.45);
+  border-radius: 999px;
+  color: var(--gold-1);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.step-mark::before {
+  content: counter(step);
+}
+
+.step.done .step-mark {
+  border-color: transparent;
+  background: rgb(95 211 180 / 0.16);
+  color: var(--ok);
+}
+
+.step.done .step-mark::before {
+  content: "✓";
+}
+
+.step-body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.step-title {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+
+.step-text {
+  color: var(--text);
+  font-size: 12px;
+}
+
+.step.done .step-text {
+  color: var(--ok);
+}
+
+/* --- Manual fallback ------------------------------------------------------------------- */
+
+.manual {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.manual summary {
+  padding: 11px 14px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: var(--radius);
+}
+
+.manual summary::-webkit-details-marker {
+  display: none;
+}
+
+.manual summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 14px;
+  color: var(--gold-2);
+  transition: transform 0.15s ease;
+}
+
+.manual[open] summary::before {
+  transform: rotate(90deg);
+}
+
+.manual summary:hover {
+  color: var(--text);
+}
+
+.manual-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 14px 14px;
+}
+
+.manual-form label {
+  margin-top: 4px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 9px 11px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  outline: none;
+  background: var(--ink);
+  color: var(--text-strong);
+  font: 13px var(--font);
+}
+
+#manual-code {
+  font-family: var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+input::placeholder {
+  color: #4d5468;
+  letter-spacing: normal;
+}
+
+input:focus {
+  border-color: rgb(243 213 143 / 0.6);
+  box-shadow: 0 0 0 3px rgb(243 213 143 / 0.12);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.field-error {
+  color: var(--bad);
+  font-size: 12px;
+}
+
+/* --- Destination ----------------------------------------------------------------------- */
+
+.dest {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-color: rgb(243 213 143 / 0.28);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(243 213 143 / 0.08), transparent 60%), var(--surface);
+}
+
+.dest-host {
+  color: var(--gold-1);
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.dest-origin {
+  color: var(--muted);
+  font: 11px var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.dest-mini {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 14px;
+}
+
+.dest-host-small {
+  color: var(--gold-1);
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+.badge {
+  align-self: flex-start;
+  margin-top: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgb(95 211 180 / 0.12);
+  color: var(--ok);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.facts {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.facts div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 10px;
+}
+
+.facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.facts dd {
+  margin: 0;
+  color: var(--text);
+  font-size: 12px;
+}
+
+#ready-account {
+  color: var(--text-strong);
+  font-family: var(--mono);
+}
+
+/* --- Results --------------------------------------------------------------------------- */
+
+.result {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 18px 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  text-align: center;
+}
+
+.result-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 4px;
+  border-radius: 999px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.result-ok .result-icon {
+  background: rgb(95 211 180 / 0.14);
+  color: var(--ok);
+}
+
+.result-bad .result-icon {
+  background: rgb(240 127 116 / 0.14);
+  color: var(--bad);
+}
+
+.result-ok {
+  border-color: rgb(95 211 180 / 0.25);
+}
+
+.result-bad {
+  border-color: rgb(240 127 116 / 0.25);
+}
+
+.accounts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.accounts li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+
+.accounts .name {
+  color: var(--text-strong);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.accounts .uid {
+  flex: none;
+  color: var(--muted);
+  font: 12px var(--mono);
+}
+
+/* --- Buttons --------------------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 9px 14px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font: 600 13px var(--font);
+  cursor: pointer;
+  transition:
+    filter 0.15s ease,
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.btn:focus-visible,
+.manual summary:focus-visible {
+  outline: 2px solid var(--gold-1);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.btn-primary {
+  min-height: 44px;
+  background: linear-gradient(180deg, var(--gold-1), var(--gold-2));
+  color: var(--on-gold);
+  font-size: 14px;
+  box-shadow:
+    0 1px 0 rgb(255 255 255 / 0.25) inset,
+    0 6px 18px -8px rgb(217 168 78 / 0.6);
+}
+
+.btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btn-ghost {
+  border-color: var(--line-strong);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.btn-ghost:hover:not(:disabled) {
+  border-color: rgb(243 213 143 / 0.35);
+  color: var(--text-strong);
+}
+
+.btn-small {
+  width: auto;
+  min-height: 30px;
+  margin-top: 4px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+}
+
+/* --- Spinner --------------------------------------------------------------------------- */
+
+.spinner {
+  width: 22px;
+  height: 22px;
+  border: 2px solid rgb(243 213 143 / 0.18);
+  border-top-color: var(--gold-1);
+  border-radius: 999px;
+  animation: spin 0.8s linear infinite;
+}
+
+.spinner-lg {
+  width: 38px;
+  height: 38px;
+  border-width: 3px;
+  margin-bottom: 4px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2.4s;
+  }
+
+  .btn,
+  .manual summary::before {
+    transition: none;
+  }
+}
+
+/* --- Footer ---------------------------------------------------------------------------- */
+
+.foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.foot b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.version {
+  flex: none;
+  font-family: var(--mono);
+}

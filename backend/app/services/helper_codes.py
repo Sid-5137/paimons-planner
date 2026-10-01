@@ -41,6 +41,12 @@ class HelperCodes:
         self._codes[code] = (profile_id, self.clock() + CODE_TTL)
         return code
 
+    def peek(self, code: str) -> str | None:
+        """The profile the code belongs to, or None, without using the code up."""
+        self._expire()
+        entry = self._codes.get(normalize(code))
+        return entry[0] if entry else None
+
     def redeem(self, code: str) -> str | None:
         """The profile the code belongs to, or None. A code works only once."""
         self._expire()
