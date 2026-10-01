@@ -155,8 +155,22 @@ def add_wishes(s: Session, account_id: int, wishes: Iterable[ImportedWish], sour
     return added
 
 
-def load_records(s: Session, account_id: int) -> list[WishRecord]:
-    return list(s.exec(select(WishRecord).where(WishRecord.account_id == account_id)).all())
+def load_records(s: Session, account_id: int) -> list:
+    """Every stored wish with all its fields (rows with attribute access, e.g. `.item_id`),
+    for the UIGF export. Plain columns rather than ORM objects: there can be thousands."""
+    return list(
+        s.exec(
+            select(
+                WishRecord.id,
+                WishRecord.gacha_type,
+                WishRecord.time,
+                WishRecord.name,
+                WishRecord.item_type,
+                WishRecord.rank,
+                WishRecord.item_id,
+            ).where(WishRecord.account_id == account_id)
+        ).all()
+    )
 
 
 def wish_fingerprint(s: Session, account_id: int) -> tuple[int, str | None, str | None]:
