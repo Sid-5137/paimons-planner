@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
+from threading import Lock
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -67,10 +68,14 @@ def team_view(
 CACHE_SIZE = 64  # accounts whose results stay computed (the oldest is dropped first)
 
 
+_REMEMBER_LOCK = Lock()  # requests run in worker threads
+
+
 def remember(cache: dict, key, value) -> None:
-    cache[key] = value
-    while len(cache) > CACHE_SIZE:
-        cache.pop(next(iter(cache)))
+    with _REMEMBER_LOCK:
+        cache[key] = value
+        while len(cache) > CACHE_SIZE:
+            cache.pop(next(iter(cache)))
 
 
 def _current_banner_names(catalog: Catalog, region: str | None) -> list[str]:

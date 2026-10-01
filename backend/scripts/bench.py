@@ -6,6 +6,7 @@ Run from backend/:
   uv run python scripts/bench.py --compare var/golden   # prove responses are unchanged
   uv run python scripts/bench.py --profile teams        # cProfile one endpoint's first call
   uv run python scripts/bench.py --synthetic 90         # a made-up roster of 90 characters
+  uv run python scripts/bench.py --good 1500            # plus a GOOD inventory (1500 spare)
 
 "Cold" is the first call in a fresh process (nothing cached); "warm" is the median of
 repeated calls once the endpoint has been called. Sizes are raw JSON and gzip -9.
@@ -99,6 +100,55 @@ def synthesize_roster(db: Path, gamedata: Path, count: int, seed: int = 7) -> No
     con.execute(
         "UPDATE rostersnapshot SET data = ? WHERE account_id = ? AND source = ?",
         (json.dumps(roster), account_id, source),
+    )
+    con.commit()
+    con.close()
+
+
+def synthesize_good(db: Path, gamedata: Path, spare: int, seed: int = 11) -> None:
+    """Give the first account a GOOD inventory: everything its characters wear, plus `spare`
+    made-up unequipped pieces (random sets, main stats, substats and levels)."""
+    from app.gamedata.catalog import Catalog
+    from app.recommend.artifacts import MAX_ROLL, Piece, from_hoyolab
+    from app.sources.good import Inventory
+
+    catalog = Catalog.load(BACKEND.parent / "data", gamedata)
+    con = sqlite3.connect(db)
+    account_id, data = con.execute(
+        "SELECT account_id, data FROM rostersnapshot WHERE source != 'good' "
+        "ORDER BY account_id LIMIT 1"
+    ).fetchone()
+    rng = random.Random(seed)
+    worn = [from_hoyolab(a, c["name"]) for c in json.loads(data) for a in c.get("artifacts") or []]
+    sets = [s["name"] for s in catalog.artifact_sets] or ["Gladiator's Finale"]
+    mains = {
+        1: ["hp_flat"],
+        2: ["atk_flat"],
+        3: ["atk_pct", "hp_pct", "def_pct", "elemental_mastery", "energy_recharge"],
+        4: ["atk_pct", "hp_pct", "pyro_dmg", "hydro_dmg", "cryo_dmg", "elemental_mastery"],
+        5: ["crit_rate", "crit_dmg", "atk_pct", "hp_pct", "healing_bonus", "elemental_mastery"],
+    }
+    pieces = [Piece(**{**p.__dict__, "id": f"good:{i}"}) for i, p in enumerate(worn)]
+    for i in range(spare):
+        slot = rng.randint(1, 5)
+        main = rng.choice(mains[slot])
+        keys = rng.sample([k for k in MAX_ROLL if k != main], 4)
+        pieces.append(
+            Piece(
+                id=f"good:{len(worn) + i}",
+                slot=slot,
+                set=rng.choice(sets),
+                rarity=rng.choice((4, 5, 5, 5)),
+                level=rng.choice((0, 0, 4, 8, 12, 16, 20)),
+                main=main,
+                subs=tuple((k, round(MAX_ROLL[k] * rng.uniform(0.7, 3.0), 1)) for k in keys),
+            )
+        )
+    inv = Inventory(source="bench", artifacts=pieces)
+    con.execute(
+        "INSERT OR REPLACE INTO rostersnapshot (account_id, source, fetched_at, data) "
+        "VALUES (?, 'good', ?, ?)",
+        (account_id, "2026-10-01 12:00:00", inv.to_json()),
     )
     con.commit()
     con.close()
@@ -290,6 +340,7 @@ def main() -> int:
     ap.add_argument("--only", help="comma-separated endpoint names")
     ap.add_argument("--no-cold", action="store_true", help="skip the fresh-process cold runs")
     ap.add_argument("--synthetic", type=int, help="replace the roster with N made-up characters")
+    ap.add_argument("--good", type=int, help="add a GOOD inventory with N extra spare pieces")
     ap.add_argument("--child", help=argparse.SUPPRESS)
     ap.add_argument("--params", help=argparse.SUPPRESS)
     args = ap.parse_args()
@@ -304,6 +355,8 @@ def main() -> int:
     copy_db(args.source, args.db)
     if args.synthetic:
         synthesize_roster(args.db, args.gamedata, args.synthetic)
+    if args.good is not None:
+        synthesize_good(args.db, args.gamedata, args.good)
     p = endpoint_params(args.db, args.gamedata)
     if args.profile:
         profile(args, p)

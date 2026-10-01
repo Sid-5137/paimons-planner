@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -107,8 +108,8 @@ class Rating:
     useful: list[str] = field(default_factory=list)  # useful substats, best first
 
 
-def rate(piece: Piece, profile: Profile, w: dict[str, float] | None = None) -> Rating:
-    w = w or weights(profile)
+def _project(piece: Piece, w: dict[str, float]) -> tuple[list[tuple[str, float]], float, float]:
+    """(weighted substat rolls best first, their sum, the sum expected at max level)."""
     parts = sorted(
         ((k, w.get(k, 0.0) * v / MAX_ROLL[k]) for k, v in piece.subs if k in MAX_ROLL),
         key=lambda kv: -kv[1],
@@ -121,7 +122,13 @@ def rate(piece: Piece, profile: Profile, w: dict[str, float] | None = None) -> R
     keys = [k for k, _ in piece.subs][:4]
     per_upgrade = (sum(w.get(k, 0.0) for k in keys) + 0.3 * (4 - len(keys))) / 4
     scale = RARITY_SCALE.get(piece.rarity, 0.4)
-    projected = rolls + left * per_upgrade * AVERAGE_ROLL * scale
+    return parts, rolls, rolls + left * per_upgrade * AVERAGE_ROLL * scale
+
+
+def rate(piece: Piece, profile: Profile, w: dict[str, float] | None = None) -> Rating:
+    w = w or weights(profile)
+    parts, rolls, projected = _project(piece, w)
+    scale = RARITY_SCALE.get(piece.rarity, 0.4)
     slot_key = MAIN_SLOTS.get(piece.slot)
     main_ok = slot_key is None or piece.main in getattr(profile, slot_key)
     # Lower-rarity pieces have fewer and smaller rolls; grade them against their own best.
@@ -138,16 +145,34 @@ def rate(piece: Piece, profile: Profile, w: dict[str, float] | None = None) -> R
     )
 
 
+def _wrong_main(piece: Piece, profile: Profile) -> bool:
+    """True when rating this piece for this wearer would find a main stat they don't want
+    (checked up front: most pieces in a bag don't suit a given character, so this skips
+    rating them). Unusual rarities still go through `rate`, which rejects them as before."""
+    slot_key = MAIN_SLOTS.get(piece.slot)
+    return (
+        slot_key is not None
+        and piece.rarity in ROLLS_AT_MAX
+        and piece.main not in getattr(profile, slot_key)
+    )
+
+
 def piece_value(piece: Piece, profile: Profile, w: dict[str, float]) -> float:
     """What a piece is worth to this wearer, in rolls (0 if the main stat is wrong)."""
-    r = rate(piece, profile, w)
-    if not r.main_ok:
+    if _wrong_main(piece, profile):
         return 0.0
+    if piece.rarity in ROLLS_AT_MAX:
+        projected = round(_project(piece, w)[2], 2)  # rate(...).projected; main stat wanted
+    else:
+        r = rate(piece, profile, w)  # an unusual rarity: rate() rejects it, as it always has
+        if not r.main_ok:
+            return 0.0
+        projected = r.projected
     # The main stat itself: worth more on a rarer piece. Even at +0 it gives about a third
     # of its final value, and levelling it is cheap.
     main = MAX_LEVEL.get(piece.rarity, 20)
     main_part = 3.0 * RARITY_SCALE.get(piece.rarity, 0.4) * (0.3 + 0.7 * min(1, piece.level / main))
-    return r.projected + main_part
+    return projected + main_part
 
 
 def set_bonus(pieces: list[Piece], profile: Profile) -> float:
@@ -172,6 +197,9 @@ def optimize(
     gains overall. A character's gains count more the higher they are in `characters`
     (most important first), so pieces flow towards the teams you use. Returns the final
     pieces per character.
+
+    A move only changes one or two characters, so each round reuses the gains worked out
+    for everyone else (keyed by how many times each character's pieces have changed).
     """
     names = [n for n, _ in characters]
     prof = dict(characters)
@@ -206,30 +234,47 @@ def optimize(
     shortlist = {
         (n, s): sorted(spare[s], key=lambda p, n=n: -value(n, p))[:12] for n in names for s in SLOTS
     }
+    # What's in the bag, counted by equality (as `p in spare[slot]` would test it) but
+    # without comparing pieces field by field on every look-up.
+    same: dict[Piece, int] = {}
+    kind = {id(p): same.setdefault(p, len(same)) for p in pieces}
+    bag = {s: Counter(kind[id(p)] for p in spare[s]) for s in SLOTS}
+    changed = dict.fromkeys(names, 0)  # moves that touched each character so far
+    gains: dict[tuple, float] = {}
+    bases: dict[tuple[str, int], float] = {}
 
     for _ in range(rounds):
         best: tuple[float, str, int, Piece, str | None] | None = None
         for name in names:
             mine = wear[name]
-            base = total(name, mine)
+            version = changed[name]
+            base = bases.get((name, version))
+            if base is None:
+                base = bases[(name, version)] = total(name, mine)
             for slot in SLOTS:
                 old = mine.get(slot)
                 for p in shortlist[(name, slot)]:
-                    if p not in spare[slot] or not wants(name, p):
+                    if not bag[slot][kind[id(p)]] or not wants(name, p):
                         continue
-                    gain = weight[name] * (total(name, {**mine, slot: p}) - base)
+                    key = (name, slot, id(p), version)
+                    gain = gains.get(key)
+                    if gain is None:
+                        gain = gains[key] = weight[name] * (total(name, {**mine, slot: p}) - base)
                     if gain >= MIN_GAIN * weight[name] and (best is None or gain > best[0]):
                         best = (gain, name, slot, p, None)
                 for other in names:
                     theirs = wear[other].get(slot)
                     if other == name or theirs is None or not wants(name, theirs):
                         continue
-                    back = {k: v for k, v in wear[other].items() if k != slot}
-                    if old is not None:
-                        back[slot] = old
-                    gain = weight[name] * (total(name, {**mine, slot: theirs}) - base) + weight[
-                        other
-                    ] * (total(other, back) - total(other, wear[other]))
+                    key = (name, slot, other, version, changed[other])
+                    gain = gains.get(key)
+                    if gain is None:
+                        back = {k: v for k, v in wear[other].items() if k != slot}
+                        if old is not None:
+                            back[slot] = old
+                        gain = gains[key] = weight[name] * (
+                            total(name, {**mine, slot: theirs}) - base
+                        ) + weight[other] * (total(other, back) - total(other, wear[other]))
                     if gain >= MIN_GAIN and (best is None or gain > best[0]):
                         best = (gain, name, slot, theirs, other)
         if best is None:
@@ -237,23 +282,32 @@ def optimize(
         _, name, slot, p, other = best
         old = wear[name].get(slot)
         if other is None:
-            spare[slot].remove(p)
+            bag[slot][kind[id(p)]] -= 1
             if old is not None:
-                spare[slot].append(old)
+                bag[slot][kind[id(old)]] += 1
         else:
             if old is not None:
                 wear[other][slot] = old
             else:
                 wear[other].pop(slot)
+            changed[other] += 1
         wear[name][slot] = p
+        changed[name] += 1
     return wear
 
 
-def verdict(piece: Piece, candidates: list[tuple[str, Profile]]) -> dict[str, Any]:
-    """Keep, level or fodder for a piece, and who it suits best."""
+def verdict(
+    piece: Piece,
+    candidates: list[tuple[str, Profile]],
+    weights_by_name: dict[str, dict[str, float]] | None = None,
+) -> dict[str, Any]:
+    """Keep, level or fodder for a piece, and who it suits best. Pass each candidate's
+    `weights` when judging many pieces, so they're worked out once."""
     best_name, best_rating = None, None
     for name, profile in candidates:
-        r = rate(piece, profile)
+        if _wrong_main(piece, profile):
+            continue  # its rating would have main_ok False
+        r = rate(piece, profile, weights_by_name.get(name) if weights_by_name else None)
         if r.main_ok and (best_rating is None or r.projected > best_rating.projected):
             best_name, best_rating = name, r
     if best_rating is None:

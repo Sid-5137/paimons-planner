@@ -517,6 +517,40 @@ def test_artifacts_from_hoyolab_then_a_good_file(linked_client):
     assert c.get(f"/api/accounts/{UID}/artifacts").json()["source"] == "hoyolab"
 
 
+def test_kept_answers_follow_a_new_sync_and_a_game_data_update(linked_client, monkeypatch):
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
+    c.post(f"/api/link/{link['id']}/sync")
+    url = f"/api/accounts/{UID}/artifacts"
+    first = c.get(url).json()
+    assert c.get(url).json() == first
+    assert first["characters"][0]["empty_slots"] == ["Plume", "Sands", "Goblet", "Circlet"]
+
+    # Furina now wears sands too: the next sync must show it, not the kept answer.
+    sands = {
+        **ROSTER[0]["artifacts"][0],
+        "slot": 3,
+        "slot_name": "Sands of Eon",
+        "main_stat": {"name": "HP", "value": "46.6%"},
+    }
+    synced = [{**ROSTER[0], "artifacts": [*ROSTER[0]["artifacts"], sands]}]
+
+    async def roster(cookies, uid):
+        return synced
+
+    monkeypatch.setattr(hoyolab, "fetch_roster", roster)
+    c.post(f"/api/link/{link['id']}/sync")
+    assert c.get(url).json()["characters"][0]["empty_slots"] == ["Plume", "Goblet", "Circlet"]
+
+    # A game-data update reloads the catalog and drops every kept answer.
+    from app.services.gamedata import reload_catalog
+
+    assert c.app.state.artifacts_cache
+    reload_catalog(c.app, c.app.state.settings)
+    assert not c.app.state.artifacts_cache
+
+
 def test_browser_helper_links_with_a_one_time_code(linked_client):
     c = linked_client
     code = c.post("/api/link/helper-code").json()["code"]
