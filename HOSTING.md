@@ -112,7 +112,7 @@ Notes:
   in the first week.
 - Cheaper or free alternatives (Railway $5 flat; Oracle Cloud Always Free, a do-it-yourself
   Linux server) and a permanent link for this PC (a named Cloudflare Tunnel with your own
-  domain, ~$10/year) are compared in the research notes from 2026-10-01.
+  domain, ~$10/year) are compared in `docs/research/hosting-options.md`.
 
 ## Settings reference (environment variables)
 
