@@ -14,7 +14,7 @@ import logging
 import time
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -28,6 +28,8 @@ from app.sources.common import SourceError
 log = logging.getLogger(__name__)
 
 REFRESH_SECONDS = 24 * 3600
+STRIDE = 5  # a spot in the page's flat lists: id, x, y, floor, area
+CACHE_FORMAT = 2  # bump when STRIDE or the snapshot's shape changes (old caches are refetched)
 NOTES_KEPT = 2000  # spot notes kept in memory (fetched when someone opens a spot)
 NOTE_SECONDS = 24 * 3600
 
@@ -36,6 +38,17 @@ NOTE_SECONDS = 24 * 3600
 class MapConfig:
     groups: tuple[int, ...]
     layers: tuple[dict[str, Any], ...]
+    explored_map: int = 0
+    # Area id → the Battle Chronicle regions in it (see map.yaml → explored).
+    explored_areas: dict[int, tuple[str, ...]] = field(default_factory=dict)
+
+    def labels_where(self, done_when: str) -> set[int]:
+        return {
+            label["id"]
+            for layer in self.layers
+            if layer.get("done_when") == done_when
+            for label in layer["labels"]
+        }
 
     def stats(self) -> dict[int, str]:
         """Category id → its Battle Chronicle counter."""
@@ -62,10 +75,55 @@ def load_config(data_dir: Path) -> MapConfig:
                 "done": str(layer.get("done", "Done")),
                 "title": str(layer.get("title", "{name}")),
                 "show": bool(layer.get("show", False)),
+                "done_when": layer.get("done_when"),
                 "labels": [{**lab, "id": int(lab["id"])} for lab in labels],
             }
         )
-    return MapConfig(tuple(int(g) for g in raw.get("groups") or []), tuple(layers))
+    explored = raw.get("explored") or {}
+    return MapConfig(
+        groups=tuple(int(g) for g in raw.get("groups") or []),
+        layers=tuple(layers),
+        explored_map=int(explored.get("map") or 0),
+        explored_areas={
+            int(area): tuple(str(n) for n in names)
+            for area, names in (explored.get("areas") or {}).items()
+        },
+    )
+
+
+def _name(text: str) -> str:
+    return " ".join(str(text).split()).casefold()
+
+
+def explored_areas(regions: list[dict[str, Any]], areas: dict[int, tuple[str, ...]]) -> list[int]:
+    """Areas whose listed Battle Chronicle regions, and their sub-regions, are all 100%
+    explored. A listed region missing from the chronicle means "not explored": a renamed or
+    new region can only hide too little, never too much."""
+    by_name = {_name(r["name"]): r for r in regions}
+    done = []
+    for area, names in areas.items():
+        found = [by_name.get(_name(n)) for n in names]
+        if not names or not all(found):
+            continue
+        ids = {r["id"] for r in found}
+        group = [*found, *(r for r in regions if r.get("parent") in ids)]
+        if all(float(r.get("explored") or 0) >= 100 for r in group):
+            done.append(area)
+    return sorted(done)
+
+
+def all_found(
+    stats: dict[str, int], stat_by_label: dict[int, str], totals: dict[int, int], labels: set[int]
+) -> list[int]:
+    """Kinds (oculi) where the Battle Chronicle's count equals every spot on HoYoLAB's maps.
+    Exactly equal: a count above the maps' total means the maps miss some, so it proves
+    nothing."""
+    out = []
+    for label in labels:
+        key = stat_by_label.get(label)
+        if key in stats and totals.get(label) and stats[key] == totals[label]:
+            out.append(label)
+    return sorted(out)
 
 
 def _iso(ts: float) -> str:
@@ -75,20 +133,21 @@ def _iso(ts: float) -> str:
 def compact(
     labels: list[dict[str, Any]], points: list[dict[str, Any]], floors: dict[int, str]
 ) -> dict[str, Any]:
-    """What the page gets: categories with spots, and spots as flat [id, x, y, floor, …]
-    lists per category (about a quarter of the size of one object per spot)."""
+    """What the page gets: categories with spots, and spots as flat [id, x, y, floor, area,
+    …] lists per category (about a quarter of the size of one object per spot)."""
     by_label: dict[int, list[int]] = {}
     for p in sorted(points, key=lambda p: p["id"]):
-        by_label.setdefault(p["label"], []).extend((p["id"], p["x"], p["y"], p["floor"]))
+        by_label.setdefault(p["label"], []).extend((p["id"], p["x"], p["y"], p["floor"], p["area"]))
     used_floors = {p["floor"] for p in points if p["floor"]}
     shown = []
     for lab in labels:
-        count = len(by_label.get(lab["id"], ())) // 4
+        count = len(by_label.get(lab["id"], ())) // STRIDE
         if count or lab["parent"] == 0:
             shown.append({**lab, "count": count})
     groups_used = {lab["parent"] for lab in shown if lab["count"]}
     shown = [lab for lab in shown if lab["count"] or lab["id"] in groups_used]
     return {
+        "format": CACHE_FORMAT,
         "labels": shown,
         "points": {str(k): v for k, v in by_label.items()},
         "floors": {str(k): v for k, v in floors.items() if k in used_floors},
@@ -121,9 +180,12 @@ class MapStore:
     def _read(self, key: str) -> dict[str, Any] | None:
         if key not in self._data:
             try:
-                self._data[key] = json.loads(self._path(key).read_text(encoding="utf-8"))
+                data = json.loads(self._path(key).read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 return None
+            if key.startswith("map-") and data.get("format") != CACHE_FORMAT:
+                return None  # saved by an older version of the app
+            self._data[key] = data
         return self._data[key]
 
     def _write(self, key: str, value: dict[str, Any]) -> None:
@@ -194,14 +256,27 @@ class MapStore:
         return {
             "id": map_id,
             "updated": _iso(data["fetched"]),
-            **{k: v for k, v in data.items() if k != "fetched"},
+            "stride": STRIDE,  # browsers may still hold an older copy (4 numbers a spot)
+            **{k: v for k, v in data.items() if k not in ("fetched", "format")},
         }
+
+    async def totals(self) -> dict[int, int]:
+        """Spots per category across every published map (for "all found")."""
+        out: dict[int, int] = {}
+        for m in await self.maps():
+            try:
+                snapshot = await self.snapshot(m["id"])
+            except SourceError:
+                continue
+            for lab in snapshot["labels"]:
+                out[lab["id"]] = out.get(lab["id"], 0) + lab["count"]
+        return out
 
     async def has_spot(self, map_id: int, point_id: int) -> bool:
         snapshot = await self.snapshot(map_id)
         cached = self._spot_ids.get(map_id)
         if cached is None or cached[0] != snapshot["updated"]:
-            ids = {pid for flat in snapshot["points"].values() for pid in flat[::4]}
+            ids = {pid for flat in snapshot["points"].values() for pid in flat[::STRIDE]}
             cached = self._spot_ids[map_id] = (snapshot["updated"], ids)
         return point_id in cached[1]
 

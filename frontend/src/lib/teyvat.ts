@@ -22,6 +22,8 @@ export interface MapView {
 
 export interface TeyvatMap {
 	setSpots(spots: DrawnSpot[], selected: number | null): void;
+	/** The drawn spots in view, leaving out edges covered by panels (in pixels). */
+	onScreen(covered?: { left: number; top: number }): DrawnSpot[];
 	focus(spot: Spot): void;
 	view(): MapView;
 	destroy(): void;
@@ -258,6 +260,14 @@ export function createMap(
 			spots = next;
 			selected = pick;
 			schedule();
+		},
+		onScreen(covered = { left: 0, top: 0 }) {
+			const size = map.getSize();
+			const bounds = L.latLngBounds(
+				map.containerPointToLatLng([Math.min(covered.left, size.x), Math.min(covered.top, size.y)]),
+				map.containerPointToLatLng([size.x, size.y])
+			);
+			return spots.filter((s) => bounds.contains([s.y, s.x]));
 		},
 		focus(spot) {
 			const zoom = Math.max(map.getZoom(), info.max_zoom - 1);

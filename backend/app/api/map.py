@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from app.api.deps import AccountDep, SessionDep
 from app.services import linking
-from app.services.map_data import MapStore
+from app.services.map_data import MapStore, all_found, explored_areas
 from app.sources.common import SourceError
 from app.storage import repository as repo
 from app.storage.db import get_engine
@@ -102,11 +102,34 @@ async def account_map(account: AccountDep, session: SessionDep, request: Request
         session.expire_all()
         row = repo.get_progress(session, account.id)
     data = json.loads(row.data) if row else None
+    progress = progress_view(data, store.config.stats())
     return {
         "linked": account.link_id is not None,
         "done": {str(k): v for k, v in repo.map_marks(session, account.id).items()},
-        "progress": progress_view(data, store.config.stats()),
+        "progress": progress,
         "progress_error": (data or {}).get("error"),
+        "left": await _left(store, data if progress else None),
+    }
+
+
+async def _left(store: MapStore, data: dict[str, Any] | None) -> dict[str, Any]:
+    """What the Battle Chronicle proves is done, for "Only what's left": fully explored areas
+    (on one map) and kinds with every spot found."""
+    config = store.config
+    if not data:
+        return {"map": config.explored_map, "areas": [], "names": [], "all_found": []}
+    try:
+        totals = await store.totals()
+    except SourceError:
+        totals = {}
+    areas = explored_areas(data.get("regions") or [], config.explored_areas)
+    return {
+        "map": config.explored_map,
+        "areas": areas,
+        "names": [config.explored_areas[a][0] for a in areas],  # e.g. "Mondstadt"
+        "all_found": all_found(
+            data.get("stats") or {}, config.stats(), totals, config.labels_where("all_found")
+        ),
     }
 
 

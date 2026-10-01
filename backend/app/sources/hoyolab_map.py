@@ -114,6 +114,7 @@ async def fetch_points(http: httpx.AsyncClient, map_id: int, group: int) -> list
                 "x": round(float(p["x_pos"])),
                 "y": round(float(p["y_pos"])),
                 "floor": int(floor),
+                "area": int(p.get("area_id") or 0),  # on Teyvat: the nation (see map.yaml)
             }
         )
     return out

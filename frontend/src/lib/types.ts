@@ -635,6 +635,8 @@ export interface MapLayer {
 	/** A spot's name from its category's, e.g. "Shrine of Depths · {name}". */
 	title: string;
 	show: boolean;
+	/** How "Only what's left" can tell these are done, beyond ticks (Battle Chronicle). */
+	done_when?: 'explored' | 'all_found' | null;
 	labels: { id: number; name?: string; stat?: string }[];
 }
 
@@ -656,8 +658,10 @@ export interface MapLabel {
 export interface MapSpots {
 	id: number;
 	updated: string;
+	/** Numbers per spot in `points` (missing in copies cached before areas: 4). */
+	stride?: number;
 	labels: MapLabel[];
-	/** Category id → flat [id, x, y, floor, id, x, y, floor, …]. */
+	/** Category id → flat [id, x, y, floor, area, id, x, …]. */
 	points: Record<string, number[]>;
 	floors: Record<string, string>;
 }
@@ -681,4 +685,7 @@ export interface AccountMap {
 		regions: MapRegion[];
 	} | null;
 	progress_error: string | null;
+	/** What the Battle Chronicle proves is done: fully explored areas of one map, and kinds
+	 * (oculi) with every spot found. */
+	left: { map: number; areas: number[]; names: string[]; all_found: number[] };
 }

@@ -9,7 +9,14 @@ from fake_hoyo import UID
 from sqlmodel import Session
 from test_linking import linked_client  # noqa: F401  (fixture)
 
-from app.services.map_data import REFRESH_SECONDS, MapStore, load_config
+from app.services.map_data import (
+    REFRESH_SECONDS,
+    STRIDE,
+    MapStore,
+    all_found,
+    explored_areas,
+    load_config,
+)
 from app.settings import REPO_DIR
 from app.sources import hoyolab
 from app.sources.common import SourceError
@@ -152,9 +159,9 @@ def test_maps_and_spots(client, fake_map):
     assert labels[17]["count"] == 2 and labels[17]["icon"].startswith("https://act-webstatic")
     assert 44 not in labels  # its only spot is hidden on HoYoLAB
     assert 51 not in labels and 52 not in labels  # nothing to show in that group
-    assert spots["points"]["17"] == [100, -538, 747, 0, 101, -537, 747, 0]
-    assert spots["points"]["8"] == [332, -537, 747, 0, 333, 10, 20, 347]
-    assert spots["floors"] == {"347": "Hanging Corridor"}
+    assert spots["points"]["17"] == [100, -538, 747, 0, 1, 101, -537, 747, 0, 1]
+    assert spots["points"]["8"] == [332, -537, 747, 0, 1, 333, 10, 20, 347, 1]
+    assert spots["floors"] == {"347": "Hanging Corridor"} and spots["stride"] == STRIDE
 
     fetched = len(fake_map.calls)
     client.get("/api/map/2")
@@ -195,29 +202,35 @@ def test_old_copy_is_served_while_a_fresh_one_loads(tmp_path):
         fake.common_chests = 3
         now[0] += REFRESH_SECONDS + 1
         stale = await store.snapshot(2)  # answered at once from the old copy
-        assert len(stale["points"]["17"]) == 8
+        assert len(stale["points"]["17"]) == 2 * STRIDE
         await asyncio.gather(*store._background)
         fresh = await store.snapshot(2)
-        assert len(fresh["points"]["17"]) == 12
+        assert len(fresh["points"]["17"]) == 3 * STRIDE
 
         # A refresh that fails keeps the old copy.
         fake.down = True
         now[0] += REFRESH_SECONDS + 1
         await store.snapshot(2)
         await asyncio.gather(*store._background)
-        assert len((await store.snapshot(2))["points"]["17"]) == 12
+        assert len((await store.snapshot(2))["points"]["17"]) == 3 * STRIDE
 
     asyncio.run(scenario())
     # A restart reads the saved copy instead of asking HoYoLAB again.
     fake.down = True
     again = MapStore(http, tmp_path / "map", load_config(REPO_DIR / "data"), clock=lambda: now[0])
-    assert len(asyncio.run(again.snapshot(2))["points"]["17"]) == 12
+    assert len(asyncio.run(again.snapshot(2))["points"]["17"]) == 3 * STRIDE
 
 
 def test_ticking_spots_off(client, fake_map):
     make_account()
     view = client.get(f"/api/accounts/{UID}/map").json()
-    assert view == {"linked": False, "done": {}, "progress": None, "progress_error": None}
+    assert view == {
+        "linked": False,
+        "done": {},
+        "progress": None,
+        "progress_error": None,
+        "left": {"map": 2, "areas": [], "names": [], "all_found": []},
+    }
 
     r = client.put(f"/api/accounts/{UID}/map/done", json={"map_id": 2, "point_ids": [332, 100]})
     assert r.json()["done"] == {"2": [100, 332]}
@@ -302,3 +315,65 @@ def test_progress_reads_raw_counters_and_never_touches_privacy(monkeypatch):
     with pytest.raises(SourceError) as err:
         asyncio.run(hoyolab.fetch_progress({"ltoken_v2": "x", "ltuid_v2": "1"}, UID))
     assert err.value.code == "hidden"
+
+
+def test_an_old_cache_is_fetched_again(tmp_path):
+    folder = tmp_path / "map"
+    folder.mkdir()
+    (folder / "map-2.json").write_text('{"fetched": 9e12, "labels": [], "points": {}}')
+    fake = FakeMap()
+    http = httpx.AsyncClient(transport=httpx.MockTransport(fake))
+    store = MapStore(http, folder, load_config(REPO_DIR / "data"))
+    snapshot = asyncio.run(store.snapshot(2))
+    assert len(snapshot["points"]["17"]) == 2 * STRIDE  # not the old, empty copy
+
+
+REGIONS = [
+    {"id": 1, "parent": 0, "name": "Mondstadt", "explored": 100.0},
+    {"id": 3, "parent": 0, "name": "Dragonspine", "explored": 100.0},
+    {"id": 2, "parent": 0, "name": "Liyue", "explored": 100.0},
+    {"id": 6, "parent": 0, "name": "The Chasm", "explored": 100.0},
+    {"id": 7, "parent": 6, "name": "The Chasm: Underground Mines", "explored": 91.0},
+    {"id": 10, "parent": 0, "name": "Chenyu  vale", "explored": 100.0},
+    {"id": 4, "parent": 0, "name": "Inazuma", "explored": 97.2},
+]
+
+
+def test_explored_areas_need_every_region_and_sub_region():
+    areas = load_config(REPO_DIR / "data").explored_areas
+    # Mondstadt and Dragonspine done; Liyue waits for the Chasm's mines; Inazuma isn't 100%.
+    assert explored_areas(REGIONS, areas) == [1]
+    without_dragonspine = [r for r in REGIONS if r["name"] != "Dragonspine"]
+    assert explored_areas(without_dragonspine, areas) == []  # a missing region never counts
+    mines_done = [{**r, "explored": 100.0} if r["id"] == 7 else r for r in REGIONS]
+    assert explored_areas(mines_done, areas) == [1, 2]
+    assert explored_areas([], areas) == []
+
+
+def test_all_found_needs_an_exact_count():
+    stats = {"anemoculus_number": 66, "geoculus_number": 140, "electroculus_number": 100}
+    by_label = {5: "anemoculus_number", 6: "geoculus_number", 194: "electroculus_number"}
+    totals = {5: 66, 6: 131, 194: 181}
+    # 140 > 131: the maps miss some geoculi, so that proves nothing.
+    assert all_found(stats, by_label, totals, {5, 6, 194}) == [5]
+    assert all_found(stats, by_label, {}, {5}) == []
+
+
+def test_linked_account_gets_what_the_chronicle_proves_done(linked_client, fake, monkeypatch):  # noqa: F811
+    fake.map = FakeMap()
+    progress = {
+        "fetched_at": "2026-10-01T00:00:00Z",
+        "stats": {"common_chest_number": 2},
+        "regions": REGIONS,
+    }
+
+    async def fetch(cookies, uid):
+        return progress
+
+    monkeypatch.setattr(hoyolab, "fetch_progress", fetch)
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
+    c.post(f"/api/link/{link['id']}/sync")
+    left = c.get(f"/api/accounts/{UID}/map").json()["left"]
+    assert left == {"map": 2, "areas": [1], "names": ["Mondstadt"], "all_found": []}

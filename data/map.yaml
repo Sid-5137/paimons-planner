@@ -14,6 +14,9 @@ groups: [1, 4, 13, 186, 10, 426]
 
 # Quick layers on the Map page, in this order.
 #   show:   on when someone first opens the page.
+#   done_when: how "Only what's left" can tell (beyond the player's own ticks) that these are
+#           all done, from the Battle Chronicle: `explored` (the area is 100% explored, see
+#           `explored` below) or `all_found` (the count equals every spot on HoYoLAB's maps).
 #   done:   what ticking a spot means ("Opened" chest, "Collected" oculus).
 #   title:  the name shown on a spot, from the category's {name}.
 #   stat:   the Battle Chronicle counter for that kind, shown as "you: N".
@@ -24,6 +27,7 @@ layers:
     done: Opened
     title: "Shrine of Depths · {name}"
     show: true
+    done_when: explored
     labels:
       - { id: 8, name: Mondstadt }
       - { id: 9, name: Liyue }
@@ -36,6 +40,7 @@ layers:
   - key: chests
     name: Chests
     done: Opened
+    done_when: explored
     labels:
       - { id: 17, stat: common_chest_number }
       - { id: 44, stat: exquisite_chest_number }
@@ -45,6 +50,7 @@ layers:
   - key: chest_puzzles
     name: Chest puzzles
     done: Done
+    done_when: explored
     labels:
       - { id: 18 } # Seelie
       - { id: 64 } # Time Trial Challenge
@@ -55,6 +61,7 @@ layers:
   - key: oculi
     name: Oculi
     done: Collected
+    done_when: all_found
     labels:
       - { id: 5, stat: anemoculus_number }
       - { id: 6, stat: geoculus_number }
@@ -67,7 +74,26 @@ layers:
   - key: travel
     name: Waypoints & domains
     done: Unlocked
+    done_when: explored
     labels:
       - { id: 2 } # Statue of The Seven
       - { id: 3, stat: way_point_number }
       - { id: 154, stat: domain_number }
+
+# Teyvat's areas (HoYoLAB's area id on each spot: one per nation) and the Battle Chronicle
+# regions inside each. Once every one of them, and their sub-regions, is 100% explored, the
+# area's spots in `done_when: explored` layers are hidden by "Only what's left". A region
+# missing from a player's chronicle (or renamed) never counts as explored, so a wrong name
+# here can only hide too little. Checked 2026-10: e.g. Crimson Agate (Dragonspine) spots are
+# area 1, Clearwater Jade (Chenyu Vale) spots area 2.
+explored:
+  map: 2
+  areas:
+    1: [Mondstadt, Dragonspine]
+    2: [Liyue, The Chasm, Chenyu Vale]
+    3: [Inazuma]
+    4: [Sumeru]
+    8: [Fontaine]
+    11: [Natlan]
+    13: [Nod-Krai]
+    16: [Snezhnaya]

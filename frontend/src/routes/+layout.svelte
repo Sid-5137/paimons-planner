@@ -126,6 +126,8 @@
 	const adminConsole = $derived(
 		page.url.pathname === '/admin' || page.url.pathname.startsWith('/admin/')
 	);
+	// The map uses the whole screen: no page width limit, padding or footer.
+	const fullBleed = $derived(/^\/u\/\d+\/map\/?$/.test(page.url.pathname));
 
 	// Account setup: everyone chooses a username (required) once they have something here.
 	let nameDraft = $state('');
@@ -289,7 +291,7 @@
 		</div>
 	</aside>
 
-	<div class="relative z-10 flex min-h-screen flex-col lg:pl-64">
+	<div class="relative z-10 flex flex-col lg:pl-64 {fullBleed ? 'h-dvh' : 'min-h-screen'}">
 		<!-- Phones and tablets: top bar -->
 		<header
 			class="sticky top-0 z-20 flex items-center gap-3 border-b border-white/[0.06] bg-night-900/85 px-4 py-2.5 backdrop-blur-md lg:hidden"
@@ -299,7 +301,9 @@
 		</header>
 
 		<main
-			class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12"
+			class={fullBleed
+				? 'relative flex min-h-0 w-full flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0'
+				: 'mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12'}
 		>
 			{#if session.error}
 				<div class="panel mb-6 border-lost/40 px-5 py-4 text-sm text-lost">{session.error}</div>
@@ -318,7 +322,9 @@
 		</main>
 
 		<footer
-			class="mx-auto w-full max-w-6xl px-4 pb-28 text-center text-xs text-night-400/80 sm:px-6 lg:px-10 lg:pb-8 lg:text-left"
+			class="mx-auto w-full max-w-6xl px-4 pb-28 text-center text-xs text-night-400/80 sm:px-6 lg:px-10 lg:pb-8 lg:text-left {fullBleed
+				? 'hidden'
+				: ''}"
 		>
 			Fan-made and not affiliated with HoYoverse. Genshin Impact, its characters and artwork are
 			trademarks and © of HoYoverse.
