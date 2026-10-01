@@ -12,6 +12,34 @@ Which address a request comes in on is the only thing that decides who is the ow
 visitor can pretend to be you. `start.cmd` still runs just your address, without the public
 link; use one or the other.
 
+## Which option?
+
+| | Cost | Up when your PC is off? | Link |
+|---|---|---|---|
+| **1. This PC** (`host.cmd`) | Free | No | Changes every time you start it |
+| **2. Fly.io** | ~$4/month | Yes | Permanent |
+| **3. Oracle Cloud Always Free** | Free | Yes (Oracle may reclaim idle free servers) | Permanent (free duckdns name) |
+
+Start with 1 today; move to 3 (free) or 2 (paid, less hassle) for a permanent link.
+Prices and other providers: `docs/research/hosting-options.md`.
+
+## Which region?
+
+Choose by **where the people are, not the game server**. You and your friends are in India,
+so pick an India region (Oracle: Hyderabad or Mumbai; Fly has none, so Singapore). Your
+Genshin accounts being on the Europe server doesn't matter: HoYoverse answers every global
+server (Europe, Asia, America, TW/HK/MO) through the same HoYoLAB addresses, so the server's
+location only changes how fast pages load for you.
+
+**If you make the site public one day:**
+- Keep the India server and turn on Cloudflare's free proxy in front of your domain: the
+  site's files are then served from near each visitor worldwide; only data requests travel to
+  India (a fraction of a second extra from Europe or America).
+- Use a real domain (~$10/year) instead of duckdns.
+- Rename it: "Paimon" is a HoYoverse character, so a public site shouldn't carry it.
+- Don't rely on a free server that can be reclaimed; move to a paid host (Fly.io or a small
+  VPS). Moving is easy: the database is one file and the app is one container.
+
 ## Option 1: from this PC (free)
 
 **One time:** install Cloudflare's tunnel tool, which gives your PC a public `https://` link
@@ -72,7 +100,7 @@ database and backups.
   Windows Credential Manager. Unlinking deletes them. Passwords are never stored or logged.
 - Wish links (authkeys) are used once and never stored or logged.
 
-## Option 2: the cloud (Fly.io), later
+## Option 2: Fly.io (paid, ~$4/month, least hassle)
 
 For a permanent link that works with your PC off: one always-on small machine, about
 **$3.50 (Amsterdam) to $4.25 (Singapore) a month** (checked 2026-10-01). Fly has no free
@@ -123,8 +151,10 @@ server is done by one script (`deploy/oracle/`: Docker, automatic HTTPS with Cad
 backups).
 
 **A. On Oracle's website (you, ~15 minutes)**
-1. Sign up at https://www.oracle.com/cloud/free/. The **home region** is permanent: pick
-   India (Mumbai or Hyderabad) or Europe (Frankfurt/Amsterdam), wherever most friends are.
+1. Sign up at https://www.oracle.com/cloud/free/. The **home region** is permanent and
+   can't be changed: pick **India South (Hyderabad)** or **India West (Mumbai)**, where you
+   and your friends are (see "Which region?" above). The card is only to verify you; Always
+   Free resources aren't charged.
 2. Menu → Compute → Instances → **Create instance**:
    - Image: **Canonical Ubuntu 24.04**.
    - Shape: **Ampere** → VM.Standard.A1.Flex, 1 OCPU and 6 GB memory is plenty (marked
