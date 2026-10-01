@@ -5,9 +5,9 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.api.artifacts import router as artifacts_router
@@ -24,6 +24,7 @@ from app.hosting import install as install_protection
 from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
 from app.services.gamedata import gamedata_refresh_loop
+from app.services.helper_codes import HelperCodes
 from app.services.scheduler import auto_sync_loop
 from app.settings import Settings, settings
 from app.sources.gacha_log import GachaLogClient, Throttle
@@ -49,6 +50,7 @@ def create_app(
         app.state.gacha_client = GachaLogClient(client, Throttle(cfg.hoyo_min_interval))
         app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
         app.state.login_flows = LoginFlows()
+        app.state.helper_codes = HelperCodes()
         app.state.syncing = set()
         tasks = []
         if cfg.auto_sync_hours > 0:
@@ -78,6 +80,19 @@ def create_app(
         allow_headers=["*"],
     )
     install_protection(app, cfg)
+
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        # The traceback is still logged (redacted). Visitors get a plain message, not "500".
+        return JSONResponse(
+            {
+                "code": "server_error",
+                "message": "Something went wrong on our side. Please try again; if it keeps "
+                "happening, tell us with “Report a problem” at the bottom of the page.",
+            },
+            status_code=500,
+        )
+
     app.include_router(router)
     app.include_router(linking_router)
     app.include_router(teams_router)

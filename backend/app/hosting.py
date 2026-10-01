@@ -33,7 +33,9 @@ HOUR = 3600
 LIMITS = (
     Limit("new_profile", "POST", re.compile(r"^/api/profile$"), 10, HOUR),
     Limit("import", "POST", re.compile(r"^/api/imports|^/api/accounts/\d+/good$"), 20, HOUR),
-    Limit("login", "POST", re.compile(r"^/api/link/(login|cookies)$"), 30, HOUR),
+    # One login can take several steps (password, captcha, email code).
+    Limit("login", "POST", re.compile(r"^/api/link/(login|cookies|helper)$"), 60, HOUR),
+    Limit("helper_code", "POST", re.compile(r"^/api/link/helper-code$"), 20, HOUR),
     Limit("sync", "POST", re.compile(r"^/api/link/\d+/sync$"), 20, HOUR),
     Limit("lookup", "POST", re.compile(r"^/api/enka/"), 30, HOUR),
     Limit("feedback", "POST", re.compile(r"^/api/feedback$"), 10, HOUR),
@@ -55,12 +57,22 @@ class RateLimiter:
         self.clock = clock
         self.hits: dict[tuple[str, str], deque[float]] = defaultdict(deque)
 
+    def _matching(self, method: str, path: str) -> list[Limit]:
+        return [
+            lim for lim in self.limits if (lim.method in ("*", method)) and lim.path.search(path)
+        ]
+
+    def refund(self, method: str, path: str, visitor: str) -> None:
+        """Take back a counted request (it failed on our side, so it shouldn't count)."""
+        for lim in self._matching(method, path):
+            window = self.hits.get((lim.name, visitor))
+            if window:
+                window.pop()
+
     def check(self, method: str, path: str, visitor: str) -> int | None:
         """None if allowed (and counted), else seconds until the visitor may retry."""
         now = self.clock()
-        matched = [
-            lim for lim in self.limits if (lim.method in ("*", method)) and lim.path.search(path)
-        ]
+        matched = self._matching(method, path)
         for lim in matched:
             window = self.hits[(lim.name, visitor)]
             while window and now - window[0] >= lim.seconds:
@@ -95,19 +107,29 @@ def install(app: FastAPI, cfg: Settings) -> None:
             return JSONResponse(
                 {"code": "too_large", "message": "That upload is too big."}, status_code=413
             )
-        if cfg.mode == "hosted":
-            wait = limiter.check(request.method, request.url.path, visitor(request, cfg))
+        who = visitor(request, cfg)
+        counted = cfg.mode == "hosted"
+        if counted:
+            wait = limiter.check(request.method, request.url.path, who)
             if wait is not None:
+                minutes = max(1, round(wait / 60))
                 return JSONResponse(
                     {
                         "code": "rate_limited",
-                        "message": "Too many requests from you just now. Try again in a few "
-                        "minutes.",
+                        "message": "Too many tries from you in a short time. Please wait about "
+                        f"{minutes} minute{'s' if minutes != 1 else ''} and try again.",
                     },
                     status_code=429,
                     headers={"Retry-After": str(wait)},
                 )
-        response = await call_next(request)
+        try:
+            response = await call_next(request)
+        except Exception:
+            if counted:  # our crash: don't hold it against the visitor
+                limiter.refund(request.method, request.url.path, who)
+            raise
+        if counted and response.status_code >= 500:
+            limiter.refund(request.method, request.url.path, who)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
         if cfg.mode == "hosted":

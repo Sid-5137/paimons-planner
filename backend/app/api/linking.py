@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+import io
 import json
 import re
+import zipfile
 from typing import Any
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationError
 
 from app.api.deps import AccountDep, CatalogDep, ProfileDep, SessionDep
 from app.gamedata.catalog import Catalog
 from app.recommend.build import STAT_LABEL, check_build, map_talents, next_steps
 from app.services import linking
+from app.services.helper_codes import CODE_TTL
+from app.settings import REPO_DIR
 from app.sources import hoyolab
 from app.sources.common import SourceError
 from app.storage import repository as repo
@@ -70,6 +74,80 @@ async def link_cookies(body: CookieRequest, request: Request, profile: ProfileDe
     except SourceError as exc:
         return _error(exc)
     return {"status": "linked", "link": link}
+
+
+# --- Browser helper (extension/) ----------------------------------------------------------
+#
+# On a hosted site the helper can't know which private profile to link to, so the page asks
+# for a one-time code (bound to the visitor's profile) and puts it in its address; the
+# helper reads it from the open tab and sends it back with the cookies. The helper calls
+# from its own origin, so /link/helper allows any origin. That's safe: it acts only on a
+# valid one-time code. The helper sends text/plain so the browser skips the CORS preflight.
+
+HELPER_CORS = {"Access-Control-Allow-Origin": "*"}
+EXTENSION_FILES = ("manifest.json", "popup.html", "popup.js", "README.md")
+_HELPER_ZIP: dict[str, bytes] = {}
+
+
+class HelperRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=24)
+    cookies: str = Field(min_length=10, max_length=20_000, repr=False)
+
+
+@router.post("/link/helper-code")
+def helper_code(request: Request, profile: ProfileDep):
+    code = request.app.state.helper_codes.create(profile.id)
+    return {"code": code, "expires_in": CODE_TTL}
+
+
+@router.post("/link/helper")
+async def link_with_helper(request: Request):
+    def reply(body: dict[str, Any], status: int = 200) -> JSONResponse:
+        return JSONResponse(body, status_code=status, headers=HELPER_CORS)
+
+    try:
+        body = HelperRequest.model_validate_json(await request.body())
+    except ValidationError:
+        return reply({"code": "bad_request", "message": "The helper sent something odd."}, 400)
+    profile_id = request.app.state.helper_codes.redeem(body.code)
+    if profile_id is None:
+        return reply(
+            {
+                "code": "bad_code",
+                "message": "That code has expired or was already used. On the planner's "
+                "Account page, press Start linking again.",
+            },
+            400,
+        )
+    box = request.app.state.secret_box
+    try:
+        linking.require_box(box)
+        cookies = hoyolab.parse_cookie_text(body.cookies)
+        hoyolab.check_cookie_set(cookies)
+        link = await linking.finish_link(get_engine(), box, profile_id, "helper", cookies)
+    except SourceError as exc:
+        return reply({"code": exc.code, "message": exc.message}, 400)
+    return reply({"status": "linked", "link": link})
+
+
+@router.get("/helper.zip")
+def helper_zip():
+    """The browser helper as a zip, for friends to install (until it's in the web stores)."""
+    folder = REPO_DIR / "extension"
+    if "zip" not in _HELPER_ZIP:
+        if not (folder / "manifest.json").exists():
+            raise HTTPException(404, "The browser helper isn't included in this installation.")
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as z:
+            for name in EXTENSION_FILES:
+                if (folder / name).exists():
+                    z.write(folder / name, f"paimons-planner-helper/{name}")
+        _HELPER_ZIP["zip"] = buffer.getvalue()
+    return Response(
+        _HELPER_ZIP["zip"],
+        media_type="application/zip",
+        headers={"Content-Disposition": 'attachment; filename="paimons-planner-helper.zip"'},
+    )
 
 
 @router.get("/link")

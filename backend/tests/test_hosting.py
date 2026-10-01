@@ -134,3 +134,23 @@ def test_icon_proxy_only_fetches_icons_the_game_data_knows(client, fake):
     assert fake.enka_calls == 0  # refused without downloading anything
     client.get("/api/icons/UI_AvatarIcon_Diluc.png")  # known: the proxy tries upstream
     assert fake.enka_calls == 1
+
+
+def test_our_crashes_dont_count_against_the_visitor(hosted, monkeypatch):
+    from app.sources import hoyolab
+
+    async def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(hoyolab, "login_step", broken)
+    key = new_key(hosted, ip="192.0.2.50")
+    headers = {"X-Profile-Key": key, "CF-Connecting-IP": "192.0.2.50"}
+    hosted_raise = TestClient(hosted.app, raise_server_exceptions=False)
+    for _ in range(3):
+        r = hosted_raise.post(
+            "/api/link/login", headers=headers, json={"account": "a@b.c", "password": "x"}
+        )
+        assert r.status_code == 500
+        assert r.json()["code"] == "server_error" and "Report a problem" in r.json()["message"]
+    limiter = hosted.app.state.rate_limiter
+    assert not limiter.hits.get(("login", "192.0.2.50"))  # refunded

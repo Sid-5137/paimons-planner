@@ -10,7 +10,6 @@ backend/.hypothesis
 frontend/node_modules
 frontend/.svelte-kit
 frontend/build
-extension
 docs
 *.log
 .env

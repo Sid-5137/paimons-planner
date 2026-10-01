@@ -22,6 +22,7 @@ COPY backend/pyproject.toml backend/uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/ ./
 COPY data/ /app/data/
+COPY extension/ /app/extension/
 COPY --from=web /app/frontend/build /app/frontend/build
 
 ENV PP_MODE=hosted \

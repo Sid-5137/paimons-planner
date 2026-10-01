@@ -116,7 +116,11 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 	if (res.status === 204) return undefined as T;
 	const body = await res.json().catch(() => ({}));
 	if (!res.ok) {
-		const message = body.message ?? body.detail ?? `Request failed (${res.status})`;
+		const fallback =
+			res.status >= 500
+				? 'Something went wrong on our side. Please try again in a moment; if it keeps happening, use "Report a problem" at the bottom of the page.'
+				: `Request failed (${res.status})`;
+		const message = body.message ?? body.detail ?? fallback;
 		throw new ApiError(res.status, body.code ?? 'error', String(message));
 	}
 	return body as T;

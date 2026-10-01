@@ -510,3 +510,50 @@ def test_artifacts_from_hoyolab_then_a_good_file(linked_client):
     assert furina["changes"][0]["from"] is None
     assert c.delete(f"/api/accounts/{UID}/good").json() == {"ok": True}
     assert c.get(f"/api/accounts/{UID}/artifacts").json()["source"] == "hoyolab"
+
+
+def test_browser_helper_links_with_a_one_time_code(linked_client):
+    c = linked_client
+    code = c.post("/api/link/helper-code").json()["code"]
+    assert len(code) == 10
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    body = json.dumps({"code": code.lower(), "cookies": cookies})
+    # The helper sends text/plain (no CORS preflight) from its own origin.
+    r = c.post(
+        "/api/link/helper",
+        content=body,
+        headers={"Content-Type": "text/plain", "Origin": "chrome-extension://abc"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.headers["access-control-allow-origin"] == "*"
+    assert r.json()["link"]["method"] == "helper"
+    assert [link["method"] for link in c.get("/api/link").json()["links"]] == ["helper"]
+    again = c.post("/api/link/helper", content=body, headers={"Content-Type": "text/plain"})
+    assert again.status_code == 400 and again.json()["code"] == "bad_code"  # works once
+    junk = c.post("/api/link/helper", content=b"not json", headers={"Content-Type": "text/plain"})
+    assert junk.status_code == 400 and junk.headers["access-control-allow-origin"] == "*"
+
+
+def test_helper_codes_expire_and_stay_few():
+    from app.services.helper_codes import CODE_TTL, MAX_PER_PROFILE, HelperCodes
+
+    now = [0.0]
+    codes = HelperCodes(clock=lambda: now[0])
+    first = codes.create("p1")
+    for _ in range(MAX_PER_PROFILE):
+        codes.create("p1")
+    assert codes.redeem(first) is None  # pushed out by newer codes
+    fresh = codes.create("p2")
+    now[0] = CODE_TTL + 1
+    assert codes.redeem(fresh) is None  # expired
+
+
+def test_helper_zip_has_the_extension(client):
+    import io
+    import zipfile
+
+    r = client.get("/api/helper.zip")
+    assert r.status_code == 200 and r.headers["content-type"] == "application/zip"
+    names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
+    assert "paimons-planner-helper/manifest.json" in names
+    assert "paimons-planner-helper/popup.js" in names
