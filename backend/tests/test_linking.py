@@ -54,6 +54,11 @@ def fake_auth(monkeypatch):
         client = FakeAuthClient(script)
         holder["client"] = client
         monkeypatch.setattr(hoyolab, "make_client", lambda *a, **k: client)
+
+        async def scripted_login(client, account, password, **kwargs):
+            return await client._app_login(account, password, **kwargs)
+
+        monkeypatch.setattr(hoyolab, "app_login", scripted_login)
         return client
 
     async def fake_fetch(cookies, *, token_types):
