@@ -557,3 +557,66 @@ def test_helper_zip_has_the_extension(client):
     names = zipfile.ZipFile(io.BytesIO(r.content)).namelist()
     assert "paimons-planner-helper/manifest.json" in names
     assert "paimons-planner-helper/popup.js" in names
+
+
+class _FakeResponse:
+    def __init__(self, data, headers=None):
+        self.data = data
+        self.headers = headers or {}
+
+
+class _FakeAppClient:
+    """Just enough of genshin.Client for hoyolab.app_login."""
+
+    def __init__(self, response):
+        self.response = response
+        self.cookies = None
+        self.cookie_manager = self
+
+    async def _raw_request(self, method, url, json=None, headers=None):
+        self.sent_headers = headers
+        return self.response
+
+    def set_cookies(self, cookies):
+        self.cookies = cookies
+
+
+def test_app_login_reads_a_normal_reply():
+    import asyncio
+
+    reply = _FakeResponse(
+        {"retcode": 0, "data": {"token": {"token": "v2_ST"}, "user_info": {"aid": "1", "mid": "m"}}}
+    )
+    client = _FakeAppClient(reply)
+    result = asyncio.run(hoyolab.app_login(client, "a@b.c", "pw", device_id="dev"))
+    assert result.stoken == "v2_ST" and client.cookies["ltuid_v2"] == "1"
+    assert client.sent_headers["x-rpc-device_id"] == "dev"
+
+
+def test_app_login_without_a_token_asks_for_the_extra_step(caplog):
+    import asyncio
+
+    reply = _FakeResponse(
+        {
+            "retcode": 0,
+            "message": "OK",
+            "data": {"token": None, "user_info": None, "verify_info": {"ticket": "SECRET-T"}},
+        }
+    )
+    with pytest.raises(SourceError) as err:
+        asyncio.run(hoyolab.app_login(_FakeAppClient(reply), "a@b.c", "pw", device_id="d"))
+    assert err.value.code == "login_extra_step"
+    logged = caplog.text
+    assert "verify_info" in logged and "SECRET-T" not in logged  # shape only, never values
+
+
+def test_app_login_email_check_by_header():
+    import asyncio
+    import json as _json
+
+    ticket = {"verify_str": {"ticket": "t", "verify_type": "email"}, "risk_ticket": "r"}
+    reply = _FakeResponse(
+        {"retcode": 0, "data": {"token": None}}, {"x-rpc-verify": _json.dumps(ticket)}
+    )
+    result = asyncio.run(hoyolab.app_login(_FakeAppClient(reply), "a@b.c", "pw", device_id="d"))
+    assert type(result).__name__ == "ActionTicket"

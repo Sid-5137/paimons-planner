@@ -48,22 +48,33 @@ $env:PP_CORS_ORIGINS = ' '      # none needed: the site and its API share one ad
 
 $appLog = "$var\hosted-app.log"
 $tunnelLog = "$var\hosted-tunnel.log"
-$app = Start-Process -FilePath $uv -WorkingDirectory "$root\backend" -WindowStyle Hidden -PassThru `
-    -ArgumentList 'run', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$port" `
-    -RedirectStandardOutput "$appLog.out" -RedirectStandardError $appLog
 
-try {
-    Write-Host "Starting the app..."
-    $ready = $false
+# The app runs under this window's watch: if it stops (a crash, or an update that restarts
+# it), it's started again while the tunnel, and so the friends' link, stays the same.
+function Start-App {
+    foreach ($log in @($appLog, "$appLog.out")) {
+        if (Test-Path $log) { Move-Item -Force $log "$log.prev" }
+    }
+    $p = Start-Process -FilePath $uv -WorkingDirectory "$root\backend" -WindowStyle Hidden -PassThru `
+        -ArgumentList 'run', 'uvicorn', 'app.main:app', '--host', '127.0.0.1', '--port', "$port" `
+        -RedirectStandardOutput "$appLog.out" -RedirectStandardError $appLog
     foreach ($i in 1..60) {
         Start-Sleep -Milliseconds 500
-        if ($app.HasExited) { break }
+        if ($p.HasExited) { return $null }
         try {
             Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:$port/api/meta" -TimeoutSec 2 | Out-Null
-            $ready = $true; break
+            return $p
         } catch { }
     }
-    if (-not $ready) {
+    return $null
+}
+
+$app = $null
+$tunnel = $null
+try {
+    Write-Host "Starting the app..."
+    $app = Start-App
+    if (-not $app) {
         Write-Host "The app didn't start. Details: $appLog" -ForegroundColor Red
         exit 1
     }
@@ -93,11 +104,28 @@ try {
     Write-Host "  (copied to your clipboard)"
     Write-Host ""
     Write-Host "  - Keep this window open; closing it takes the site offline."
-    Write-Host "  - The link changes each time you run host.cmd."
+    Write-Host "  - The link changes each time you run host.cmd (updates to the app don't change it)."
     Write-Host "  - Friends' reports: cd backend; uv run python scripts/feedback.py"
     Write-Host ""
-    while (-not $app.HasExited -and -not $tunnel.HasExited) { Start-Sleep -Seconds 2 }
-    if ($app.HasExited) { Write-Host "The app stopped. Details: $appLog" -ForegroundColor Red }
+    $failures = 0
+    while (-not $tunnel.HasExited) {
+        Start-Sleep -Seconds 2
+        if ($app.HasExited) {
+            Write-Host "$(Get-Date -Format HH:mm:ss)  App stopped; starting it again (same link)..." -ForegroundColor Yellow
+            $next = Start-App
+            if ($next) {
+                $app = $next
+                $failures = 0
+                Write-Host "$(Get-Date -Format HH:mm:ss)  Back online." -ForegroundColor Green
+            } else {
+                $failures += 1
+                if ($failures -ge 3) {
+                    Write-Host "The app keeps failing to start. Details: $appLog" -ForegroundColor Red
+                    break
+                }
+            }
+        }
+    }
     if ($tunnel.HasExited) { Write-Host "The tunnel stopped. Details: $tunnelLog" -ForegroundColor Red }
 }
 finally {

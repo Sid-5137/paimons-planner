@@ -7,6 +7,8 @@ all; the browser resends it on each login step.
 
 from __future__ import annotations
 
+import json
+import logging
 import secrets
 import time
 from collections.abc import Awaitable, Callable
@@ -14,6 +16,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import genshin
+from genshin.client import routes
 from genshin.client.components.auth import server as gt_server
 from genshin.models import (
     ActionTicket,
@@ -23,9 +26,12 @@ from genshin.models import (
     SessionMMTv4,
     SessionMMTv4Result,
 )
+from genshin.utility import auth as auth_utility
+from genshin.utility import ds as ds_utility
 
 from .common import SourceError
 
+log = logging.getLogger(__name__)
 LOGIN_TTL_SECONDS = 15 * 60
 ROSTER_COOKIES = ("ltoken_v2", "ltuid_v2")
 WISH_COOKIES = ("cookie_token_v2", "account_id_v2", "account_mid_v2")
@@ -137,6 +143,88 @@ def _captcha_result(
         ) from exc
 
 
+# --- The app-login request ----------------------------------------------------------------
+#
+# Our copy of genshin.py's Client._app_login (pinned commit), because that one crashes with a
+# TypeError when HoYoverse answers "OK" without a login token (it then wants an extra step we
+# don't support). Here that becomes a clear message, and the reply's shape (field names only,
+# never values) is logged so the case can be supported later.
+
+EXTRA_STEP = SourceError(
+    "login_extra_step",
+    "HoYoverse wants an extra security check for this account that this site can't do yet. "
+    "Log in once at hoyolab.com in your browser (finish any check it asks for), then try "
+    "again here. On a computer, the browser helper avoids this; on a phone, you can look up "
+    "your UID instead.",
+)
+
+
+def _shape(value: Any, depth: int = 0) -> Any:
+    """Field names and value types of a reply, with no values (safe to log)."""
+    if isinstance(value, dict) and depth < 3:
+        return {k: _shape(v, depth + 1) for k, v in value.items()}
+    if isinstance(value, list):
+        return f"list[{len(value)}]"
+    return type(value).__name__
+
+
+async def app_login(
+    client: genshin.Client,
+    account: str,
+    password: str,
+    *,
+    device_id: str,
+    mmt_result: SessionMMTResult | SessionMMTv4Result | None = None,
+    ticket: ActionTicket | None = None,
+) -> AppLoginResult | SessionMMT | SessionMMTv4 | ActionTicket:
+    headers = {**auth_utility.APP_LOGIN_HEADERS, "x-rpc-device_id": device_id}
+    if mmt_result:
+        headers["x-rpc-aigis"] = mmt_result.to_aigis_header()
+    if ticket:
+        headers["x-rpc-verify"] = ticket.to_rpc_verify_header()
+    payload = {
+        "account": auth_utility.encrypt_credentials(account, 1),
+        "password": auth_utility.encrypt_credentials(password, 1),
+    }
+    headers["ds"] = ds_utility.generate_app_login_ds(payload)
+    resp = await client.cookie_manager._raw_request(
+        "POST", routes.APP_LOGIN_URL.get_url(), json=payload, headers=headers
+    )
+    body = resp.data or {}
+    retcode = body.get("retcode")
+    if retcode == -3101:  # captcha
+        aigis = json.loads(resp.headers["x-rpc-aigis"])
+        if isinstance(aigis["data"], str):
+            aigis["data"] = json.loads(aigis["data"])
+        if aigis["data"].get("use_v4"):
+            return SessionMMTv4(**aigis["data"], session_id=aigis["session_id"])
+        return SessionMMT(**aigis)
+    if retcode == -3239 or (resp.headers.get("x-rpc-verify") and not ticket):
+        return ActionTicket(**json.loads(resp.headers["x-rpc-verify"]))  # email check
+    data = body.get("data")
+    if not data:
+        genshin.errors.raise_for_retcode(body)
+    token = (data.get("token") or {}).get("token")
+    user = data.get("user_info") or {}
+    if not token or not user.get("aid"):
+        log.warning(
+            "HoYoverse login reply without a token: retcode=%s message=%r shape=%s",
+            retcode,
+            body.get("message"),
+            _shape(data),
+        )
+        raise EXTRA_STEP
+    cookies = {
+        "stoken": token,
+        "ltuid_v2": user["aid"],
+        "ltmid_v2": user["mid"],
+        "account_id_v2": user["aid"],
+        "account_mid_v2": user["mid"],
+    }
+    client.set_cookies(cookies)
+    return AppLoginResult(**cookies)
+
+
 async def login_step(
     flows: LoginFlows,
     account: str,
@@ -153,8 +241,8 @@ async def login_step(
             if not email_code or not email_code.strip():
                 raise SourceError("code_required", "Enter the code HoYoverse emailed you.")
             await client._verify_email(email_code.strip(), flow.ticket)
-            result = await client._app_login(
-                account, password, device_id=flow.device_id, ticket=flow.ticket
+            result = await app_login(
+                client, account, password, device_id=flow.device_id, ticket=flow.ticket
             )
         elif flow.stage == "email_captcha":
             again = await client._send_verification_email(
@@ -166,14 +254,15 @@ async def login_step(
             flow.stage = "email_code"
             return LoginStep("email_code", flow.id)
         elif flow.stage == "login_captcha":
-            result = await client._app_login(
+            result = await app_login(
+                client,
                 account,
                 password,
                 device_id=flow.device_id,
                 mmt_result=_captcha_result(flow.mmt, captcha),
             )
         else:
-            result = await client._app_login(account, password, device_id=flow.device_id)
+            result = await app_login(client, account, password, device_id=flow.device_id)
     except SourceError:
         raise
     except genshin.errors.GenshinException as exc:
