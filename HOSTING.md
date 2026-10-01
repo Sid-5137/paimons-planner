@@ -215,8 +215,12 @@ its IP to the server's public IP. Your site will be `https://my-planner.duckdns.
    `cd backend; uv run python -c "import keyring; print(keyring.get_password('paimons-planner','token-encryption-key'))"`).
    The first build takes a few minutes (longer on a 512 MB server). Then open your
    `https://…duckdns.org` address.
-2. **Your Admin page:** `ssh -i <key> -L 8000:127.0.0.1:8000 ubuntu@<public IP>`, leave it
-   open, and visit http://localhost:8000/admin. Port 8000 is never public.
+2. **Your Admin page:** double-click **`admin.cmd`** in the project folder. It opens a private
+   SSH tunnel to the server and shows http://localhost:8800/admin in your browser; press
+   Enter in its window to close it. (The server's address and key are the defaults in
+   `deploy/server/admin.ps1`; change them there if you move servers.) By hand:
+   `ssh -i <key> -L 8800:127.0.0.1:8000 ubuntu@<public IP>`, then open
+   http://localhost:8800/admin. The Admin address (port 8000 on the server) is never public.
 3. **Updating** after changes: commit, then run the same `upload.ps1` command again. Data and
    settings on the server stay.
 
