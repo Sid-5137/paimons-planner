@@ -141,3 +141,18 @@ def test_admin_page_is_only_for_the_owner(both, fake, tmp_path):
     made = owner.post("/api/admin/backup").json()
     assert (tmp_path / "backups" / made["file"]).stat().st_size == made["bytes"] > 0
     assert owner.get("/api/admin").json()["database"]["backups"][0]["file"] == made["file"]
+
+
+def test_public_address_from_settings_on_a_server(tmp_path, fake):
+    cfg = replace(
+        settings,
+        db_path=tmp_path / "planner.db",
+        frontend_dir=tmp_path / "no-frontend",
+        auto_sync_hours=0,
+        gamedata_refresh_hours=0,
+        gamedata_dir=tmp_path / "gamedata",
+        public_url="https://paimon.duckdns.org",
+    )
+    app = create_app(cfg, http=httpx.AsyncClient(transport=httpx.MockTransport(fake)))
+    with TestClient(Tagged(app, OWNER)) as owner:
+        assert owner.get("/api/meta").json()["public_url"] == "https://paimon.duckdns.org"

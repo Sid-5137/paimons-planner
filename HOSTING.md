@@ -114,6 +114,59 @@ Notes:
   Linux server) and a permanent link for this PC (a named Cloudflare Tunnel with your own
   domain, ~$10/year) are compared in `docs/research/hosting-options.md`.
 
+## Option 3: Oracle Cloud Always Free (free, always on)
+
+A free Linux server that stays on with your PC off. The catches: Oracle asks for a card to
+verify you (you aren't charged on Always Free), new free servers are sometimes "out of
+capacity", and Oracle may reclaim Always Free servers that look idle. Everything on the
+server is done by one script (`deploy/oracle/`: Docker, automatic HTTPS with Caddy, daily
+backups).
+
+**A. On Oracle's website (you, ~15 minutes)**
+1. Sign up at https://www.oracle.com/cloud/free/. The **home region** is permanent: pick
+   India (Mumbai or Hyderabad) or Europe (Frankfurt/Amsterdam), wherever most friends are.
+2. Menu → Compute → Instances → **Create instance**:
+   - Image: **Canonical Ubuntu 24.04**.
+   - Shape: **Ampere** → VM.Standard.A1.Flex, 1 OCPU and 6 GB memory is plenty (marked
+     "Always Free-eligible").
+   - Networking: create a new virtual cloud network with a **public subnet**, and keep
+     "Assign a public IPv4 address" on.
+   - SSH keys: **Generate a key pair** and download the private key (keep it safe; it's how
+     you get in).
+   - Create. If it says "Out of capacity", try another availability domain or try again later.
+3. Note the instance's **Public IP address**.
+4. Open the web ports: on the instance page → the subnet → its **Security List** → Add
+   Ingress Rules: source `0.0.0.0/0`, TCP, destination port `80`; then again for `443`.
+
+**B. A free web address (you, 2 minutes)**
+5. Go to https://www.duckdns.org, sign in, create a subdomain (e.g. `paimon-planner`) and
+   set its IP to the server's public IP. Your site will be `https://my-planner.duckdns.org`.
+   (Your own domain works too: point an A record at the IP.)
+
+**C. From this PC (one command)**
+6. Commit any changes, then in PowerShell from the project folder:
+   ```
+   powershell -ExecutionPolicy Bypass -File deploy\oracle\upload.ps1 -Server <public IP> -Key <path to the private key>
+   ```
+   It asks for your site's address and, optionally, your encryption key (to keep linked
+   accounts when moving from the PC; get it with
+   `cd backend; uv run python -c "import keyring; print(keyring.get_password('paimons-planner','token-encryption-key'))"`).
+   The first build takes a few minutes. Then open your `https://…duckdns.org` address.
+7. **Your Admin page:** `ssh -i <key> -L 8000:127.0.0.1:8000 ubuntu@<public IP>`, leave it
+   open, and visit http://localhost:8000/admin. Port 8000 is never public.
+8. **Updating** after changes: commit, then run the same `upload.ps1` command again. Data and
+   settings on the server stay.
+
+Notes:
+- Backups: every day at 04:00 into the server's data volume (14 days kept), plus "Back up
+  now" on the Admin page. Oracle also offers free boot-volume backups (Storage → Block
+  Volume → Backups).
+- Moving your PC data across (optional; today's database is fresh anyway): stop `host.cmd`,
+  run `scp -i <key> backend\var\planner.db ubuntu@<ip>:`, then on the server
+  `cd paimons-planner/deploy/oracle && sudo docker compose cp ~/planner.db app:/data/planner.db && sudo docker compose restart app`.
+- If Oracle reclaims the server, create a new one and repeat C, then restore a backup you
+  downloaded earlier (Admin → Back up now, then `scp` it from the server).
+
 ## Settings reference (environment variables)
 
 | Variable | What it does | PC friends' site | Cloud |

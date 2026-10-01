@@ -188,7 +188,7 @@
 						<Icon name={copied === data.site.public_url ? 'check' : 'copy'} size={16} />
 					</button>
 				</div>
-				<p class="text-xs text-night-400">Changes each time you start host.cmd.</p>
+				<p class="text-xs text-night-400">Share this link with friends.</p>
 			{:else}
 				<p>Start <b>host.cmd</b> to give others a link. You keep using this address.</p>
 			{/if}

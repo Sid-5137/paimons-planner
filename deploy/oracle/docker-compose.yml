@@ -1,0 +1,40 @@
+# Paimon's Planner on one Linux server (Oracle Cloud Always Free, or any VPS).
+# Started by setup.sh; see HOSTING.md, "Option 3".
+#
+#   app    the planner. 8080 is the public site (only Caddy reaches it); 8000 is the owner's
+#          address (Admin page, no key), published on the server's own localhost only, so
+#          you open it through an SSH tunnel from your PC.
+#   caddy  HTTPS: gets and renews a free Let's Encrypt certificate for SITE_DOMAIN.
+
+services:
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    env_file: .env # PP_SECRET_KEY, SITE_DOMAIN
+    environment:
+      PP_CLIENT_IP_HEADER: x-real-ip # set by Caddy from the real connection; visitors can't fake it
+      PP_PUBLIC_URL: https://${SITE_DOMAIN}
+    volumes:
+      - planner_data:/data # database, refreshed game data, backups
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    env_file: .env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  planner_data:
+  caddy_data:
+  caddy_config:

@@ -60,7 +60,10 @@ PUBLIC_URL = re.compile(r"^https://[a-z0-9.-]+$")
 
 
 def public_url(cfg) -> str | None:
-    """The friends' site address, which host.cmd writes next to the database while it runs."""
+    """The friends' site address: PP_PUBLIC_URL on a server, or the file host.cmd writes next
+    to the database while it runs on the PC."""
+    if cfg.public_url:
+        return cfg.public_url if PUBLIC_URL.match(cfg.public_url) else None
     try:
         url = (cfg.db_path.parent / "public-url.txt").read_text(encoding="utf-8").strip()
     except OSError:

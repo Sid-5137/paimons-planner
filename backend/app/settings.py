@@ -30,6 +30,8 @@ class Settings:
     # it only when the app can't be reached except through that proxy.
     client_ip_header: str = ""
     max_body_mb: float = 10  # largest request body (uploads) accepted
+    # The public address on a server (https://…); on the PC host.cmd writes it to a file.
+    public_url: str = ""
 
 
 def load_settings() -> Settings:
@@ -52,6 +54,7 @@ def load_settings() -> Settings:
         gamedata_refresh_hours=float(env("PP_GAMEDATA_REFRESH_HOURS", "24")),
         client_ip_header=env("PP_CLIENT_IP_HEADER", "").strip().lower(),
         max_body_mb=float(env("PP_MAX_BODY_MB", "10")),
+        public_url=env("PP_PUBLIC_URL", "").strip().rstrip("/"),
     )
 
 
