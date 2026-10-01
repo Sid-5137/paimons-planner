@@ -235,7 +235,7 @@
 		<p>
 			Deletes everything: your username, game accounts, wish history, characters, problem reports
 			and your saved HoYoverse login. It happens 7 days after you ask, so you can cancel if you
-			change your mind.
+			change your mind. Backup copies made before then are removed within 14 days.
 		</p>
 		{#if confirmDelete}
 			<div class="flex flex-wrap gap-2">

@@ -44,7 +44,8 @@ link with you; for your own copy, you). When you link:
 - The site uses your login only to read your Genshin Impact data from HoYoverse (wish history,
   characters, account stats). It is read-only: nothing in your game changes.
 - The site stores your login encrypted. You can unlink your account on the site's Account page
-  at any time, which deletes the stored login, and you can delete all your data on the site.
+  at any time, which deletes the stored login, and you can delete all your data on the site
+  (backup copies are removed within 14 days).
 
 ## Sharing and selling
 

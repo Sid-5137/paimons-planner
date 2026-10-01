@@ -83,7 +83,8 @@
 			</li>
 			<li>
 				The site stores your login encrypted. Unlink your account on the site's Account page at any
-				time to delete it, and you can delete all your data on the Data page.
+				time to delete it, and you can delete all your data on the Data page (backup copies are
+				removed within 14 days).
 			</li>
 		</ul>
 	</section>
