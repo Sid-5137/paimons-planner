@@ -1,17 +1,33 @@
 {
   "manifest_version": 3,
-  "name": "Paimon's Planner: Link HoYoLAB",
-  "version": "0.2.0",
-  "description": "Links your HoYoLAB login to Paimon's Planner (your own copy or a friend's site) so it can read your wishes and characters. Read-only.",
-  "permissions": ["cookies", "storage", "activeTab"],
+  "name": "Paimon's Planner helper",
+  "short_name": "Planner helper",
+  "version": "1.0.0",
+  "description": "Link your HoYoLAB login to your Paimon's Planner site in one click, so it can read your wishes and characters. Read-only.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Link HoYoLAB to Paimon's Planner",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png",
+      "48": "icons/icon-48.png"
+    }
+  },
+  "permissions": ["activeTab", "cookies", "storage"],
   "host_permissions": [
     "https://*.hoyolab.com/*",
     "https://*.hoyoverse.com/*",
     "http://localhost/*",
     "http://127.0.0.1/*"
   ],
-  "action": {
-    "default_title": "Link to Paimon's Planner",
-    "default_popup": "popup.html"
-  }
+  "content_security_policy": {
+    "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'"
+  },
+  "minimum_chrome_version": "110"
 }
