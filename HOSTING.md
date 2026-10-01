@@ -25,13 +25,13 @@ winget install --id Cloudflare.cloudflared
 first if it's open). It builds the site, starts the app (yours on port 8000, the friends'
 address on 8001), opens the tunnel and prints the link (also copied to your clipboard), for
 example `https://calm-river-1234.trycloudflare.com`. Send that link to your friends. Your
-**Data** page shows it too while `host.cmd` runs.
+**Admin** page shows it too while `host.cmd` runs.
 
 - Keep the window open. Closing it (or turning off / sleeping the PC) takes the site offline.
 - The link changes every time you run `host.cmd`; send the new one. (A permanent link needs a
   free Cloudflare account with your own domain, or the cloud option below.) If the app itself
   restarts (an update, a crash), the window starts it again and the link stays the same.
-- **Your own data on your phone:** Data page → **Open on your phone** makes a private link
+- **Your own data on your phone:** Admin page → **Your phone** makes a private link
   to the friends' address that opens your profile. Making a new one turns the old one off.
 - Everyone's data lives in `backend/var/planner.db` on this PC. Back it up by copying that
   file while the site is stopped. (Before the two were merged on 2026-10-01, friends had their
@@ -51,8 +51,18 @@ example `https://calm-river-1234.trycloudflare.com`. Send that link to your frie
    - **Just the UID**: shows the characters in their in-game showcase (up to 12) with builds,
      teams, endgame and artifacts, no login. They need "Show Character Details" on in the game.
    - **Import** a wish-history link (PC) or a UIGF file from another tracker.
-3. To use the site on another device, they copy their **private link** from the **Data**
-   page. Anyone with that link can see their data, so it's like a password.
+3. The first time, the site asks them to **choose a username**. That's how they appear to
+   you on the **Admin** page; in-game names and UIDs stay private.
+4. To use the site on another device, they log in there with the same HoYoverse account
+   (their planner comes back), or copy their **private link** from the **Data** page. Anyone
+   with that link can see their data, so it's like a password.
+5. **Log out** (sidebar or Data page) hides their planner on that browser; logging in again
+   brings it back. **Delete my account** (Data page) erases everything after 7 days, unless
+   they cancel.
+
+Everything you'd want to check is on your **Admin** page (http://localhost:8000/admin,
+only on this PC): who has joined, linked logins and sync errors, problem reports, the
+database and backups.
 
 ### Privacy, in plain words
 
