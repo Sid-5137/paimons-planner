@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import UidLookup from '$lib/components/UidLookup.svelte';
 	import { goto, replaceState } from '$app/navigation';
 	import { onMount } from 'svelte';
@@ -285,25 +286,18 @@
 				This computer has no secure place to keep your login, so linking is turned off.
 			</p>
 		{:else}
-			<div
-				class="mt-4 inline-flex rounded-full border border-gold-400/20 bg-night-900/60 p-1"
-				role="tablist"
-			>
+			<div class="segmented mt-4 flex w-full sm:inline-flex sm:w-auto" role="tablist">
 				<button
 					role="tab"
+					class="flex-1 sm:flex-none"
 					aria-selected={method === 'password'}
-					class="rounded-full px-4 py-1.5 text-sm {method === 'password'
-						? 'bg-gold-400/20 text-gold-200'
-						: 'text-night-300'}"
 					onclick={() => ((method = 'password'), reset())}>Email & password</button
 				>
 				<button
 					role="tab"
+					class="flex-1 sm:flex-none"
 					aria-selected={method === 'cookies'}
-					class="rounded-full px-4 py-1.5 text-sm {method === 'cookies'
-						? 'bg-gold-400/20 text-gold-200'
-						: 'text-night-300'}"
-					onclick={() => ((method = 'cookies'), reset())}>I use Google / Apple / Facebook</button
+					onclick={() => ((method = 'cookies'), reset())}>Google / Apple / Facebook</button
 				>
 			</div>
 
@@ -364,25 +358,22 @@
 						{/if}
 					</div>
 				</form>
-				<ul class="mt-5 space-y-1.5 text-xs text-night-400">
-					{#if hosted}
-						<li>
-							🔒 Your password passes through this site to HoYoverse once and is never saved or
-							logged.
-						</li>
-						<li>
-							🔑 We keep HoYoverse's login token, encrypted, on the computer that runs this site.
-							Unlink any time to delete it.
-						</li>
-					{:else}
-						<li>🔒 Your password goes straight from this app to HoYoverse and is never saved.</li>
-						<li>
-							🔑 We keep HoYoverse's login token, encrypted with Windows' built-in protection, on
-							this PC only. Unlink any time to delete it.
-						</li>
-					{/if}
-					<li>
-						👁 Read-only: we only read wishes, characters and stats. Nothing in the game changes.
+				<ul class="mt-5 space-y-2 text-xs text-night-400">
+					<li class="flex gap-2">
+						<Icon name="check" size={14} class="mt-px text-guaranteed" stroke={2.4} />
+						{hosted
+							? 'Your password passes through this site to HoYoverse once and is never saved or logged.'
+							: 'Your password goes straight from this app to HoYoverse and is never saved.'}
+					</li>
+					<li class="flex gap-2">
+						<Icon name="check" size={14} class="mt-px text-guaranteed" stroke={2.4} />
+						{hosted
+							? "We keep HoYoverse's login token, encrypted, on the computer that runs this site. Unlink any time to delete it."
+							: "We keep HoYoverse's login token, encrypted with Windows' built-in protection, on this PC only. Unlink any time to delete it."}
+					</li>
+					<li class="flex gap-2">
+						<Icon name="check" size={14} class="mt-px text-guaranteed" stroke={2.4} />
+						Read-only: we only read wishes, characters and stats. Nothing in the game changes.
 					</li>
 				</ul>
 			{:else}
