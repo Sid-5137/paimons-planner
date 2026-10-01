@@ -32,7 +32,6 @@ STAT_LABEL = {
 }
 
 SCALING_PCT = {"atk": "atk_pct", "hp": "hp_pct", "def": "def_pct", "em": "elemental_mastery"}
-SCALING_LABEL = {"atk": "ATK", "hp": "HP", "def": "DEF", "em": "Elemental Mastery"}
 SLOT_NAME = {1: "Flower", 2: "Plume", 3: "Sands", 4: "Goblet", 5: "Circlet"}
 MAX_ARTIFACT_LEVEL = {5: 20, 4: 16, 3: 12, 2: 4, 1: 4}
 _NUM = re.compile(r"-?[\d.]+")

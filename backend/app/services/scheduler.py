@@ -12,14 +12,9 @@ from sqlmodel import Session
 from app.services.linking import run_link_sync
 from app.storage import repository as repo
 from app.storage.db import get_engine
+from app.storage.models import as_utc
 
 log = logging.getLogger(__name__)
-
-
-def _aware(t: datetime | None) -> datetime | None:
-    if t is None:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 async def auto_sync_loop(app: FastAPI, every_hours: float, check_seconds: float = 300) -> None:
@@ -46,7 +41,7 @@ async def sync_due_links(app: FastAPI, every_hours: float) -> int:
             for link in repo.all_links(s)
             if link.id not in app.state.syncing
             and link.profile_id not in leaving
-            and (link.last_sync_at is None or _aware(link.last_sync_at) < cutoff)
+            and (link.last_sync_at is None or as_utc(link.last_sync_at) < cutoff)
         ]
     for link_id, profile_id in due:
         with Session(engine) as s:

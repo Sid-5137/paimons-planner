@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 from collections.abc import Iterable
-from datetime import UTC, datetime
+from datetime import datetime
 
 from sqlmodel import Session, delete, func, select
 
@@ -28,6 +28,7 @@ from .models import (
     TrackSetting,
     WishlistEntry,
     WishRecord,
+    as_utc,
     utcnow,
 )
 
@@ -141,7 +142,7 @@ def profiles_pending_deletion(s: Session) -> set[str]:
 
 def profiles_due_for_deletion(s: Session, now: datetime) -> list[str]:
     rows = s.exec(select(Profile).where(Profile.delete_after.is_not(None))).all()
-    return [p.id for p in rows if _aware(p.delete_after) <= now]
+    return [p.id for p in rows if as_utc(p.delete_after) <= now]
 
 
 def delete_profile(s: Session, profile_id: str) -> None:
@@ -154,10 +155,6 @@ def delete_profile(s: Session, profile_id: str) -> None:
     if profile is not None:
         s.delete(profile)
     s.commit()
-
-
-def _aware(t: datetime) -> datetime:
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 # --- Accounts ---------------------------------------------------------------------------

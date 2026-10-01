@@ -20,10 +20,17 @@ from sqlmodel import select
 
 from app.api.deps import ModeDep, ProfileDep, SessionDep, SettingsDep
 from app.api.routes import APP_VERSION, public_url
-from app.api.views import _utc_iso as utc  # stored times are UTC without a zone
 from app.services.admin_access import check_passcode, hash_passcode
 from app.storage import repository as repo
-from app.storage.models import Account, HoyolabLink, ImportRun, Profile, RosterSnapshot, WishRecord
+from app.storage.models import (
+    Account,
+    HoyolabLink,
+    ImportRun,
+    Profile,
+    RosterSnapshot,
+    WishRecord,
+)
+from app.storage.models import utc_iso as utc
 
 router = APIRouter(prefix="/api/admin")
 STARTED_AT = datetime.now().astimezone()

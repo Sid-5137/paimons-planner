@@ -135,7 +135,11 @@ class LoginFlows:
         self._expire()
         if flow_id and flow_id in self._flows:
             return self._flows[flow_id]
-        flow = LoginFlow(id=secrets.token_urlsafe(12), device_id=device_id or new_device_id())
+        flow = LoginFlow(
+            id=secrets.token_urlsafe(12),
+            device_id=device_id or new_device_id(),
+            created=self.clock(),
+        )
         self._flows[flow.id] = flow
         return flow
 
@@ -143,10 +147,9 @@ class LoginFlows:
         self._flows.pop(flow_id, None)
 
     def _expire(self) -> None:
-        now = time.monotonic()
-        for key in [k for k, f in self._flows.items() if f.created < now - LOGIN_TTL_SECONDS]:
-            del self._flows[key]
         clock = self.clock()
+        for key in [k for k, f in self._flows.items() if f.created < clock - LOGIN_TTL_SECONDS]:
+            del self._flows[key]
         for key in [k for k, v in self._sent.items() if clock - v[2] >= CODE_REUSE_SECONDS]:
             del self._sent[key]
         for key in [k for k, until in self._paused.items() if clock >= until]:

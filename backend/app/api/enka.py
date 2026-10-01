@@ -13,7 +13,7 @@ from app.gamedata.regions import region_for_uid
 from app.sources.common import SourceError
 from app.sources.enka import fetch_showcase
 from app.storage import repository as repo
-from app.storage.models import utcnow
+from app.storage.models import as_utc, utcnow
 
 router = APIRouter(prefix="/api")
 
@@ -29,9 +29,7 @@ async def lookup_showcase(
     account = repo.get_or_create_account(session, profile.id, uid, region_for_uid(uid))
     cached = repo.get_roster(session, account.id, "enka")
     if cached is not None:
-        fetched = cached.fetched_at
-        if fetched.tzinfo is None:
-            fetched = fetched.replace(tzinfo=utcnow().tzinfo)
+        fetched = as_utc(cached.fetched_at)
         if utcnow() - fetched < MIN_INTERVAL:
             return {
                 "uid": uid,

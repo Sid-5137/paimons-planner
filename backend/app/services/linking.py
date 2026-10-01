@@ -16,7 +16,7 @@ from app.sources import hoyolab
 from app.sources.common import SourceError
 from app.sources.gacha_log import GLOBAL_API, GachaLogClient, WishUrl
 from app.storage import repository as repo
-from app.storage.models import HoyolabLink, utcnow
+from app.storage.models import HoyolabLink, utc_iso, utcnow
 
 log = logging.getLogger(__name__)
 
@@ -78,8 +78,8 @@ def link_view(s: Session, link: HoyolabLink, cookies: dict[str, str] | None) -> 
         "id": link.id,
         "method": link.method,
         "hoyolab_id": f"{hid[:2]}•••{hid[-2:]}" if len(hid) > 4 else "•••",
-        "created_at": _iso(link.created_at),
-        "last_sync_at": _iso(link.last_sync_at),
+        "created_at": utc_iso(link.created_at),
+        "last_sync_at": utc_iso(link.last_sync_at),
         "last_error": link.last_error,
         "can_fetch_wishes": hoyolab.can_fetch_wishes(cookies) if cookies else None,
         "can_fetch_roster": hoyolab.can_fetch_roster(cookies) if cookies else None,
@@ -93,12 +93,6 @@ def link_view(s: Session, link: HoyolabLink, cookies: dict[str, str] | None) -> 
             for a in repo.link_accounts(s, link.id)
         ],
     }
-
-
-def _iso(t) -> str | None:
-    if t is None:
-        return None
-    return t.isoformat().replace("+00:00", "Z") + ("" if t.tzinfo else "Z")
 
 
 async def run_link_sync(

@@ -21,7 +21,7 @@ from app.pity.engine import (
 )
 from app.pity.stats import track_stats
 from app.storage import repository as repo
-from app.storage.models import Account
+from app.storage.models import Account, utc_iso
 
 TRACK_ORDER = (Track.CHARACTER, Track.WEAPON, Track.CHRONICLED, Track.STANDARD, Track.BEGINNER)
 TRACK_LABEL = {
@@ -196,14 +196,6 @@ def track_view(
     return out
 
 
-def _utc_iso(t: datetime | None) -> str | None:
-    if t is None:
-        return None
-    if t.tzinfo is None:
-        t = t.replace(tzinfo=UTC)
-    return t.astimezone(UTC).isoformat().replace("+00:00", "Z")
-
-
 def account_summary(s: Session, account: Account) -> dict:
     return {
         "uid": account.uid,
@@ -214,7 +206,7 @@ def account_summary(s: Session, account: Account) -> dict:
         "nickname": account.nickname,
         "adventure_rank": account.adventure_rank,
         "has_characters": repo.has_roster(s, account.id),
-        "last_import_at": _utc_iso(account.last_import_at),
+        "last_import_at": utc_iso(account.last_import_at),
     }
 
 

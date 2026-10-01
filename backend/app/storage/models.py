@@ -13,6 +13,19 @@ def utcnow() -> datetime:
     return datetime.now(UTC)
 
 
+def as_utc(t: datetime | None) -> datetime | None:
+    """Times are stored in UTC, but SQLite hands them back without a zone: put it back."""
+    if t is None:
+        return None
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
+
+
+def utc_iso(t: datetime | None) -> str | None:
+    """A stored time for the API, e.g. "2026-10-01T14:52:13Z"."""
+    t = as_utc(t)
+    return t.astimezone(UTC).isoformat().replace("+00:00", "Z") if t else None
+
+
 class Profile(SQLModel, table=True):
     id: str = Field(primary_key=True)
     key_hash: str | None = Field(default=None, index=True)  # hosted mode only
@@ -171,7 +184,7 @@ class TrackSetting(SQLModel, table=True):
 
 
 class Feedback(SQLModel, table=True):
-    """A "report a problem" message from a visitor (read with scripts/feedback.py)."""
+    """A "report a problem" message from a visitor (shown on the admin console)."""
 
     id: int | None = Field(default=None, primary_key=True)
     profile_id: str = Field(index=True)

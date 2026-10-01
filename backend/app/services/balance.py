@@ -8,7 +8,9 @@ HoYoverse never exposes the current balance. Two ways to get it anyway:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
+
+from app.storage.models import as_utc
 
 # If the oldest log entry is this much younger than the first wish, the log has gaps.
 MAX_LOG_START_GAP = timedelta(days=2)
@@ -26,31 +28,25 @@ class Balance:
     log_total: int | None = None  # sum of a complete log, even when an anchor is in use
 
 
-def _utc(t: datetime | None) -> datetime | None:
-    if t is None:
-        return None
-    return t if t.tzinfo else t.replace(tzinfo=UTC)
-
-
 def compute_balance(
     entries: list[tuple[datetime, int]],
     anchor: tuple[int, datetime] | None,
     first_wish_at: datetime | None,
     full_history: bool,
 ) -> Balance:
-    entries = [(_utc(t), a) for t, a in entries]
+    entries = [(as_utc(t), a) for t, a in entries]
     earliest = min((t for t, _ in entries), default=None)
     latest = max((t for t, _ in entries), default=None)
     starts_early = (
         earliest is not None
         and first_wish_at is not None
-        and earliest <= _utc(first_wish_at) + MAX_LOG_START_GAP
+        and earliest <= as_utc(first_wish_at) + MAX_LOG_START_GAP
     )
     complete = full_history and (starts_early or not entries)
     total = sum(a for _, a in entries)
     log_total = total if complete and total >= 0 else None
     if anchor is not None:
-        balance, at = anchor[0], _utc(anchor[1])
+        balance, at = anchor[0], as_utc(anchor[1])
         since = sum(a for t, a in entries if t > at)
         value = balance + since
         return Balance(

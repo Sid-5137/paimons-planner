@@ -30,6 +30,7 @@ from app.sources.gacha_log import parse_wish_url
 from app.sources.uigf import export_uigf
 from app.storage import repository as repo
 from app.storage.db import get_engine
+from app.storage.models import utc_iso
 
 router = APIRouter(prefix="/api")
 APP_VERSION = "0.1.0"
@@ -93,7 +94,7 @@ def profile_view(mode: str, profile) -> dict:
         "mode": mode,
         "username": profile.username,
         "is_admin": bool(profile.is_admin),
-        "delete_after": _utc(profile.delete_after),
+        "delete_after": utc_iso(profile.delete_after),
     }
 
 
@@ -131,12 +132,6 @@ def schedule_deletion(session: SessionDep, profile: ProfileDep, mode: ModeDep):
 def cancel_deletion(session: SessionDep, profile: ProfileDep, mode: ModeDep):
     repo.schedule_deletion(session, profile, None)
     return profile_view(mode, profile)
-
-
-def _utc(t: datetime | None) -> str | None:
-    if t is None:
-        return None
-    return (t if t.tzinfo else t.replace(tzinfo=UTC)).isoformat()
 
 
 @router.post("/profile/phone-link")
@@ -413,7 +408,7 @@ class FeedbackIn(BaseModel):
 
 @router.post("/feedback", status_code=204)
 def send_feedback(body: FeedbackIn, session: SessionDep, profile: ProfileDep):
-    """ "Report a problem": stored for the site owner (scripts/feedback.py)."""
+    """ "Report a problem": stored for the site owner (the admin console's Activity tab)."""
     repo.add_feedback(session, profile.id, body.page, body.message.strip(), body.contact.strip())
 
 

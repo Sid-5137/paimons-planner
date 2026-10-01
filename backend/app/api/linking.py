@@ -25,6 +25,7 @@ from app.sources import hoyolab
 from app.sources.common import SourceError
 from app.storage import repository as repo
 from app.storage.db import get_engine
+from app.storage.models import as_utc
 
 router = APIRouter(prefix="/api")
 log = logging.getLogger(__name__)
@@ -415,9 +416,7 @@ async def account_status(
     from datetime import UTC, datetime
 
     row = repo.get_status(session, account.id)
-    fetched = row.fetched_at if row else None
-    if fetched is not None and fetched.tzinfo is None:
-        fetched = fetched.replace(tzinfo=UTC)
+    fetched = as_utc(row.fetched_at) if row else None
     stale = (
         fetched is None or (datetime.now(UTC) - fetched).total_seconds() > STATUS_MAX_AGE_SECONDS
     )
