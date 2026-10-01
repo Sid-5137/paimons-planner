@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Icon from '$lib/components/Icon.svelte';
 	import CharacterTabs from '$lib/components/CharacterTabs.svelte';
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
@@ -82,8 +83,8 @@
 
 	const gradeClass: Record<string, string> = {
 		S: 'bg-linear-to-b from-r5 to-r5-deep text-night-950',
-		A: 'bg-gold-400/25 text-gold-200 ring-1 ring-gold-400/40',
-		B: 'bg-night-700 text-night-200 ring-1 ring-night-600',
+		A: 'bg-gold-400/15 text-gold-300 ring-1 ring-gold-400/35',
+		B: 'bg-r4/15 text-r4 ring-1 ring-r4/30',
 		C: 'bg-lost/15 text-lost ring-1 ring-lost/30',
 		D: 'bg-lost/25 text-lost ring-1 ring-lost/40'
 	};
@@ -113,7 +114,7 @@
 
 <div class="flex flex-wrap items-end justify-between gap-4">
 	<div>
-		<h1 class="text-3xl sm:text-4xl">Your characters</h1>
+		<h1 class="page-title">Your characters</h1>
 		{#if roster}
 			<p class="mt-1 text-sm text-night-400">
 				{roster.characters.length} characters · from {roster.source === 'enka'
@@ -157,7 +158,7 @@
 {:else}
 	{#if roster.next_steps.length}
 		<section class="parchment mt-6 p-5">
-			<h2 class="font-display text-xl text-ink">Your next upgrades</h2>
+			<h2 class="text-lg">Your next upgrades</h2>
 			<p class="text-xs text-ink-soft">
 				The fixes worth the most right now, favouring the characters you use most.
 			</p>
@@ -165,7 +166,10 @@
 				{#each roster.next_steps as step, i (i)}
 					{@const ch = iconFor(step.character)}
 					<li class="flex items-center gap-3 rounded-xl bg-parchment-deep/60 px-3 py-2">
-						<span class="font-display text-lg text-ink-soft">{i + 1}</span>
+						<span
+							class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-400/15 font-display text-xs font-semibold text-gold-300"
+							>{i + 1}</span
+						>
 						{#if ch}<ItemIcon
 								name={ch.name}
 								icon={ch.icon}
@@ -180,22 +184,34 @@
 		</section>
 	{/if}
 
-	<div class="panel mt-6 flex flex-wrap items-center gap-3 p-4">
-		<div class="flex flex-wrap gap-1.5">
-			<button
-				class="chip px-3 py-1 {element === '' ? 'bg-gold-400/20 text-gold-200' : 'text-night-300'}"
-				onclick={() => (element = '')}>All</button
-			>
+	<div class="mt-6 flex flex-wrap items-center gap-2">
+		<div class="segmented flex-wrap">
+			<button aria-pressed={element === ''} onclick={() => (element = '')}>All</button>
 			{#each elements as el (el)}
 				<button
-					class="chip px-3 py-1 ring-1 {element === el ? 'bg-night-700' : 'ring-transparent'}"
-					style="color:{elementColor[el]};--tw-ring-color:{elementColor[el]}"
-					onclick={() => (element = element === el ? '' : el)}>{el}</button
+					class="inline-flex items-center gap-1.5"
+					aria-pressed={element === el}
+					onclick={() => (element = element === el ? '' : el)}
 				>
+					<span class="h-2 w-2 rounded-full" style="background:{elementColor[el]}"></span>
+					{el}
+				</button>
 			{/each}
 		</div>
-		<input class="input max-w-52 py-1.5 text-sm" placeholder="Search" bind:value={q} />
-		<select class="input w-auto py-1.5 text-sm" bind:value={sort} aria-label="Sort">
+		<label class="relative min-w-40 flex-1 sm:max-w-56">
+			<Icon
+				name="search"
+				size={16}
+				class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-night-400"
+			/>
+			<input
+				class="input py-2 pl-9 text-sm"
+				placeholder="Search"
+				aria-label="Search"
+				bind:value={q}
+			/>
+		</label>
+		<select class="input w-auto py-2 text-sm" bind:value={sort} aria-label="Sort">
 			<option value="level">Sort: rarity & level</option>
 			<option value="crit">Sort: artifact crit value</option>
 			<option value="cons">Sort: constellations</option>
@@ -213,7 +229,9 @@
 				>
 					<ItemIcon name={c.name} icon={c.icon} rarity={c.rarity} size={56} />
 					<div class="min-w-0 flex-1">
-						<p class="flex items-center gap-2 truncate font-display text-lg text-gold-200">
+						<p
+							class="flex items-center gap-2 truncate font-display text-lg font-semibold text-night-100"
+						>
 							<span
 								class="h-2.5 w-2.5 shrink-0 rounded-full"
 								style="background:{elementColor[c.element]}"
@@ -264,7 +282,7 @@
 				</div>
 
 				{#if open === c.id}
-					<div class="border-t border-gold-400/10 bg-night-900/40 p-4 text-xs">
+					<div class="border-t border-white/[0.06] bg-night-900/40 p-4 text-xs">
 						{#if c.build.findings.length}
 							<p class="mb-1.5 font-semibold tracking-wider text-night-400 uppercase">
 								What to fix
@@ -284,7 +302,7 @@
 								{#each c.build.good as g, i (i)}<li>✓ {g}</li>{/each}
 							</ul>
 						{/if}
-						<div class="mb-3 rounded-lg bg-night-800/50 px-3 py-2 text-night-300">
+						<div class="mb-3 rounded-lg bg-white/[0.03] px-3 py-2 text-night-300">
 							<p>
 								<span class="text-gold-200"
 									>{ROLE[c.build.profile.role] ?? c.build.profile.role}</span
@@ -325,7 +343,7 @@
 						</div>
 						<ul class="mt-3 space-y-2">
 							{#each c.artifacts as a (a.slot)}
-								<li class="rounded-lg bg-night-800/50 px-3 py-2">
+								<li class="rounded-lg bg-white/[0.03] px-3 py-2">
 									<div class="flex items-baseline justify-between gap-2">
 										<span class="truncate text-night-200">
 											{a.slot_name} ·

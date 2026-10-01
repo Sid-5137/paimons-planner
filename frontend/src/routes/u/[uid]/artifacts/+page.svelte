@@ -66,7 +66,7 @@
 
 <svelte:head><title>Artifacts · Paimon's Planner</title></svelte:head>
 
-<h1 class="text-3xl sm:text-4xl">Your characters</h1>
+<h1 class="page-title">Your characters</h1>
 <CharacterTabs {uid} />
 
 <input
@@ -143,7 +143,7 @@
 						</div>
 						<ul class="mt-3 space-y-3">
 							{#each c.changes as ch (ch.slot_name)}
-								<li class="rounded-xl bg-night-800/60 p-3">
+								<li class="rounded-xl bg-white/[0.03] p-3">
 									<p class="mb-2 text-xs text-night-400">
 										{ch.slot_name}: {ch.from ? `take ${ch.from}'s` : 'from your bag'}{ch.replaces &&
 										ch.from
@@ -195,7 +195,7 @@
 								<ArtifactPiece piece={p} />
 							{:else}
 								<div
-									class="flex h-10 items-center rounded-lg border border-dashed border-night-600 px-2 text-[11px] text-night-400"
+									class="flex h-10 items-center rounded-lg border border-dashed border-white/10 px-2 text-[11px] text-night-400"
 								>
 									{['Flower', 'Plume', 'Sands', 'Goblet', 'Circlet'][i]}: empty
 								</div>
@@ -239,7 +239,7 @@
 					</summary>
 					<div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 						{#each fodder as s (s.id)}
-							<div class="rounded-xl bg-night-800/50 p-2">
+							<div class="rounded-xl bg-white/[0.03] p-2">
 								<ArtifactPiece piece={s} />
 								<p class="mt-1 text-[11px] text-night-400">{s.why}</p>
 							</div>

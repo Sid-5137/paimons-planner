@@ -20,6 +20,10 @@ export interface Meta {
 	items: number;
 	banners: number;
 	extension_dir: string | null;
+	/** The owner only: the friends' site address while host.cmd runs. */
+	public_url: string | null;
+	/** The owner only: whether a phone link to their own profile is turned on. */
+	phone_link: boolean | null;
 }
 
 export interface AccountSummary {

@@ -13,7 +13,7 @@
 </script>
 
 <nav
-	class="mt-4 inline-flex gap-1 rounded-xl bg-night-850/80 p-1 ring-1 ring-night-700"
+	class="mt-4 inline-flex gap-1 rounded-xl bg-night-950/60 p-1 ring-1 ring-white/[0.07]"
 	aria-label="Characters"
 >
 	{#each tabs as t (t.href)}

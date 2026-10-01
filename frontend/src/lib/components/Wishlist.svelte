@@ -166,7 +166,7 @@
 
 	{#if adding}
 		<div
-			class="mt-4 grid gap-3 rounded-xl bg-night-800/50 p-4 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-end"
+			class="mt-4 grid gap-3 rounded-xl bg-white/[0.03] p-4 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-end"
 		>
 			<label>
 				<span class="label">Character</span>
@@ -204,7 +204,7 @@
 		<ul class="mt-4 space-y-3">
 			{#each items as item (item.id)}
 				{@const r = odds[item.id]}
-				<li class="flex flex-wrap items-center gap-3 rounded-xl bg-night-800/60 px-4 py-3">
+				<li class="flex flex-wrap items-center gap-3 rounded-xl bg-white/[0.03] px-4 py-3">
 					<ItemIcon name={item.name} icon={item.icon} rarity={item.rarity ?? 5} size={44} />
 					<div class="min-w-0 flex-1">
 						<p class="font-display text-lg text-gold-200">

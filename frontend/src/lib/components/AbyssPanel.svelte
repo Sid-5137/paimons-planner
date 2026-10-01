@@ -91,7 +91,7 @@
 		<div class="mt-3 grid gap-4 lg:grid-cols-2">
 			{#each halves as h (h.title)}
 				<div class="flex flex-col gap-3">
-					<div class="rounded-xl border border-gold-400/20 bg-night-800/50 px-4 py-3">
+					<div class="rounded-xl border border-gold-400/20 bg-white/[0.03] px-4 py-3">
 						<p class="text-xs tracking-wider text-gold-300 uppercase">{h.title}</p>
 						{#each h.disorder as line, i (i)}<p class="mt-1 text-sm text-night-200">
 								{line}

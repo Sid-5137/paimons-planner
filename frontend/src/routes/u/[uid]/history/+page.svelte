@@ -76,7 +76,7 @@
 
 <svelte:head><title>Wish history · Paimon's Planner</title></svelte:head>
 
-<h1 class="text-3xl sm:text-4xl">Wish history</h1>
+<h1 class="page-title">Wish history</h1>
 <p class="mt-1 text-sm text-night-400">Newest first. Pity is the pull count for that rarity.</p>
 
 <div class="panel mt-6 flex flex-wrap items-end gap-3 p-4">
@@ -88,7 +88,7 @@
 	</label>
 	<div>
 		<span class="label">Rarity</span>
-		<div class="inline-flex rounded-xl border border-night-600 bg-night-950/60 p-1">
+		<div class="inline-flex rounded-xl border border-white/10 bg-night-950/60 p-1">
 			{#each [[5, '5★'], [4, '4★+'], [3, 'All']] as [value, label] (value)}
 				<button
 					class="rounded-lg px-3 py-1.5 text-sm {minRank === value

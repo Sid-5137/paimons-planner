@@ -80,7 +80,7 @@
 
 		<ol class="mt-4 space-y-3">
 			{#each season.difficulties as d (d.name)}
-				<li class="rounded-xl bg-night-800/50 px-4 py-3">
+				<li class="rounded-xl bg-white/[0.03] px-4 py-3">
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 						<span class="w-20 font-display text-lg {d.ok ? 'text-guaranteed' : 'text-night-200'}"
 							>{d.name}</span

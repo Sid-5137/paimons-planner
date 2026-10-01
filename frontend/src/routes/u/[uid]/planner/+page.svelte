@@ -253,7 +253,7 @@
 
 <svelte:head><title>Planner · Paimon's Planner</title></svelte:head>
 
-<h1 class="text-3xl sm:text-4xl">Wish planner</h1>
+<h1 class="page-title">Wish planner</h1>
 <p class="mt-1 text-sm text-night-400">
 	Your exact odds, from your current pity and what you'll have saved by banner end.
 </p>
@@ -281,7 +281,7 @@
 					<button
 						class="rounded-xl border px-3 py-2 text-sm transition {goal === g.id
 							? 'border-gold-400/60 bg-gold-400/15 text-gold-200'
-							: 'border-night-600 text-night-300 hover:border-gold-400/30'}"
+							: 'border-white/10 text-night-300 hover:border-gold-400/30'}"
 						onclick={() => (goal = g.id)}>{g.label}</button
 					>
 				{/each}
@@ -522,7 +522,7 @@
 				The dashed line is your budget.
 			</p>
 		{:else}
-			<div class="h-64 animate-pulse rounded-xl bg-night-800/50"></div>
+			<div class="h-64 animate-pulse rounded-xl bg-white/[0.03]"></div>
 		{/if}
 	</section>
 </div>

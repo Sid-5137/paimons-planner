@@ -111,7 +111,7 @@
 <svelte:head><title>Import wishes · Paimon's Planner</title></svelte:head>
 
 <div class="mx-auto max-w-3xl">
-	<h1 class="text-3xl sm:text-4xl">Import your wishes</h1>
+	<h1 class="page-title">Import your wishes</h1>
 	<p class="mt-2 text-night-300">
 		Takes about a minute. We only read your history, and the link is thrown away right after.
 	</p>
@@ -172,7 +172,7 @@
 					</p>
 					<div class="mt-3 flex items-stretch gap-2">
 						<code
-							class="min-w-0 flex-1 overflow-x-auto rounded-xl border border-night-600 bg-night-950/80 px-4 py-3 font-mono text-sm whitespace-nowrap text-gold-200"
+							class="min-w-0 flex-1 overflow-x-auto rounded-xl border border-white/10 bg-night-950/80 px-4 py-3 font-mono text-sm whitespace-nowrap text-gold-200"
 							>{command}</code
 						>
 						<button class="btn btn-ghost shrink-0" onclick={copyCommand}>
@@ -245,7 +245,7 @@
 				<div class="mt-5 space-y-2">
 					{#each fileResult as r (r.uid)}
 						<div
-							class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-night-800/60 px-4 py-3"
+							class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-4 py-3"
 						>
 							<span class="text-sm">
 								UID <b class="text-gold-200">{r.uid}</b>: {r.added} new of {r.records} wishes

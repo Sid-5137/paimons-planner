@@ -30,7 +30,7 @@
 <svelte:head><title>Report a problem · Paimon's Planner</title></svelte:head>
 
 <div class="mx-auto max-w-xl">
-	<h1 class="text-3xl sm:text-4xl">Report a problem</h1>
+	<h1 class="page-title">Report a problem</h1>
 	<p class="mt-1 text-sm text-night-400">
 		Something wrong, confusing or missing? Tell us what you did and what you expected. Numbers that
 		don't match the game are especially useful: say which ones.

@@ -60,7 +60,7 @@
 <article class="panel flex flex-col overflow-hidden">
 	<!-- Header: banner name, featured 5★, time left -->
 	<header
-		class="flex items-start justify-between gap-3 border-b border-gold-400/10 bg-linear-to-r from-night-800/80 to-transparent px-5 py-4"
+		class="flex items-start justify-between gap-3 border-b border-white/[0.06] bg-linear-to-r from-night-800/80 to-transparent px-5 py-4"
 	>
 		<div class="min-w-0">
 			<h2 class="text-xl">{t.label}</h2>
@@ -209,7 +209,7 @@
 	{/if}
 
 	<!-- Recent 5★ -->
-	<div class="border-t border-gold-400/10 px-5 py-4">
+	<div class="border-t border-white/[0.06] px-5 py-4">
 		<div class="mb-3 flex items-center justify-between">
 			<span class="text-xs tracking-wider text-night-400 uppercase">Recent 5★</span>
 			<a href="/u/{uid}/history?track={t.track}" class="text-xs text-gold-400 hover:text-gold-200">
@@ -238,7 +238,7 @@
 	</div>
 
 	{#if hasUnknowns || t.anomalies.length || editing}
-		<footer class="border-t border-gold-400/10 bg-night-900/40 px-5 py-3 text-xs">
+		<footer class="border-t border-white/[0.06] bg-night-900/40 px-5 py-3 text-xs">
 			{#if t.anomalies.length}
 				<button
 					class="mb-2 text-lost hover:underline"

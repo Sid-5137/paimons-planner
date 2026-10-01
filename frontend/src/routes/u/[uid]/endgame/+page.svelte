@@ -70,7 +70,7 @@
 
 <svelte:head><title>Endgame · Paimon's Planner</title></svelte:head>
 
-<h1 class="text-3xl sm:text-4xl">Endgame</h1>
+<h1 class="page-title">Endgame</h1>
 <p class="mt-1 text-sm text-night-400">
 	Plans for this period's Spiral Abyss, Imaginarium Theater and Stygian Onslaught, built from your
 	characters. Schedules and disorders come from the game data.
@@ -94,7 +94,7 @@
 	</div>
 {:else}
 	<div
-		class="mt-6 grid grid-cols-3 gap-1 rounded-2xl bg-night-850/80 p-1 ring-1 ring-night-700"
+		class="mt-6 grid grid-cols-3 gap-1 rounded-2xl bg-night-950/60 p-1 ring-1 ring-white/[0.07]"
 		role="tablist"
 		aria-label="Endgame mode"
 	>

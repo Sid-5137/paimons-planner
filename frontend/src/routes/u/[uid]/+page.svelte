@@ -6,6 +6,7 @@
 	import TrackCard from '$lib/components/TrackCard.svelte';
 	import TodayCard from '$lib/components/TodayCard.svelte';
 	import ResinPlan from '$lib/components/ResinPlan.svelte';
+	import Icon from '$lib/components/Icon.svelte';
 	import type { BalanceView, FarmingPlan, LiveStatus, Overview, TrackView } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
@@ -111,32 +112,35 @@
 		{/each}
 	</div>
 {:else}
-	<section class="mb-6 flex flex-wrap items-end justify-between gap-4">
-		<div>
-			<p class="text-xs font-semibold tracking-[0.25em] text-gold-400 uppercase">
-				{data.region_label} · UID {data.uid}
-			</p>
-			<h1 class="mt-1 text-3xl sm:text-4xl">Your banners</h1>
-			<p class="mt-1 text-sm text-night-400">
-				{allPulls.toLocaleString()} wishes imported · updated {timeAgo(data.last_import_at)}
+	<section class="mb-8 flex flex-wrap items-end justify-between gap-4">
+		<div class="min-w-0">
+			<p class="eyebrow">{data.region_label} · UID {data.uid}</p>
+			<h1 class="page-title mt-1.5">
+				{session.current?.nickname ? `Welcome back, ${session.current.nickname}` : 'Your dashboard'}
+			</h1>
+			<p class="page-sub">
+				{allPulls.toLocaleString()} wishes · updated {timeAgo(data.last_import_at)}
 			</p>
 			{#if data.full_history_detected}
 				<p
-					class="mt-2 inline-flex items-center gap-1.5 rounded-full bg-guaranteed/10 px-3 py-1 text-xs text-guaranteed ring-1 ring-guaranteed/30"
+					class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-guaranteed/10 px-3 py-1 text-xs text-guaranteed ring-1 ring-guaranteed/25"
 				>
-					✓ Your full wish history is here (new account), so every number below is exact
+					<Icon name="check" size={14} /> Full wish history (new account), so every number is exact
 				</p>
 			{/if}
 		</div>
 		{#if data.link_id}
 			<div class="flex flex-col items-end gap-1">
 				<button class="btn btn-gold" disabled={syncing} onclick={syncNow}>
+					<Icon name="refresh" size={16} class={syncing ? 'animate-spin' : ''} />
 					{syncing ? 'Syncing…' : 'Sync now'}
 				</button>
 				{#if syncStage}<span class="text-xs text-night-400">{syncStage}</span>{/if}
 			</div>
 		{:else}
-			<a href="/link" class="btn btn-ghost">Link account to auto-update</a>
+			<a href="/link" class="btn btn-ghost"
+				><Icon name="link" size={16} /> Link account to auto-update</a
+			>
 		{/if}
 	</section>
 
@@ -177,7 +181,8 @@
 		</section>
 	{/if}
 
-	<div class="grid gap-5 lg:grid-cols-2">
+	<h2 class="mb-3 text-lg">Banners</h2>
+	<div class="grid gap-4 lg:grid-cols-2">
 		{#each visible as t (t.track)}
 			<TrackCard
 				{t}

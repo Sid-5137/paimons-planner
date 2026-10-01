@@ -199,7 +199,7 @@
 <svelte:head><title>Link account · Paimon's Planner</title></svelte:head>
 
 <div class="mx-auto max-w-3xl">
-	<h1 class="text-3xl sm:text-4xl">Your HoYoverse account</h1>
+	<h1 class="page-title">Your HoYoverse account</h1>
 	<p class="mt-2 text-night-300">
 		Link once and your wishes and characters update with one click. No game links, no scripts.
 	</p>
@@ -523,7 +523,7 @@
 						</div>
 					{/if}
 
-					<details class="rounded-xl border border-night-600 bg-night-950/40 p-4">
+					<details class="rounded-xl border border-white/10 bg-night-950/40 p-4">
 						<summary class="cursor-pointer text-night-200">
 							Or give your account a password and sign in normally
 						</summary>
@@ -558,7 +558,7 @@
 						</p>
 					</details>
 
-					<details class="rounded-xl border border-night-600 bg-night-950/40 p-4">
+					<details class="rounded-xl border border-white/10 bg-night-950/40 p-4">
 						<summary class="cursor-pointer text-night-200">
 							Advanced: link with browser cookies instead
 						</summary>

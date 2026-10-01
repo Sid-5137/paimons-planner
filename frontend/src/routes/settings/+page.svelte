@@ -3,12 +3,13 @@
 	import { timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
 	import type { GameDataInfo } from '$lib/types';
+	import Icon from '$lib/components/Icon.svelte';
 
 	let confirming = $state<string | null>(null);
 	let message = $state<string | null>(null);
 	let gamedata = $state<GameDataInfo | null>(null);
 	let checking = $state(false);
-	let copied = $state(false);
+	let copied = $state<string | null>(null);
 
 	const privateLink = $derived.by(() => {
 		if (session.meta?.mode !== 'hosted') return null;
@@ -16,14 +17,40 @@
 		return key ? `${location.origin}/#key=${key}` : null;
 	});
 
-	async function copyLink() {
-		if (!privateLink) return;
+	async function copyText(text: string | null, which: string) {
+		if (!text) return;
 		try {
-			await navigator.clipboard.writeText(privateLink);
-			copied = true;
-			setTimeout(() => (copied = false), 2000);
+			await navigator.clipboard.writeText(text);
+			copied = which;
+			setTimeout(() => (copied = null), 2000);
 		} catch {
 			message = 'Copy failed; select the link and copy it by hand.';
+		}
+	}
+
+	// The owner's own address: the friends' site link and a phone link to their own data.
+	const owner = $derived(session.meta?.mode === 'local');
+	const publicUrl = $derived(session.meta?.public_url ?? null);
+	let phoneKey = $state<string | null>(null);
+	const phoneLink = $derived(publicUrl && phoneKey ? `${publicUrl}/#key=${phoneKey}` : null);
+
+	async function makePhoneLink() {
+		try {
+			phoneKey = (await api.makePhoneLink()).key;
+			await session.refresh();
+		} catch (e) {
+			message = e instanceof ApiError ? e.message : 'Could not make the link.';
+		}
+	}
+
+	async function removePhoneLink() {
+		try {
+			await api.removePhoneLink();
+			phoneKey = null;
+			await session.refresh();
+			message = 'Phone link turned off. Anyone who had it can no longer open your data.';
+		} catch (e) {
+			message = e instanceof ApiError ? e.message : 'Could not turn it off.';
 		}
 	}
 
@@ -77,7 +104,7 @@
 
 <svelte:head><title>Your data · Paimon's Planner</title></svelte:head>
 
-<h1 class="text-3xl sm:text-4xl">Your data</h1>
+<h1 class="page-title">Your data</h1>
 <p class="mt-1 text-sm text-night-400">
 	Export your wish history as a UIGF file (a backup that other trackers can read), or delete it.
 </p>
@@ -98,7 +125,10 @@
 				class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
 				>{privateLink}</code
 			>
-			<button class="btn btn-ghost" onclick={copyLink}>{copied ? 'Copied ✓' : 'Copy link'}</button>
+			<button class="btn btn-ghost" onclick={() => copyText(privateLink, 'private')}>
+				<Icon name={copied === 'private' ? 'check' : 'copy'} size={16} />
+				{copied === 'private' ? 'Copied' : 'Copy link'}
+			</button>
 		</div>
 		<p class="text-xs text-lost">
 			Treat it like a password: anyone with this link can see and change your data here.
@@ -106,11 +136,97 @@
 	</section>
 {/if}
 
+{#if owner}
+	<section class="mt-6 grid gap-4 md:grid-cols-2">
+		<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
+			<div class="flex items-center gap-2.5">
+				<span class="grid h-8 w-8 place-items-center rounded-lg bg-gold-400/10 text-gold-300">
+					<Icon name="globe" size={17} />
+				</span>
+				<h2 class="text-base">Friends' site</h2>
+				<span
+					class="chip ml-auto {publicUrl
+						? 'bg-guaranteed/10 text-guaranteed'
+						: 'bg-white/[0.05] text-night-400'}">{publicUrl ? 'Online' : 'Offline'}</span
+				>
+			</div>
+			{#if publicUrl}
+				<p>Send this link to your friends. It changes each time you start <b>host.cmd</b>.</p>
+				<div class="flex items-center gap-2">
+					<code
+						class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
+						>{publicUrl}</code
+					>
+					<button class="btn btn-ghost px-3" onclick={() => copyText(publicUrl, 'public')}>
+						<Icon name={copied === 'public' ? 'check' : 'copy'} size={16} />
+						<span class="sr-only sm:not-sr-only">{copied === 'public' ? 'Copied' : 'Copy'}</span>
+					</button>
+				</div>
+			{:else}
+				<p>
+					Start <b>host.cmd</b> to put the site online for friends. You keep using this address; your
+					data stays yours.
+				</p>
+			{/if}
+		</div>
+
+		<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
+			<div class="flex items-center gap-2.5">
+				<span class="grid h-8 w-8 place-items-center rounded-lg bg-gold-400/10 text-gold-300">
+					<Icon name="phone" size={17} />
+				</span>
+				<h2 class="text-base">Open on your phone</h2>
+				{#if session.meta?.phone_link}
+					<span class="chip ml-auto bg-guaranteed/10 text-guaranteed">On</span>
+				{/if}
+			</div>
+			{#if phoneLink}
+				<p>Open this on your phone (it goes through the friends' site):</p>
+				<div class="flex items-center gap-2">
+					<code
+						class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
+						>{phoneLink}</code
+					>
+					<button class="btn btn-ghost px-3" onclick={() => copyText(phoneLink, 'phone')}>
+						<Icon name={copied === 'phone' ? 'check' : 'copy'} size={16} />
+						<span class="sr-only sm:not-sr-only">{copied === 'phone' ? 'Copied' : 'Copy'}</span>
+					</button>
+				</div>
+				<p class="text-xs text-lost">
+					Like a password: anyone with it can see and change your data.
+				</p>
+			{:else if publicUrl}
+				<p>
+					A private link that opens your own data on the friends' site.
+					{session.meta?.phone_link ? 'Making a new one turns the old one off.' : ''}
+				</p>
+				<div class="flex flex-wrap gap-2">
+					<button class="btn btn-gold" onclick={makePhoneLink}>
+						{session.meta?.phone_link ? 'Make a new link' : 'Make my phone link'}
+					</button>
+					{#if session.meta?.phone_link}
+						<button class="btn btn-ghost" onclick={removePhoneLink}>Turn off</button>
+					{/if}
+				</div>
+			{:else}
+				<p>Works while the friends' site is online (start <b>host.cmd</b>).</p>
+				{#if session.meta?.phone_link}
+					<button class="btn btn-ghost self-start" onclick={removePhoneLink}
+						>Turn off phone link</button
+					>
+				{/if}
+			{/if}
+		</div>
+	</section>
+{/if}
+
 <div class="mt-6 space-y-4">
 	{#each session.accounts as a (a.uid)}
 		<div class="panel flex flex-wrap items-center justify-between gap-4 p-5">
 			<div>
-				<p class="font-display text-xl text-gold-200">UID {a.uid}</p>
+				<p class="font-display text-lg font-semibold text-night-100">
+					{a.nickname ? `${a.nickname} · ` : ''}UID {a.uid}
+				</p>
 				<p class="text-sm text-night-400">
 					{a.region_label} · {a.wish_count.toLocaleString()} wishes · updated {timeAgo(
 						a.last_import_at

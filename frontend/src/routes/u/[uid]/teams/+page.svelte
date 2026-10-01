@@ -62,7 +62,7 @@
 
 <svelte:head><title>Teams · Paimon's Planner</title></svelte:head>
 
-<h1 class="text-3xl sm:text-4xl">Teams</h1>
+<h1 class="page-title">Teams</h1>
 <p class="mt-1 text-sm text-night-400">
 	Built from everything you've put into your characters (level, weapon, talents, artifacts,
 	constellations) and each kit's team rules (Moonsign, Nightsoul, Lunar and Stellar reactions,
@@ -113,7 +113,7 @@
 					</p>
 					<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
 						{#each pot.build_next as b (b.name)}
-							<div class="flex items-center gap-2 rounded-xl bg-night-800/60 px-2 py-2">
+							<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] px-2 py-2">
 								<ItemIcon name={b.name} icon={b.icon} rarity={b.rarity} size={40} />
 								<div class="min-w-0">
 									<p class="truncate text-sm text-gold-200">{b.name}</p>

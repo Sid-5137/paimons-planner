@@ -48,7 +48,7 @@
 	{#if doNow.length}
 		<ol class="mt-4 space-y-2">
 			{#each doNow as t, i (t.key)}
-				<li class="flex items-center gap-3 rounded-xl bg-night-800/60 px-3 py-2.5">
+				<li class="flex items-center gap-3 rounded-xl bg-white/[0.03] px-3 py-2.5">
 					<span
 						class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gold-400/20 font-display text-gold-200"
 						>{i + 1}</span
@@ -97,7 +97,7 @@
 	{/if}
 
 	{#if plan.later.length}
-		<div class="mt-4 border-t border-gold-400/10 pt-3">
+		<div class="mt-4 border-t border-white/[0.06] pt-3">
 			<p class="text-xs tracking-wider text-night-400 uppercase">Coming up this week</p>
 			<ul class="mt-2 space-y-1 text-sm">
 				{#each plan.later.slice(0, 4) as t (t.key)}

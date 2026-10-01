@@ -174,6 +174,9 @@ export const api = {
 		body: { history_complete: boolean; guarantee: 'yes' | 'no' | null; radiance: number | null }
 	) => request<Overview>(`/api/accounts/${uid}/tracks/${track}`, json('PUT', body)),
 	deleteAccount: (uid: string) => request<void>(`/api/accounts/${uid}`, { method: 'DELETE' }),
+	// The owner only: a private link that opens their own data on the friends' site.
+	makePhoneLink: () => request<{ key: string }>('/api/profile/phone-link', { method: 'POST' }),
+	removePhoneLink: () => request<void>('/api/profile/phone-link', { method: 'DELETE' }),
 	exportUrl: (uid: string) => `/api/accounts/${uid}/export`,
 	plan: (body: unknown) => request<PlanResult>('/api/planner', json('POST', body)),
 	links: () => request<{ secure_storage: boolean; links: LinkInfo[] }>('/api/link'),
