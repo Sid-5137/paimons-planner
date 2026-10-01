@@ -244,6 +244,7 @@ export const api = {
 		flow_id?: string | null;
 		captcha?: Record<string, string> | null;
 		email_code?: string | null;
+		new_code?: boolean;
 	}) => request<LoginResponse>('/api/link/login', json('POST', body)),
 	linkCookies: (cookies: string) =>
 		request<{ status: 'linked'; link: LinkInfo }>('/api/link/cookies', json('POST', { cookies })),

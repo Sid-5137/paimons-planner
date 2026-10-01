@@ -798,34 +798,127 @@ def test_too_many_codes_pauses_asking_for_that_account(fake_auth):
     with pytest.raises(SourceError) as err:
         run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
     assert err.value.code == "code_rate_limited" and "browser helper" in err.value.message
+    assert "12 hours" in err.value.message
     calls = len(client.calls)
-    with pytest.raises(SourceError) as err:  # a retry doesn't reach HoYoverse at all
+    now[0] += 6 * 3600
+    with pytest.raises(SourceError) as err:  # hours later, a retry still doesn't reach HoYoverse
         run(hoyolab.login_step(flows, "ME@example.com", PASSWORD, device_id="dev-1"))
     assert err.value.code == "code_rate_limited" and len(client.calls) == calls
-    now[0] += hoyolab.CODE_PAUSE_SECONDS + 1  # an hour later HoYoverse may be asked again
+    assert "6 hours" in err.value.message
+    now[0] += 6 * 3600 + 1  # after the pause HoYoverse may be asked again
     client.script.append(AppLoginResult(**LOGIN_COOKIES))
     assert run(hoyolab.login_step(flows, "me@example.com", PASSWORD)).status == "linked"
 
 
-def test_wrong_code_lets_the_next_try_ask_for_a_new_one(fake_auth):
-    client = fake_auth([_ticket("1"), _ticket("2")])
+def test_wrong_code_keeps_the_login_and_its_code(fake_auth):
+    client = fake_auth([_ticket("1"), AppLoginResult(**LOGIN_COOKIES)])
+    tries = []
 
-    async def reject(code, ticket):
-        raise genshin.errors.GenshinException({"retcode": -3205}, "bad code")
+    async def check(code, ticket):
+        tries.append(code)
+        if code != "123456":
+            raise genshin.errors.GenshinException({"retcode": -3205}, "bad code")
 
-    client._verify_email = reject
+    client._verify_email = check
     flows = hoyolab.LoginFlows()
     step = run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
-    with pytest.raises(SourceError):
+    with pytest.raises(SourceError) as err:
         run(
             hoyolab.login_step(
-                flows,
-                "me@example.com",
-                PASSWORD,
-                flow_id=step.flow_id,
-                email_code="000000",
-                device_id="dev-1",
+                flows, "me@example.com", PASSWORD, flow_id=step.flow_id, email_code="000000"
             )
         )
-    step = run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
-    assert step.note is None and [c[0] for c in client.calls].count("send_email") == 2
+    assert err.value.code == "code_wrong"
+    done = run(
+        hoyolab.login_step(
+            flows, "me@example.com", PASSWORD, flow_id=step.flow_id, email_code="123456"
+        )
+    )
+    assert done.status == "linked" and tries == ["000000", "123456"]
+    assert [c[0] for c in client.calls].count("send_email") == 1  # the typo cost no email
+
+
+def test_new_codes_wait_and_stop_at_three_a_day(fake_auth):
+    client = fake_auth([_ticket(str(n)) for n in range(10)])
+    now = [1000.0]
+    flows = hoyolab.LoginFlows(clock=lambda: now[0])
+
+    def emails():
+        return [c[0] for c in client.calls].count("send_email")
+
+    def ask_new():
+        return run(hoyolab.login_step(flows, "me@example.com", PASSWORD, new_code=True))
+
+    first = run(hoyolab.login_step(flows, "me@example.com", PASSWORD))
+    with pytest.raises(SourceError) as err:  # minutes later: no second email yet
+        ask_new()
+    assert err.value.code == "code_recent" and emails() == 1
+    assert flows.recent_code(flows.account_key("me@example.com"))  # the first code still works
+    assert first.flow_id in flows._flows
+    for expected in (2, 3):
+        now[0] += hoyolab.CODE_REUSE_SECONDS + 1
+        assert ask_new().status == "email_code" and emails() == expected
+    now[0] += hoyolab.CODE_REUSE_SECONDS + 1
+    with pytest.raises(SourceError) as err:
+        ask_new()
+    assert err.value.code == "code_rate_limited" and emails() == 3
+    assert "3 codes" in err.value.message
+    now[0] += hoyolab.DAY_SECONDS  # a day later the account may get codes again
+    assert ask_new().status == "email_code" and emails() == 4
+
+
+def test_code_limits_survive_a_restart(fake_auth):
+    client = fake_auth([_ticket("1"), _ticket("2"), _ticket("3")])
+    guard = hoyolab.MemoryGuard()  # stands in for the database
+    now = [1000.0]
+    before = hoyolab.LoginFlows(clock=lambda: now[0], guard=guard)
+    run(hoyolab.login_step(before, "me@example.com", PASSWORD))
+    after = hoyolab.LoginFlows(clock=lambda: now[0], guard=guard)  # the app restarted
+    with pytest.raises(SourceError) as err:
+        run(hoyolab.login_step(after, "me@example.com", PASSWORD))
+    assert err.value.code == "code_recent"
+    assert [c[0] for c in client.calls].count("send_email") == 1
+
+
+def test_a_recent_code_is_reused_from_another_browser(fake_auth):
+    client = fake_auth([_ticket("1"), _ticket("2"), AppLoginResult(**LOGIN_COOKIES)])
+    flows = hoyolab.LoginFlows()
+    run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="laptop"))
+    phone = run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="phone"))
+    assert "already emailed" in phone.note
+    done = run(
+        hoyolab.login_step(
+            flows,
+            "me@example.com",
+            PASSWORD,
+            flow_id=phone.flow_id,
+            email_code="123456",
+            device_id="phone",
+        )
+    )
+    assert done.status == "linked"
+    # Finished on the device the code was for, with its ticket; one email in all.
+    assert client.calls[-1][1] == "laptop" and client.calls[-1][3].risk_ticket == "rt1"
+    assert [c[0] for c in client.calls].count("send_email") == 1
+
+
+def test_code_limits_are_kept_in_the_database(client):
+    from datetime import UTC, datetime, timedelta
+
+    from sqlmodel import Session, select
+
+    from app.services.login_guard import DbLoginGuard, prune_login_guards
+    from app.storage.db import get_engine
+    from app.storage.models import LoginGuard
+
+    flows = client.app.state.login_flows
+    assert isinstance(flows.guard, DbLoginGuard)
+    key = hoyolab.LoginFlows.account_key("me@example.com")
+    flows.guard.put(key, {"codes": [1.0], "paused_until": 2.0})
+    assert flows.guard.get(key) == {"codes": [1.0], "paused_until": 2.0}
+    with Session(get_engine()) as s:
+        rows = s.exec(select(LoginGuard)).all()
+    # Neither the address nor its plain hash is stored.
+    assert len(rows) == 1 and rows[0].account_hash != key and "example" not in rows[0].data
+    prune_login_guards(datetime.now(UTC) + timedelta(days=3))
+    assert flows.guard.get(key) == {}

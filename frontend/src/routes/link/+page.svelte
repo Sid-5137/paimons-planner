@@ -117,9 +117,12 @@
 		emailCode = '';
 	}
 
-	async function loginStep(extra: { captcha?: Record<string, string>; email_code?: string } = {}) {
+	async function loginStep(
+		extra: { captcha?: Record<string, string>; email_code?: string; new_code?: boolean } = {}
+	) {
 		error = null;
 		codeLimited = false;
+		const before = step;
 		step = 'working';
 		try {
 			const res = await api.login({ account, password, flow_id: flowId, ...extra });
@@ -144,6 +147,17 @@
 			}
 		} catch (e) {
 			error = e instanceof ApiError ? e.message : 'Sign-in failed.';
+			// A mistyped code, or a new code asked for too soon, keeps the same code box:
+			// retyping costs no new email.
+			if (
+				e instanceof ApiError &&
+				before === 'email_code' &&
+				(e.code === 'code_wrong' || e.code === 'code_recent')
+			) {
+				step = 'email_code';
+				notice = null;
+				return;
+			}
 			// HoYoverse stopped emailing codes to this account: point at the ways in that need none.
 			codeLimited = e instanceof ApiError && e.code === 'code_rate_limited';
 			reset();
@@ -386,6 +400,9 @@
 					{#if step === 'email_code'}
 						<label class="block">
 							<span class="label">Code from your email</span>
+							<span class="mb-1 block text-xs text-night-400"
+								>Mistyped it? Just fix it and press Verify: that doesn't send another email.</span
+							>
 							<input
 								class="input tracking-[0.3em]"
 								inputmode="numeric"
@@ -405,6 +422,16 @@
 										? 'Verify'
 										: 'Link account'}
 						</button>
+						{#if step === 'email_code'}
+							<button
+								type="button"
+								class="btn btn-ghost"
+								onclick={() => {
+									emailCode = '';
+									loginStep({ new_code: true });
+								}}>Email me a new code</button
+							>
+						{/if}
 						{#if step !== 'form'}
 							<button type="button" class="btn btn-ghost" onclick={reset}>Start over</button>
 						{/if}

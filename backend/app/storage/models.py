@@ -202,6 +202,16 @@ class TrackSetting(SQLModel, table=True):
     radiance: int | None = None
 
 
+class LoginGuard(SQLModel, table=True):
+    """HoYoverse's email-code limits for one login name, so a restart can't forget them: when
+    codes were emailed and until when HoYoverse said to stop (JSON). The name itself is never
+    stored, only a keyed hash of it (services/login_guard.py)."""
+
+    account_hash: str = Field(primary_key=True)
+    updated_at: datetime = Field(default_factory=utcnow)
+    data: str
+
+
 class Feedback(SQLModel, table=True):
     """A "report a problem" message from a visitor (shown on the admin console)."""
 

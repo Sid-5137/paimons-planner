@@ -10,11 +10,12 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 import secrets
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Protocol
 
 import genshin
 from genshin.client import routes
@@ -34,18 +35,40 @@ from .common import SourceError
 
 log = logging.getLogger(__name__)
 LOGIN_TTL_SECONDS = 15 * 60
-# HoYoverse limits how many verification emails an account gets. A code emailed in the last
-# CODE_REUSE_SECONDS is reused instead of asking for another, and after HoYoverse says "too
-# many codes" we don't ask again for that account for CODE_PAUSE_SECONDS (each new request
-# would only make HoYoverse's wait longer).
+# HoYoverse limits how many verification emails an account gets, and every request past the
+# limit makes its wait longer. So, per account (remembered in the database: a restart or an
+# update mustn't forget):
+#   - a code emailed in the last CODE_REUSE_SECONDS is reused, from any browser, and no new
+#     one is asked for in that time;
+#   - the site asks for at most CODES_PER_DAY codes in 24 hours;
+#   - after HoYoverse says "too many codes", nothing is asked for CODE_PAUSE_SECONDS.
 CODE_REUSE_SECONDS = 15 * 60
-CODE_PAUSE_SECONDS = 60 * 60
-CODE_LIMIT_MESSAGE = (
-    "HoYoverse has stopped emailing verification codes to this account for now, because many "
-    "were requested. Please wait a few hours before trying again: every new try can make the "
-    "wait longer. Meanwhile, on a computer you can link with the browser helper (no code "
-    "needed), or see your characters with just your UID."
+CODES_PER_DAY = 3
+DAY_SECONDS = 24 * 3600
+CODE_PAUSE_SECONDS = 12 * 3600
+WAYS_WITHOUT_CODES = (
+    "Meanwhile, on a computer you can link with the browser helper (no code needed), or see "
+    "your characters with just your UID."
 )
+
+
+def _wait_text(seconds: float) -> str:
+    if seconds < 3600:
+        minutes = max(1, math.ceil(seconds / 60))
+        return f"{minutes} minute{'s' if minutes != 1 else ''}"
+    hours = max(1, round(seconds / 3600))
+    return f"about {hours} hour{'s' if hours != 1 else ''}"
+
+
+def code_limit_message(seconds_left: float) -> str:
+    return (
+        "HoYoverse has stopped emailing verification codes to this account for now, because "
+        "many were requested. Please wait before trying again (every try makes HoYoverse's "
+        f"wait longer): this site won't ask again for {_wait_text(seconds_left)}. "
+        + WAYS_WITHOUT_CODES
+    )
+
+
 ROSTER_COOKIES = ("ltoken_v2", "ltuid_v2")
 WISH_COOKIES = ("cookie_token_v2", "account_id_v2", "account_mid_v2")
 KNOWN_COOKIES = (
@@ -79,7 +102,7 @@ def make_client(cookies: dict[str, str] | None = None, hook: CookieHook | None =
 class LoginFlow:
     id: str
     device_id: str
-    created: float = field(default_factory=time.monotonic)
+    created: float = field(default_factory=time.time)
     stage: str = "password"  # password | login_captcha | email_captcha | email_code
     mmt: SessionMMT | SessionMMTv4 | None = None
     ticket: ActionTicket | None = None
@@ -89,47 +112,97 @@ def new_device_id() -> str:
     return genshin.Client.generate_app_device_id()
 
 
+class CodeGuard(Protocol):
+    """Where each account's code history lives: {"codes": [times], "paused_until": time}."""
+
+    def get(self, key: str) -> dict[str, Any]: ...
+    def put(self, key: str, state: dict[str, Any]) -> None: ...
+
+
+class MemoryGuard:
+    """Code history in memory (tests; the app keeps it in the database)."""
+
+    def __init__(self) -> None:
+        self.rows: dict[str, dict[str, Any]] = {}
+
+    def get(self, key: str) -> dict[str, Any]:
+        return dict(self.rows.get(key) or {})
+
+    def put(self, key: str, state: dict[str, Any]) -> None:
+        self.rows[key] = state
+
+
 class LoginFlows:
     """In-progress logins. Holds only HoYoverse's challenge state, never the password.
 
-    Also remembers, per account (as a hash, in memory only), the last emailed code's ticket and
-    whether HoYoverse refused to send more, so retries don't burn through HoYoverse's limit.
+    Also keeps each account's email-code history (see CODE_REUSE_SECONDS above): the times in
+    `guard`, which outlives restarts; the last code's ticket in memory only (it's short-lived).
+    Accounts are known only by a hash of the login name.
     """
 
-    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+    def __init__(
+        self, clock: Callable[[], float] = time.time, guard: CodeGuard | None = None
+    ) -> None:
         self._flows: dict[str, LoginFlow] = {}
         self.clock = clock
+        self.guard = guard or MemoryGuard()
         self._sent: dict[str, tuple[ActionTicket, str, float]] = {}  # key → ticket, device, when
-        self._paused: dict[str, float] = {}  # key → until
 
     @staticmethod
     def account_key(account: str) -> str:
         return hashlib.sha256(account.strip().lower().encode()).hexdigest()
 
-    def code_sent(self, key: str, ticket: ActionTicket, device_id: str) -> None:
-        self._sent[key] = (ticket, device_id, self.clock())
+    def _codes(self, state: dict[str, Any]) -> list[float]:
+        now = self.clock()
+        return [t for t in state.get("codes") or [] if now - t < DAY_SECONDS]
 
-    def recent_code(self, key: str, device_id: str) -> ActionTicket | None:
+    def code_sent(self, key: str, ticket: ActionTicket, device_id: str) -> None:
+        now = self.clock()
+        self._sent[key] = (ticket, device_id, now)
+        state = self.guard.get(key)
+        self.guard.put(key, {**state, "codes": [*self._codes(state), now]})
+
+    def recent_code(self, key: str) -> tuple[ActionTicket, str] | None:
+        """The ticket and device of a code emailed minutes ago (from any browser)."""
         found = self._sent.get(key)
-        if found and found[1] == device_id and self.clock() - found[2] < CODE_REUSE_SECONDS:
-            return found[0]
+        if found and self.clock() - found[2] < CODE_REUSE_SECONDS:
+            return found[0], found[1]
         return None
+
+    def check_can_send(self, key: str) -> None:
+        """Before asking HoYoverse to email a new code: within the site's own limits?"""
+        codes = self._codes(self.guard.get(key))
+        now = self.clock()
+        if codes and now - max(codes) < CODE_REUSE_SECONDS:
+            wait = CODE_REUSE_SECONDS - (now - max(codes))
+            raise SourceError(
+                "code_recent",
+                "HoYoverse emailed this account a code a few minutes ago. Enter that code if "
+                "you have it on screen; otherwise, to stay under HoYoverse's limit, ask for a "
+                f"new one in {_wait_text(wait)}.",
+            )
+        if len(codes) >= CODES_PER_DAY:
+            wait = DAY_SECONDS - (now - min(codes))
+            raise SourceError(
+                "code_rate_limited",
+                f"This site has already asked HoYoverse for {CODES_PER_DAY} codes for this "
+                "account today, so it won't ask again for "
+                f"{_wait_text(wait)} (HoYoverse blocks accounts that get many). "
+                + WAYS_WITHOUT_CODES,
+            )
 
     def forget_code(self, key: str) -> None:
         self._sent.pop(key, None)
 
     def pause(self, key: str) -> None:
-        self._paused[key] = self.clock() + CODE_PAUSE_SECONDS
         self._sent.pop(key, None)
+        state = self.guard.get(key)
+        self.guard.put(key, {**state, "paused_until": self.clock() + CODE_PAUSE_SECONDS})
 
     def check_paused(self, key: str) -> None:
-        until = self._paused.get(key)
-        if until is None:
-            return
-        if self.clock() >= until:
-            del self._paused[key]
-            return
-        raise SourceError("code_rate_limited", CODE_LIMIT_MESSAGE)
+        until = self.guard.get(key).get("paused_until")
+        if until and self.clock() < until:
+            raise SourceError("code_rate_limited", code_limit_message(until - self.clock()))
 
     def get_or_create(self, flow_id: str | None, device_id: str | None = None) -> LoginFlow:
         self._expire()
@@ -152,8 +225,6 @@ class LoginFlows:
             del self._flows[key]
         for key in [k for k, v in self._sent.items() if clock - v[2] >= CODE_REUSE_SECONDS]:
             del self._sent[key]
-        for key in [k for k, until in self._paused.items() if clock >= until]:
-            del self._paused[key]
 
 
 @dataclass
@@ -293,16 +364,30 @@ async def login_step(
     captcha: dict[str, Any] | None = None,
     email_code: str | None = None,
     device_id: str | None = None,
+    new_code: bool = False,
 ) -> LoginStep:
-    flow = flows.get_or_create(flow_id, device_id)
     key = flows.account_key(account)
-    flows.check_paused(key)  # HoYoverse refused codes for this account a moment ago
+    flows.check_paused(key)  # HoYoverse refused codes for this account not long ago
+    if new_code:  # "Email me a new code": checked first, so a refusal keeps the code sent
+        flows.check_can_send(key)
+        flows.forget_code(key)
+        flows.finish(flow_id or "")
+        flow_id = None
+    flow = flows.get_or_create(flow_id, device_id)
     client = make_client()
     try:
         if flow.stage == "email_code":
             if not email_code or not email_code.strip():
                 raise SourceError("code_required", "Enter the code HoYoverse emailed you.")
-            await client._verify_email(email_code.strip(), flow.ticket)
+            try:
+                await client._verify_email(email_code.strip(), flow.ticket)
+            except genshin.errors.GenshinException:
+                # Keep this login and its code: a typo mustn't cost another email.
+                raise SourceError(
+                    "code_wrong",
+                    "That code didn't work. Check the newest email from HoYoverse (and your "
+                    "spam folder) and type it again.",
+                ) from None
             result = await app_login(
                 client, account, password, device_id=flow.device_id, ticket=flow.ticket
             )
@@ -329,8 +414,6 @@ async def login_step(
     except SourceError:
         raise
     except genshin.errors.GenshinException as exc:
-        if flow.stage == "email_code":
-            flows.forget_code(key)  # a wrong or expired code: the next try asks for a new one
         flows.finish(flow.id)
         raise _code_aware(flows, key, friendly_error(exc)) from None
 
@@ -339,15 +422,21 @@ async def login_step(
         return LoginStep("captcha", flow.id, _captcha_view(result, for_app_login=True))
 
     if isinstance(result, ActionTicket):
-        earlier = flows.recent_code(key, flow.device_id)
+        earlier = flows.recent_code(key)
         if earlier is not None:  # a code was emailed minutes ago: use it, don't ask for another
-            flow.ticket, flow.stage = earlier, "email_code"
+            # Finish on the device that code was for (the code check itself is device-free).
+            (flow.ticket, flow.device_id), flow.stage = earlier, "email_code"
             return LoginStep(
                 "email_code",
                 flow.id,
                 note="HoYoverse already emailed you a code a few minutes ago. Enter that one "
                 "(check your spam folder too).",
             )
+        try:
+            flows.check_can_send(key)
+        except SourceError:
+            flows.finish(flow.id)
+            raise
         flow.ticket = result
         try:
             mmt = await client._send_verification_email(result)
@@ -377,7 +466,7 @@ def _code_aware(flows: LoginFlows, key: str, error: SourceError) -> SourceError:
     """HoYoverse refused to send more codes: stop asking for this account for a while."""
     if error.code == "code_rate_limited":
         flows.pause(key)
-        return SourceError("code_rate_limited", CODE_LIMIT_MESSAGE)
+        return SourceError("code_rate_limited", code_limit_message(CODE_PAUSE_SECONDS))
     return error
 
 

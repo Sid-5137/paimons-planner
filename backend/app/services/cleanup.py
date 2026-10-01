@@ -1,5 +1,5 @@
 """Housekeeping while the app runs: accounts whose 7-day "delete my account" wait is over
-are deleted for good."""
+are deleted for good, and old email-code records go."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 
 from sqlmodel import Session
 
+from app.services.login_guard import prune_login_guards
 from app.storage import repository as repo
 from app.storage.db import get_engine
 
@@ -32,6 +33,7 @@ async def cleanup_loop(every_seconds: float = 3600) -> None:
     while True:
         try:
             purge_due_profiles()
+            prune_login_guards()
         except Exception as exc:  # noqa: BLE001  (never let the loop die)
             log.warning("Account clean-up failed: %s", type(exc).__name__)
         await asyncio.sleep(every_seconds)

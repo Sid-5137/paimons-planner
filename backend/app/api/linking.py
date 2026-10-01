@@ -41,6 +41,7 @@ class LoginRequest(BaseModel):
     flow_id: str | None = None
     captcha: dict[str, Any] | None = None
     email_code: str | None = Field(default=None, max_length=20)
+    new_code: bool = False  # "Email me a new code" (still within the code limits)
 
 
 @router.post("/link/login")
@@ -57,6 +58,7 @@ async def link_login(
             flow_id=body.flow_id,
             captcha=body.captcha,
             email_code=body.email_code,
+            new_code=body.new_code,
             device_id=repo.login_device_id(session, profile, hoyolab.new_device_id),
         )
         log.info("Login step: %s", step.status)

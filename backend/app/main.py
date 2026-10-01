@@ -31,6 +31,7 @@ from app.services.admin_access import AdminSessions
 from app.services.cleanup import cleanup_loop
 from app.services.gamedata import gamedata_refresh_loop
 from app.services.helper_codes import HelperCodes
+from app.services.login_guard import DbLoginGuard
 from app.services.map_data import MapStore, load_config
 from app.services.scheduler import auto_sync_loop
 from app.settings import Settings, settings
@@ -59,7 +60,10 @@ def create_app(
             client, cfg.db_path.parent / "map", load_config(cfg.data_dir)
         )
         app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
-        app.state.login_flows = LoginFlows()
+        # Email-code limits outlive restarts (a forgotten limit means asking HoYoverse again).
+        app.state.login_flows = LoginFlows(
+            guard=DbLoginGuard(cfg.db_path.parent / "login-guard.key")
+        )
         app.state.helper_codes = HelperCodes()
         app.state.admin_sessions = AdminSessions()
         app.state.handoffs = {}  # profile id → (key, expires): the helper signed a page in
