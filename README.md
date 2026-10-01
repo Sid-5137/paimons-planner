@@ -1,26 +1,35 @@
 # Paimon's Planner
 
-A Genshin Impact wish tracker and planner. It shows your pity, guarantee and Capturing Radiance state on every banner, and your exact odds of getting a character or weapon by the end of the banner.
+A Genshin Impact planner for you and your friends. It answers three questions for your own
+account: **what to pull, what to farm, and which teams to run**.
+
+- **Banners:** pity, guarantee and Capturing Radiance on every banner, luck stats, and your
+  exact odds of getting a character or weapon by a date.
+- **Characters and artifacts:** build grades, the next upgrades worth doing, and who should
+  wear which artifact.
+- **Teams and endgame:** the best teams from your roster (today and once everyone is built),
+  Spiral Abyss pairs and Imaginarium Theater line-ups.
+- **Today:** resin, commissions and a "spend your resin" plan for today's open domains.
+
+Link your HoYoverse account (email login, or the browser helper for Google/Apple/Facebook
+accounts), look up your UID for a quick showcase, or import a wish link or UIGF file.
 
 Fan-made, read-only, and not affiliated with HoYoverse.
 
-## Run it
+## Use it
 
-1. Install [uv](https://docs.astral.sh/uv/) and [Node.js LTS](https://nodejs.org/). On Windows:
-   `winget install astral-sh.uv OpenJS.NodeJS.LTS`
-2. Double-click **`start.cmd`**. It builds the site and opens http://localhost:8000.
-   To have friends use it too, double-click **`host.cmd`** instead: same app and data for
-   you at http://localhost:8000, plus a public link for friends (see [HOSTING.md](HOSTING.md)).
-3. Link your HoYoverse account (or import your wishes) and follow the steps.
+- **The friends' site** runs on a small cloud server: https://my-planner.duckdns.org.
+  The owner manages it with `admin.cmd` (the Admin console) and ships updates with
+  `deploy/server/upload.ps1`. See [HOSTING.md](HOSTING.md).
+- **On your own PC:**
+  1. Install [uv](https://docs.astral.sh/uv/) and [Node.js LTS](https://nodejs.org/). On Windows:
+     `winget install astral-sh.uv OpenJS.NodeJS.LTS`
+  2. Double-click **`start.cmd`**. It builds the site and opens http://localhost:8000.
+     (`host.cmd` does the same and adds a temporary public link for friends.)
 
-To look around before importing your own wishes, load the demo history:
-
-```
-cd backend
-uv run python scripts/make_demo.py
-```
-
-Then upload `backend/var/demo_uigf.json` on the Import page, under the **Export file** tab.
+To look around without your own data, make a demo wish history with
+`cd backend` and `uv run python scripts/make_demo.py`, then upload `backend/var/demo_uigf.json`
+on the Import page (**Export file** tab).
 
 ## Develop
 
@@ -35,16 +44,25 @@ cd frontend && npm run dev                          # http://localhost:5173
 |---|---|
 | Backend tests | `cd backend && uv run pytest` |
 | Backend lint | `cd backend && uv run ruff check . && uv run ruff format --check .` |
-| Frontend type check | `cd frontend && npm run check` |
-| Frontend tests | `cd frontend && npm test` |
-| Put the site online for friends from this PC | double-click `host.cmd` (see [HOSTING.md](HOSTING.md)) |
-| Read friends' problem reports | `cd backend && uv run python scripts/feedback.py` |
+| Frontend checks | `cd frontend && npm run check && npm test && npx prettier --check .` |
+| Time the API on real data | `cd backend && uv run python scripts/bench.py --help` |
 | Update game data (new patch) | automatic while the app runs (daily); by hand: `cd backend && uv run python scripts/update_gamedata.py` |
+| Ship to the cloud server | commit, then `deploy\server\upload.ps1` (see HOSTING.md, Option 3) |
+| Package the browser helper | `uv run --project backend python extension/tools/package.py` |
 
 ## How it works
 
-- **Wish import:** a PowerShell script (`frontend/static/get-wish-url.ps1`) finds the wish-history link in the game's web cache. The backend uses it once to page through HoYoverse's `getGachaLog` API, then discards it. The link's authkey is never stored or logged.
-- **Pity engine** (`backend/app/pity/`): pure Python with no framework imports. It rebuilds each banner's state from the stored wishes. Unknowns stay "unknown" until the history resolves them.
-- **Planner:** exact dynamic programming over pity, guarantee, Radiance counter and fate points, checked against Monte Carlo in the tests.
-- **Game data** (`data/`): generated from open community sources and pinned in the repo. See `docs/research/`.
+- **Backend** (`backend/`): Python 3.12, FastAPI, SQLModel on SQLite. One process serves the
+  owner's address and the public site (`app/serve.py`); which address a request arrives on
+  decides who is the owner.
+- **Pity engine** (`backend/app/pity/`): pure Python, no framework imports. Each banner's state
+  is rebuilt from the stored wishes; unknowns stay "unknown" until the history resolves them.
+  The planner is exact dynamic programming, checked against Monte Carlo in the tests.
+- **Recommendations** (`backend/app/recommend/`): our own build checks, team scoring, endgame,
+  artifact and resin planners, from game facts in `data/` (generated from open community
+  sources and refreshed daily by the app) and our own character profiles. Guide sites are
+  only linked, never copied.
+- **Frontend** (`frontend/`): a SvelteKit single-page app with Tailwind CSS.
+- **Secrets:** wish links are used once and never stored; HoYoverse logins are stored only
+  encrypted; profile keys and admin passcodes only as hashes; passwords never.
 

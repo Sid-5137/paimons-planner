@@ -61,14 +61,11 @@ example `https://calm-river-1234.trycloudflare.com`. Send that link to your frie
 - The link changes every time you run `host.cmd`; send the new one. (A permanent link needs a
   free Cloudflare account with your own domain, or the cloud option below.) If the app itself
   restarts (an update, a crash), the window starts it again and the link stays the same.
-- **Your own data on your phone:** Admin page → **Your phone** makes a private link
+- **Your own data on your phone:** Admin page → System → phone link makes a private link
   to the friends' address that opens your profile. Making a new one turns the old one off.
-- Everyone's data lives in `backend/var/planner.db` on this PC. Back it up by copying that
-  file while the site is stopped. (Before the two were merged on 2026-10-01, friends had their
-  own `hosted.db`; it was copied in by `backend/scripts/merge_db.py`, with backups in
-  `backend/var/backups/`.)
-- Read what friends send through "Report a problem":
-  `cd backend` then `uv run python scripts/feedback.py`
+- Everyone's data lives in `backend/var/planner.db` on this PC. Back it up with Admin →
+  System → **Back up now** (copies land in `backend/var/backups/`).
+- What friends send through "Report a problem" is on the Admin page's **Activity** tab.
 - Logs if something goes wrong: `backend/var/app.log`, `backend/var/tunnel.log`.
 
 ### What your friends do
