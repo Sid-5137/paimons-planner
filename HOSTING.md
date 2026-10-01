@@ -74,37 +74,45 @@ database and backups.
 
 ## Option 2: the cloud (Fly.io), later
 
-For a permanent link that works with your PC off. Costs roughly $2-5 a month. You create the
-account and add a payment method yourself; everything else is ready in this repo
-(`Dockerfile`, `fly.toml`).
+For a permanent link that works with your PC off: one always-on small machine, about
+**$3.50 (Amsterdam) to $4.25 (Singapore) a month** (checked 2026-10-01). Fly has no free
+tier and no India region any more; `fly.toml` uses Singapore (`sin`); switch to `ams` if your
+friends are mostly in Europe. You create the account and add a card yourself; everything
+else is ready in this repo (`Dockerfile`, `fly.toml`). Fly builds the image on its servers.
 
 1. Install flyctl (`winget install --id Fly-io.flyctl`), then `fly auth login`.
-2. In `fly.toml`, change `app = "paimons-planner"` to a unique name, and `primary_region` to
-   the region closest to your friends (`fly platform regions`).
-3. Create the app and its storage (1 GB is plenty):
+2. In `fly.toml`, change `app = "paimons-planner"` to a unique name (and the region if you like).
+3. Create the app and its storage (1 GB is plenty; daily snapshots are automatic):
    ```
    fly launch --no-deploy --copy-config
-   fly volumes create planner_data --size 1
+   fly volumes create planner_data --size 1 --region sin
    ```
-4. Create the encryption key for linked accounts (keep it secret; losing it only means
-   friends re-link):
+4. Set the encryption key for linked accounts. Reusing this PC's key means nobody has to
+   re-link after a move:
    ```
    cd backend
-   uv run python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
+   uv run python -c "import keyring; print(keyring.get_password('paimons-planner','token-encryption-key'))"
    fly secrets set PP_SECRET_KEY=<the key it printed>
    ```
-5. Deploy: `fly deploy`. The site is at `https://<your-app>.fly.dev`.
+5. Deploy: `fly deploy`. The site is at `https://<your-app>.fly.dev`; check
+   `https://<your-app>.fly.dev/api/meta` and `fly logs`.
+6. **Your Admin page in the cloud:** run `fly proxy 8000:8000` on your PC, then open
+   http://localhost:8000/admin. The owner's address (port 8000) is never public.
+7. Optional own domain: `fly certs add planner.example.com` and add the DNS records it shows.
 
 Notes:
-- With `min_machines_running = 0` the site sleeps when unused and wakes on the next visit;
-  automatic account syncs only run while it's awake. Set it to 1 to keep syncing around the
-  clock (costs a little more).
-- Game data refreshes itself daily into the volume, same as on your PC.
-- Moving everyone from the PC version: stop `host.cmd`, then upload `backend/var/planner.db`
-  as `/data/planner.db` (`fly sftp shell`, then `put`). In the cloud everyone, you included,
-  opens their profile with a private link (yours: make a phone link on the PC first). Their private links keep working
-  with the new address (only the part before `/#key=` changes),
-  but linked accounts must be linked again (the cloud has a different encryption key).
+- The machine stays on (`min_machines_running = 1`), so auto-sync, the daily game-data
+  refresh and the 7-day account deletions keep running.
+- Moving everyone from the PC version: stop `host.cmd`, then `fly sftp shell` and
+  `put backend/var/planner.db /data/planner.db`, then `fly machine restart`. Private links
+  keep working with the new address (only the part before `/#key=` changes). With the same
+  `PP_SECRET_KEY`, linked accounts keep working too.
+- Logins from cloud servers may meet HoYoverse captchas a little more often than from home;
+  the browser helper and cookie linking are the fallbacks. Watch the Admin page's sync errors
+  in the first week.
+- Cheaper or free alternatives (Railway $5 flat; Oracle Cloud Always Free, a do-it-yourself
+  Linux server) and a permanent link for this PC (a named Cloudflare Tunnel with your own
+  domain, ~$10/year) are compared in the research notes from 2026-10-01.
 
 ## Settings reference (environment variables)
 

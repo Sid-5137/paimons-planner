@@ -36,4 +36,6 @@ ENV PP_MODE=hosted \
 RUN useradd --create-home planner && mkdir -p /data && chown planner /data
 USER planner
 EXPOSE 8080
-CMD ["uv", "run", "--no-dev", "--no-sync", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]
+# 8080 is the public site. 8000 is the owner's address (Admin page, no key): it isn't in
+# fly.toml's services, so it's only reachable through `fly proxy 8000:8000` from your PC.
+CMD ["uv", "run", "--no-dev", "--no-sync", "python", "-m", "app.serve", "--host", "::", "--owner-port", "8000", "--public-port", "8080"]

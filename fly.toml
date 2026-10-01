@@ -1,7 +1,7 @@
 # Fly.io config for the friends' site (see HOSTING.md, "Moving to the cloud").
 # `app` must be unique on Fly.io: change it before the first deploy.
 app = "paimons-planner"
-primary_region = "bom" # Mumbai; pick the region closest to your friends (`fly platform regions`)
+primary_region = "sin" # Singapore (Fly has no India region); "ams" for Europe. `fly platform regions`
 
 [build]
   dockerfile = "Dockerfile"
@@ -16,9 +16,9 @@ primary_region = "bom" # Mumbai; pick the region closest to your friends (`fly p
 [http_service]
   internal_port = 8080
   force_https = true
-  auto_stop_machines = "stop"  # sleeps when nobody visits (cheaper); background syncs pause
+  auto_stop_machines = "off"   # always on: auto-sync, game-data refresh and clean-up keep running
   auto_start_machines = true
-  min_machines_running = 0     # set to 1 to keep auto-sync running around the clock
+  min_machines_running = 1
 
   [[http_service.checks]]
     grace_period = "20s"
