@@ -546,3 +546,46 @@ export interface ArtifactsView {
 	spare: SparePiece[];
 	spare_counts: { keep: number; level: number; fodder: number };
 }
+
+/** The owner's admin page (their own address only). */
+export interface AdminOverview {
+	site: {
+		public_url: string | null;
+		app_version: string;
+		started_at: string;
+		game_data_date: string | null;
+		phone_link: boolean;
+		auto_sync_hours: number;
+	};
+	counts: { profiles: number; accounts: number; linked: number; wishes: number };
+	accounts: {
+		uid: string;
+		nickname: string | null;
+		adventure_rank: number | null;
+		region: string | null;
+		yours: boolean;
+		wishes: number;
+		roster: string[];
+		added_at: string;
+		last_import_at: string | null;
+		link: { method: string; last_sync_at: string | null; last_error: string | null } | null;
+	}[];
+	runs: {
+		source: string;
+		status: string;
+		added: number;
+		error: string | null;
+		started_at: string;
+		yours: boolean;
+	}[];
+	feedback: { at: string; page: string; message: string; contact: string }[];
+	database: {
+		engine: string;
+		path: string;
+		bytes: number;
+		journal: string;
+		tables: { name: string; rows: number }[];
+		backups: { file: string; bytes: number; at: string }[];
+		backups_dir: string;
+	};
+}

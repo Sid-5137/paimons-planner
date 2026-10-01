@@ -1,5 +1,6 @@
 import type {
 	AccountSummary,
+	AdminOverview,
 	GameDataInfo,
 	ArtifactsView,
 	Balances,
@@ -177,6 +178,9 @@ export const api = {
 	// The owner only: a private link that opens their own data on the friends' site.
 	makePhoneLink: () => request<{ key: string }>('/api/profile/phone-link', { method: 'POST' }),
 	removePhoneLink: () => request<void>('/api/profile/phone-link', { method: 'DELETE' }),
+	admin: () => request<AdminOverview>('/api/admin'),
+	adminBackup: () =>
+		request<{ file: string; bytes: number }>('/api/admin/backup', { method: 'POST' }),
 	exportUrl: (uid: string) => `/api/accounts/${uid}/export`,
 	plan: (body: unknown) => request<PlanResult>('/api/planner', json('POST', body)),
 	links: () => request<{ secure_storage: boolean; links: LinkInfo[] }>('/api/link'),

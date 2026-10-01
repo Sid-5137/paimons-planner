@@ -34,13 +34,18 @@
 					{ href: '/import', label: 'Import wishes', icon: 'download' }
 				]
 	);
+	// Admin only on the owner's own address (the server refuses everyone else too).
+	const admin = $derived<NavLink[]>(
+		session.meta?.mode === 'local' ? [{ href: '/admin', label: 'Admin', icon: 'shield' }] : []
+	);
 	const secondary = $derived<NavLink[]>(
 		uid
 			? [
 					{ href: '/link', label: 'Account', icon: 'link' },
-					{ href: '/settings', label: 'Data', icon: 'database' }
+					{ href: '/settings', label: 'Data', icon: 'database' },
+					...admin
 				]
-			: [{ href: '/settings', label: 'Data', icon: 'database' }]
+			: [{ href: '/settings', label: 'Data', icon: 'database' }, ...admin]
 	);
 	// Phones: four tabs and "More" for the rest.
 	const tabs = $derived(uid ? primary.slice(0, 4) : [...primary, ...secondary]);

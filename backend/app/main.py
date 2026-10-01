@@ -11,6 +11,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.api.admin import router as admin_router
 from app.api.artifacts import router as artifacts_router
 from app.api.banners import router as banners_router
 from app.api.endgame import router as endgame_router
@@ -109,6 +110,7 @@ def create_app(
     app.include_router(artifacts_router)
     app.include_router(gamedata_router)
     app.include_router(enka_router)
+    app.include_router(admin_router)
     _mount_frontend(app, cfg.frontend_dir)
     return app
 

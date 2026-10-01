@@ -112,3 +112,31 @@ def test_built_site_is_cached_and_compressed(tmp_path, fake):
         assert asset.headers["content-encoding"] == "gzip"
         page = c.get("/u/700000001", headers={"Accept-Encoding": "gzip"})
         assert page.headers["cache-control"] == "no-cache"  # a new version shows up at once
+
+
+def test_admin_page_is_only_for_the_owner(both, fake, tmp_path):
+    owner, public = both
+    fake.enka["700000003"] = (200, SHOWCASE)
+    key = public.post("/api/profile").json()["key"]
+    public.post("/api/enka/700000003", headers={"X-Profile-Key": key})
+    public.post(
+        "/api/feedback",
+        json={"message": "The teams page is slow", "page": "/teams"},
+        headers={"X-Profile-Key": key},
+    )
+
+    assert public.get("/api/admin").status_code == 403
+    assert public.get("/api/admin", headers={"X-Profile-Key": key}).status_code == 403
+    assert public.post("/api/admin/backup").status_code == 403
+
+    admin = owner.get("/api/admin").json()
+    assert admin["counts"]["profiles"] == 1 and admin["counts"]["accounts"] == 1
+    assert admin["accounts"][0]["uid"] == "700000003" and not admin["accounts"][0]["yours"]
+    assert admin["feedback"][0]["message"] == "The teams page is slow"
+    db = admin["database"]
+    assert db["engine"].startswith("SQLite") and db["journal"] == "wal"
+    assert {"name": "account", "rows": 1} in db["tables"]
+
+    made = owner.post("/api/admin/backup").json()
+    assert (tmp_path / "backups" / made["file"]).stat().st_size == made["bytes"] > 0
+    assert owner.get("/api/admin").json()["database"]["backups"][0]["file"] == made["file"]
