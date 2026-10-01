@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import { api, ApiError, currentProfileKey, downloadExport } from '$lib/api';
 	import { timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
@@ -34,6 +35,51 @@
 			.catch(() => (gamedata = null));
 	});
 
+	// Username (chosen at setup; shown instead of in-game names).
+	let name = $state('');
+	let editingName = $state(false);
+	async function saveName(e: Event) {
+		e.preventDefault();
+		try {
+			session.profile = await api.setUsername(name);
+			editingName = false;
+			message = 'Username saved.';
+		} catch (err) {
+			message = err instanceof ApiError ? err.message : 'Could not save that name.';
+		}
+	}
+
+	// Delete my account: everything goes after 7 days unless cancelled.
+	let confirmDelete = $state(false);
+	async function scheduleDeletion() {
+		try {
+			session.profile = await api.scheduleDeletion();
+			confirmDelete = false;
+		} catch (err) {
+			message = err instanceof ApiError ? err.message : 'Could not schedule the deletion.';
+		}
+	}
+	async function cancelDeletion() {
+		session.profile = await api.cancelDeletion();
+		message = 'Deletion cancelled. Your account stays.';
+	}
+	const deleteOn = $derived(
+		session.profile?.delete_after
+			? new Date(session.profile.delete_after).toLocaleString(undefined, {
+					weekday: 'long',
+					day: 'numeric',
+					month: 'long',
+					hour: '2-digit',
+					minute: '2-digit'
+				})
+			: null
+	);
+
+	async function logout() {
+		await session.logout();
+		goto('/');
+	}
+
 	async function remove(uid: string) {
 		try {
 			await api.deleteAccount(uid);
@@ -65,6 +111,33 @@
 	<div class="panel mt-4 px-5 py-3 text-sm text-gold-200">{message}</div>
 {/if}
 
+<section class="panel mt-6 flex flex-wrap items-center gap-4 p-5 text-sm text-night-300">
+	<div class="min-w-0 flex-1">
+		<p class="label mb-1">Your username</p>
+		{#if editingName}
+			<form class="flex flex-wrap gap-2" onsubmit={saveName}>
+				<input class="input max-w-64 py-2" maxlength="24" bind:value={name} />
+				<button class="btn btn-gold py-2" disabled={name.trim().length < 2}>Save</button>
+				<button type="button" class="btn btn-ghost py-2" onclick={() => (editingName = false)}
+					>Cancel</button
+				>
+			</form>
+		{:else}
+			<p class="font-display text-lg font-semibold text-night-100">
+				{session.profile?.username ?? 'Not set yet'}
+			</p>
+			<p class="text-xs text-night-400">Shown instead of your in-game name.</p>
+		{/if}
+	</div>
+	{#if !editingName}
+		<button
+			class="btn btn-ghost"
+			onclick={() => ((name = session.profile?.username ?? ''), (editingName = true))}
+			>{session.profile?.username ? 'Change' : 'Choose a username'}</button
+		>
+	{/if}
+</section>
+
 {#if privateLink}
 	<section class="panel mt-6 space-y-3 p-6 text-sm text-night-300">
 		<h2 class="text-lg">Your private link</h2>
@@ -92,9 +165,7 @@
 	{#each session.accounts as a (a.uid)}
 		<div class="panel flex flex-wrap items-center justify-between gap-4 p-5">
 			<div>
-				<p class="font-display text-lg font-semibold text-night-100">
-					{a.nickname ? `${a.nickname} · ` : ''}UID {a.uid}
-				</p>
+				<p class="font-display text-lg font-semibold text-night-100">UID {a.uid}</p>
 				<p class="text-sm text-night-400">
 					{a.region_label} · {a.wish_count.toLocaleString()} wishes · updated {timeAgo(
 						a.last_import_at
@@ -141,6 +212,50 @@
 		</div>
 	</section>
 {/if}
+
+{#if session.meta?.mode === 'hosted' && (session.accounts.length || session.profile?.username)}
+	<section class="panel mt-8 flex flex-wrap items-center gap-4 p-6 text-sm text-night-300">
+		<div class="min-w-0 flex-1 space-y-1">
+			<h2 class="text-lg">Log out</h2>
+			<p>
+				Your planner disappears from this browser but stays saved. Log in with the same HoYoverse
+				account (or use your private link above) to come back.
+			</p>
+		</div>
+		<button class="btn btn-ghost" onclick={logout}>
+			<Icon name="logout" size={16} /> Log out
+		</button>
+	</section>
+{/if}
+
+<section class="panel mt-8 space-y-3 border-lost/20 p-6 text-sm text-night-300">
+	<h2 class="text-lg">Delete my account</h2>
+	{#if deleteOn}
+		<p class="text-night-100">
+			Your account is set to be deleted on <b>{deleteOn}</b>. Syncing has stopped. Until then you
+			can change your mind.
+		</p>
+		<button class="btn btn-gold" onclick={cancelDeletion}>Cancel deletion</button>
+	{:else}
+		<p>
+			Deletes everything: your username, game accounts, wish history, characters, problem reports
+			and your saved HoYoverse login. It happens 7 days after you ask, so you can cancel if you
+			change your mind.
+		</p>
+		{#if confirmDelete}
+			<div class="flex flex-wrap gap-2">
+				<button class="btn bg-lost/90 text-night-950 hover:bg-lost" onclick={scheduleDeletion}>
+					Yes, delete my account in 7 days
+				</button>
+				<button class="btn btn-ghost" onclick={() => (confirmDelete = false)}>Keep it</button>
+			</div>
+		{:else}
+			<button class="btn btn-ghost border-lost/40 text-lost" onclick={() => (confirmDelete = true)}>
+				Delete my account
+			</button>
+		{/if}
+	{/if}
+</section>
 
 <section class="panel mt-8 space-y-2 p-6 text-sm text-night-300">
 	<h2 class="text-lg">Privacy</h2>

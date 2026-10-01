@@ -5,6 +5,7 @@
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { session } from '$lib/session.svelte';
+	import { api, ApiError } from '$lib/api';
 	import Icon, { type IconName } from '$lib/components/Icon.svelte';
 
 	let { children } = $props();
@@ -66,18 +67,66 @@
 	}
 
 	const account = $derived(session.current);
-	const accountName = $derived(account?.nickname || (account ? `UID ${account.uid}` : ''));
+	// People appear by the username they chose, never by their in-game name.
+	const accountName = $derived(session.displayName);
 	const accountLine = $derived(
 		account
 			? [
+					`UID ${account.uid}`,
 					account.adventure_rank ? `AR ${account.adventure_rank}` : null,
-					account.region_label,
-					account.nickname ? account.uid : null
+					account.region_label
 				]
 					.filter(Boolean)
 					.join(' · ')
 			: ''
 	);
+	const hosted = $derived(session.meta?.mode === 'hosted');
+	const signedIn = $derived(hosted && !!(session.accounts.length || session.profile?.username));
+
+	// Log out (public site): this browser forgets the profile; the data stays saved.
+	let confirmLogout = $state(false);
+	async function logout() {
+		confirmLogout = false;
+		moreOpen = false;
+		await session.logout();
+		goto('/');
+	}
+
+	// Pending "delete my account".
+	const deleteOn = $derived(
+		session.profile?.delete_after
+			? new Date(session.profile.delete_after).toLocaleDateString(undefined, {
+					weekday: 'long',
+					day: 'numeric',
+					month: 'long'
+				})
+			: null
+	);
+	async function cancelDeletion() {
+		session.profile = await api.cancelDeletion();
+	}
+
+	// Account setup: everyone picks a username once they have something here.
+	let nameDraft = $state('');
+	let nameError = $state<string | null>(null);
+	let nameLater = $state(false);
+	const askName = $derived(
+		session.loaded &&
+			!!session.profile &&
+			!session.profile.username &&
+			session.accounts.length > 0 &&
+			!nameLater &&
+			page.url.pathname !== '/helper-privacy'
+	);
+	async function saveName(e: Event) {
+		e.preventDefault();
+		nameError = null;
+		try {
+			session.profile = await api.setUsername(nameDraft);
+		} catch (err) {
+			nameError = err instanceof ApiError ? err.message : 'Could not save that name.';
+		}
+	}
 	const feedbackHref = $derived(`/feedback?from=${encodeURIComponent(page.url.pathname)}`);
 
 	$effect(() => {
@@ -140,7 +189,7 @@
 					aria-label="Switch account"
 				>
 					{#each session.accounts as a (a.uid)}
-						<option value={a.uid}>{a.nickname ? `${a.nickname} · ` : ''}UID {a.uid}</option>
+						<option value={a.uid}>UID {a.uid} · {a.region_label}</option>
 					{/each}
 				</select>
 			{/if}
@@ -199,6 +248,15 @@
 			<Icon name="message" size={19} class="text-night-400" />
 			Report a problem
 		</a>
+		{#if signedIn}
+			<button
+				class="flex items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-night-300 transition hover:bg-white/[0.03] hover:text-night-100"
+				onclick={() => (confirmLogout = true)}
+			>
+				<Icon name="logout" size={19} class="text-night-400" />
+				Log out
+			</button>
+		{/if}
 		{#if session.meta?.game_version}
 			<p class="mt-3 px-3 text-[11px] text-night-400/80">
 				Game data {session.meta.game_version} · v{session.meta.app_version}
@@ -219,6 +277,16 @@
 	<main class="mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12">
 		{#if session.error}
 			<div class="panel mb-6 border-lost/40 px-5 py-4 text-sm text-lost">{session.error}</div>
+		{/if}
+		{#if deleteOn}
+			<div
+				class="mb-6 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-lost/30 bg-lost/[0.08] px-5 py-3 text-sm text-night-100"
+			>
+				<span class="min-w-0 flex-1">
+					Your account and all its data will be deleted on <b>{deleteOn}</b>.
+				</span>
+				<button class="btn btn-ghost py-1.5" onclick={cancelDeletion}>Cancel deletion</button>
+			</div>
 		{/if}
 		{@render children()}
 	</main>
@@ -296,5 +364,69 @@
 			<Icon name="message" size={20} class="text-night-400" />
 			Report a problem
 		</a>
+		{#if signedIn}
+			<button
+				class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-night-200"
+				onclick={() => (confirmLogout = true)}
+			>
+				<Icon name="logout" size={20} class="text-night-400" />
+				Log out
+			</button>
+		{/if}
+	</div>
+{/if}
+
+{#if confirmLogout}
+	<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
+		<div
+			class="panel rise w-full max-w-sm p-5"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="logout-title"
+		>
+			<h2 id="logout-title" class="text-lg">Log out?</h2>
+			<p class="mt-2 text-sm text-night-300">
+				Your planner disappears from this browser but stays saved. To come back, log in with the
+				same HoYoverse account, or open your private link from the Data page.
+			</p>
+			<div class="mt-5 flex justify-end gap-2">
+				<button class="btn btn-ghost" onclick={() => (confirmLogout = false)}>Stay</button>
+				<button class="btn btn-gold" onclick={logout}>Log out</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+{#if askName}
+	<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
+		<div
+			class="panel rise w-full max-w-sm p-5"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="name-title"
+		>
+			<form onsubmit={saveName}>
+				<p class="eyebrow">Account setup</p>
+				<h2 id="name-title" class="mt-1 text-lg">Choose a username</h2>
+				<p class="mt-2 text-sm text-night-300">
+					This is how the planner greets you, instead of your in-game name. You can change it later
+					on the Data page.
+				</p>
+				<input
+					class="input mt-4"
+					placeholder="e.g. Traveler"
+					maxlength="24"
+					autocomplete="nickname"
+					bind:value={nameDraft}
+				/>
+				{#if nameError}<p class="mt-2 text-xs text-lost">{nameError}</p>{/if}
+				<div class="mt-5 flex justify-end gap-2">
+					<button type="button" class="btn btn-ghost" onclick={() => (nameLater = true)}
+						>Later</button
+					>
+					<button class="btn btn-gold" disabled={nameDraft.trim().length < 2}>Save</button>
+				</div>
+			</form>
+		</div>
 	</div>
 {/if}

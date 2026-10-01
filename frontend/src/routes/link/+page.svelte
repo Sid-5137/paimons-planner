@@ -73,6 +73,17 @@
 			helperError = 'The code expired. Press Start linking again.';
 			return;
 		}
+		// Logged in before with this HoYoverse account: the helper brought that planner back.
+		const { key } = await api.linkHandoff().catch(() => ({ key: null }));
+		if (key) {
+			stopHelper();
+			await session.signIn(key);
+			await loadLinks();
+			const newest = links[links.length - 1];
+			welcomeBack();
+			if (newest) await sync(newest.id);
+			return;
+		}
 		const before = helper.before;
 		await loadLinks();
 		const fresh = links.length > before ? links[links.length - 1] : null;
@@ -153,9 +164,18 @@
 		cookieText = '';
 		emailCode = '';
 		reset();
-		notice = `Linked! Found ${link.accounts.length} Genshin ${link.accounts.length === 1 ? 'account' : 'accounts'}. Syncing now…`;
+		if (link.signed_in_key) {
+			await session.signIn(link.signed_in_key);
+			welcomeBack();
+		} else {
+			notice = `Linked! Found ${link.accounts.length} Genshin ${link.accounts.length === 1 ? 'account' : 'accounts'}. Syncing now…`;
+		}
 		await loadLinks();
 		await sync(link.id);
+	}
+
+	function welcomeBack() {
+		notice = `Welcome back${session.profile?.username ? `, ${session.profile.username}` : ''}! Your planner is here. Syncing now…`;
 	}
 
 	async function sync(id: number) {
@@ -259,13 +279,9 @@
 								onclick={() => open(a.uid)}
 							>
 								<span>
-									<span class="block font-display text-lg text-gold-200"
-										>{a.nickname ?? 'Traveler'}</span
-									>
+									<span class="block font-display text-lg text-gold-200">UID {a.uid}</span>
 									<span class="text-xs text-night-400">
-										UID {a.uid} · {a.region_label}{a.adventure_rank
-											? ` · AR ${a.adventure_rank}`
-											: ''}
+										{a.region_label}{a.adventure_rank ? ` · AR ${a.adventure_rank}` : ''}
 									</span>
 								</span>
 								<span class="text-gold-400">→</span>

@@ -116,7 +116,7 @@
 		<div class="min-w-0">
 			<p class="eyebrow">{data.region_label} · UID {data.uid}</p>
 			<h1 class="page-title mt-1.5">
-				{session.current?.nickname ? `Welcome back, ${session.current.nickname}` : 'Your dashboard'}
+				{session.profile?.username ? `Welcome back, ${session.profile.username}` : 'Your dashboard'}
 			</h1>
 			<p class="page-sub">
 				{allPulls.toLocaleString()} wishes · updated {timeAgo(data.last_import_at)}

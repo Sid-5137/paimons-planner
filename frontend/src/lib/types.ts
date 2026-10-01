@@ -153,6 +153,15 @@ export interface LinkInfo {
 	can_fetch_wishes: boolean | null;
 	can_fetch_roster: boolean | null;
 	accounts: LinkedGameAccount[];
+	/** Logging in brought back this HoYoverse account's earlier planner: this device's key. */
+	signed_in_key?: string;
+}
+
+/** This browser's profile: the name chosen at setup, and a pending "delete my account". */
+export interface ProfileInfo {
+	mode: 'local' | 'hosted';
+	username: string | null;
+	delete_after: string | null;
 }
 
 export interface CaptchaInfo {
@@ -547,7 +556,7 @@ export interface ArtifactsView {
 	spare_counts: { keep: number; level: number; fodder: number };
 }
 
-/** The owner's admin page (their own address only). */
+/** The owner's admin page (their own address only). People appear by username only. */
 export interface AdminOverview {
 	site: {
 		public_url: string | null;
@@ -557,28 +566,32 @@ export interface AdminOverview {
 		phone_link: boolean;
 		auto_sync_hours: number;
 	};
-	counts: { profiles: number; accounts: number; linked: number; wishes: number };
-	accounts: {
-		uid: string;
-		nickname: string | null;
-		adventure_rank: number | null;
-		region: string | null;
-		yours: boolean;
+	counts: {
+		people: number;
+		visitors_without_data: number;
+		game_accounts: number;
+		linked: number;
 		wishes: number;
-		roster: string[];
-		added_at: string;
-		last_import_at: string | null;
-		link: { method: string; last_sync_at: string | null; last_error: string | null } | null;
+	};
+	people: {
+		name: string | null;
+		yours: boolean;
+		joined: string | null;
+		delete_after: string | null;
+		game_accounts: number;
+		wishes: number;
+		data_from: string[];
+		logins: { method: string; last_sync_at: string | null; last_error: string | null }[];
 	}[];
 	runs: {
+		who: string;
 		source: string;
 		status: string;
 		added: number;
 		error: string | null;
 		started_at: string;
-		yours: boolean;
 	}[];
-	feedback: { at: string; page: string; message: string; contact: string }[];
+	feedback: { who: string; at: string; page: string; message: string; contact: string }[];
 	database: {
 		engine: string;
 		path: string;

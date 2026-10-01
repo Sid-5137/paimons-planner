@@ -1,6 +1,7 @@
 import type {
 	AccountSummary,
 	AdminOverview,
+	ProfileInfo,
 	GameDataInfo,
 	ArtifactsView,
 	Balances,
@@ -65,6 +66,18 @@ function adoptKeyFromLink(): void {
 	} catch {
 		/* not in a browser */
 	}
+}
+
+/** Log out: this browser forgets its profile (the data stays on the server). */
+export function forgetProfileKey(): void {
+	memoryKey = null;
+	storage()?.removeItem(KEY_STORAGE);
+}
+
+/** Use another key for this browser (logging in brought back an earlier planner). */
+export function adoptProfileKey(key: string): void {
+	memoryKey = key;
+	storage()?.setItem(KEY_STORAGE, key);
 }
 
 export function currentProfileKey(): string | null {
@@ -184,6 +197,12 @@ export const api = {
 	exportUrl: (uid: string) => `/api/accounts/${uid}/export`,
 	plan: (body: unknown) => request<PlanResult>('/api/planner', json('POST', body)),
 	links: () => request<{ secure_storage: boolean; links: LinkInfo[] }>('/api/link'),
+	linkHandoff: () => request<{ key: string | null }>('/api/link/handoff'),
+	profile: () => request<ProfileInfo>('/api/profile'),
+	setUsername: (username: string) =>
+		request<ProfileInfo>('/api/profile', json('PUT', { username })),
+	scheduleDeletion: () => request<ProfileInfo>('/api/profile/deletion', { method: 'POST' }),
+	cancelDeletion: () => request<ProfileInfo>('/api/profile/deletion', { method: 'DELETE' }),
 	helperCode: () =>
 		request<{ code: string; expires_in: number }>('/api/link/helper-code', { method: 'POST' }),
 	login: (body: {

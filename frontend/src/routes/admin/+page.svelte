@@ -117,8 +117,8 @@
 	const stats = $derived<{ icon: IconName; label: string; value: number }[]>(
 		data
 			? [
-					{ icon: 'users', label: 'Friends', value: data.counts.profiles },
-					{ icon: 'database', label: 'Game accounts', value: data.counts.accounts },
+					{ icon: 'users', label: 'People', value: data.counts.people },
+					{ icon: 'database', label: 'Game accounts', value: data.counts.game_accounts },
 					{ icon: 'link', label: 'Linked logins', value: data.counts.linked },
 					{ icon: 'star', label: 'Wishes stored', value: data.counts.wishes }
 				]
@@ -254,48 +254,63 @@
 	</section>
 
 	<section class="panel mt-6 overflow-hidden">
-		<div class="flex items-baseline justify-between gap-3 px-5 pt-5">
-			<h2 class="text-lg">Accounts</h2>
-			<span class="text-xs text-night-400">{data.accounts.length} game accounts</span>
+		<div class="flex flex-wrap items-baseline justify-between gap-3 px-5 pt-5">
+			<div>
+				<h2 class="text-lg">People</h2>
+				<p class="text-xs text-night-400">
+					By the username they chose. In-game names and UIDs stay private.
+				</p>
+			</div>
+			{#if data.counts.visitors_without_data}
+				<span class="text-xs text-night-400"
+					>+{data.counts.visitors_without_data} visitors who haven't added anything</span
+				>
+			{/if}
 		</div>
 		<div class="mt-3 overflow-x-auto">
-			<table class="w-full min-w-[680px] text-left text-sm">
+			<table class="w-full min-w-[640px] text-left text-sm">
 				<thead class="text-[11px] tracking-[0.08em] text-night-400 uppercase">
 					<tr class="border-b border-white/[0.06]">
-						<th class="px-5 py-2 font-semibold">Player</th>
+						<th class="px-5 py-2 font-semibold">Username</th>
+						<th class="px-3 py-2 font-semibold">Game accounts</th>
 						<th class="px-3 py-2 font-semibold">Wishes</th>
-						<th class="px-3 py-2 font-semibold">Characters</th>
 						<th class="px-3 py-2 font-semibold">Login</th>
-						<th class="px-5 py-2 font-semibold">Added</th>
+						<th class="px-5 py-2 font-semibold">Joined</th>
 					</tr>
 				</thead>
 				<tbody>
-					{#each data.accounts as a (a.uid + a.added_at)}
+					{#each data.people as person, i (i)}
 						<tr class="border-b border-white/[0.04] last:border-0">
 							<td class="px-5 py-3">
 								<p class="font-medium text-night-100">
-									{a.nickname ?? 'UID ' + a.uid}
-									{#if a.yours}<span class="chip ml-1 bg-gold-400/15 text-gold-300">You</span>{/if}
+									{person.name ?? 'No name yet'}
+									{#if person.yours}<span class="chip ml-1 bg-gold-400/15 text-gold-300">You</span
+										>{/if}
 								</p>
-								<p class="text-xs text-night-400">
-									{a.uid}{a.adventure_rank ? ` · AR ${a.adventure_rank}` : ''}
-								</p>
-							</td>
-							<td class="px-3 py-3 text-night-200 tabular-nums">{a.wishes.toLocaleString()}</td>
-							<td class="px-3 py-3 text-xs text-night-300">
-								{a.roster.map((r) => SOURCE[r] ?? r).join(', ') || '—'}
-							</td>
-							<td class="px-3 py-3 text-xs">
-								{#if a.link}
-									<p class="text-night-200">
-										Linked ({a.link.method}) · synced {timeAgo(a.link.last_sync_at)}
+								{#if person.delete_after}
+									<p class="text-xs text-lost">
+										Deleting {new Date(person.delete_after).toLocaleDateString()}
 									</p>
-									{#if a.link.last_error}<p class="text-lost">{a.link.last_error}</p>{/if}
-								{:else}
-									<span class="text-night-400">Not linked</span>
+								{:else if person.data_from.length}
+									<p class="text-xs text-night-400">
+										{person.data_from.map((d) => SOURCE[d] ?? d).join(', ')}
+									</p>
 								{/if}
 							</td>
-							<td class="px-5 py-3 text-xs text-night-400">{timeAgo(a.added_at)}</td>
+							<td class="px-3 py-3 text-night-200 tabular-nums">{person.game_accounts}</td>
+							<td class="px-3 py-3 text-night-200 tabular-nums">{person.wishes.toLocaleString()}</td
+							>
+							<td class="px-3 py-3 text-xs">
+								{#each person.logins as login, k (k)}
+									<p class="text-night-200">
+										Linked ({login.method}) · synced {timeAgo(login.last_sync_at)}
+									</p>
+									{#if login.last_error}<p class="text-lost">{login.last_error}</p>{/if}
+								{:else}
+									<span class="text-night-400">Not linked</span>
+								{/each}
+							</td>
+							<td class="px-5 py-3 text-xs text-night-400">{timeAgo(person.joined)}</td>
 						</tr>
 					{/each}
 				</tbody>
@@ -315,7 +330,7 @@
 						<li class="well p-3 text-sm">
 							<p class="whitespace-pre-line text-night-100">{f.message}</p>
 							<p class="mt-1 text-xs text-night-400">
-								{timeAgo(f.at)}{f.page ? ` · on ${f.page}` : ''}{f.contact
+								{f.who} · {timeAgo(f.at)}{f.page ? ` · on ${f.page}` : ''}{f.contact
 									? ` · contact: ${f.contact}`
 									: ''}
 							</p>
@@ -341,7 +356,7 @@
 						></span>
 						<div class="min-w-0 flex-1">
 							<p class="text-night-200">
-								{SOURCE[r.source] ?? r.source}{r.yours ? ' (you)' : ''} ·
+								{r.who} · {SOURCE[r.source] ?? r.source} ·
 								<span class="text-night-400"
 									>{r.status === 'done' ? `+${r.added} wishes` : r.status}</span
 								>
