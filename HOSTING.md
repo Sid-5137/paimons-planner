@@ -221,6 +221,11 @@ its IP to the server's public IP. Your site will be `https://my-planner.duckdns.
    `deploy/server/admin.ps1`; change them there if you move servers.) By hand:
    `ssh -i <key> -L 8800:127.0.0.1:8000 ubuntu@<public IP>`, then open
    http://localhost:8800/admin. The Admin address (port 8000 on the server) is never public.
+   **Admin from the public site too:** in the console's People tab, press **Make admin** on
+   your own profile (e.g. zoro) and choose a passcode. Then, logged in as that profile on the
+   public site, **Admin** appears in the menu; it asks for the passcode and stays unlocked
+   for 12 hours in that tab (**Lock** ends it sooner). Only `admin.cmd` can make or remove
+   admins.
 3. **Updating** after changes: commit, then run the same `upload.ps1` command again. Data and
    settings on the server stay.
 
