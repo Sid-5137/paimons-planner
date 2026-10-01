@@ -8,7 +8,8 @@ Run from backend/:
   uv run python scripts/bench.py --synthetic 90         # a made-up roster of 90 characters
   uv run python scripts/bench.py --good 1500            # plus a GOOD inventory (1500 spare)
 
-"Cold" is the first call in a fresh process (nothing cached); "warm" is the median of
+"Cold" is the first call in a fresh process (nothing cached); "fresh" is the first call
+after a sync (kept answers dropped, server warm); "warm" is the median of
 repeated calls once the endpoint has been called. Sizes are raw JSON and gzip -9.
 
 The source database (default var/planner.db) is only read, through SQLite's backup API on a
@@ -266,6 +267,18 @@ def call(client, method: str, path: str, body: dict | None):
     return (time.perf_counter() - t) * 1000, resp
 
 
+def forget_results(app) -> None:
+    """Drop every kept answer and search memo, as a new sync or import does for an account
+    (the catalog's own caches stay: they live as long as the server)."""
+    for value in list(vars(app.state).values()):
+        if isinstance(value, dict) and value is not vars(app.state).get("_state"):
+            value.clear()
+    teams = sys.modules.get("app.recommend.teams")
+    for memo in ("_MEMO", "_SCORES"):
+        if isinstance(getattr(teams, memo, None), dict):
+            getattr(teams, memo).clear()
+
+
 def normalised(name: str, resp) -> object:
     data = resp.json()
     if name == "export" and isinstance(data, dict):
@@ -332,7 +345,8 @@ def main() -> int:
     ap.add_argument("--source", type=Path, default=BACKEND / "var" / "planner.db")
     ap.add_argument("--gamedata", type=Path, default=BACKEND / "var" / "gamedata")
     ap.add_argument("--db", type=Path, default=BACKEND / "var" / "bench.db")
-    ap.add_argument("--repeat", type=int, default=5)
+    ap.add_argument("--repeat", type=int, default=5, help="warm runs per endpoint")
+    ap.add_argument("--fresh", type=int, default=3, help="after-sync runs per endpoint")
     ap.add_argument("--now", default=DEFAULT_NOW, help="frozen clock (ISO time with offset)")
     ap.add_argument("--save", type=Path, help="write each response here as JSON")
     ap.add_argument("--compare", type=Path, help="compare each response with files saved here")
@@ -418,11 +432,16 @@ def main() -> int:
             warm = statistics.median(
                 call(client, method, path, body)[0] for _ in range(max(1, args.repeat))
             )
+            fresh = []
+            for _ in range(max(1, args.fresh)):
+                forget_results(client.app)
+                fresh.append(call(client, method, path, body)[0])
             rows.append(
                 (
                     name,
                     resp.status_code,
                     cold.get(name, {}).get("ms"),
+                    statistics.median(fresh),
                     warm,
                     len(resp.content),
                     len(gzip.compress(resp.content, 9)),
@@ -430,13 +449,20 @@ def main() -> int:
                 )
             )
 
-    print(f"{'endpoint':<20} {'HTTP':>4} {'cold ms':>9} {'warm ms':>9} {'KB':>8} {'gzip KB':>8}")
-    for name, status, c, w, size, gz, verdict in rows:
+    print(
+        f"{'endpoint':<20} {'HTTP':>4} {'cold ms':>9} {'fresh ms':>9} {'warm ms':>9} "
+        f"{'KB':>8} {'gzip KB':>8}"
+    )
+    for name, status, c, f, w, size, gz, verdict in rows:
         c_txt = f"{c:9.1f}" if c is not None else f"{'-':>9}"
         print(
-            f"{name:<20} {status:>4} {c_txt} {w:9.1f} {size / 1024:8.1f} {gz / 1024:8.1f}"
+            f"{name:<20} {status:>4} {c_txt} {f:9.1f} {w:9.1f} {size / 1024:8.1f} {gz / 1024:8.1f}"
             + (f"  {verdict}" if verdict else "")
         )
+    print(
+        "\ncold: first call in a fresh process; fresh: first call after a sync (kept answers"
+        " dropped, server warm); warm: repeat calls"
+    )
     starts = [c["startup"] for c in cold.values()]
     if starts:
         print(

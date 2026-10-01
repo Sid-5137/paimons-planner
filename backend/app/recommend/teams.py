@@ -423,7 +423,7 @@ def candidate_pool(members: list[Member], limit: int = 14) -> list[Member]:
 # A bound must reach (score - 0.5) for the team to round to `score`; the rest is headroom
 # for floating-point noise between the bound and the exact score.
 _ROUNDING = 0.5 + 1e-6
-SMALL_SEARCH = 500  # this many teams or fewer: score them all (as fast as bounding them)
+SMALL_SEARCH = 500  # several teams wanted from this many or fewer: score them all
 PREFIX = 12  # members used to guess the score the k-th team will have
 TOP_SCORE = 100
 _ELEMENTS = tuple(RESONANCE)
@@ -592,7 +592,7 @@ def _varied(search: _Search, k: int) -> list[tuple[int, ...]]:
             picked_sets.append(members)
         return len(picked) >= goal
 
-    if not search.bounded or comb(len(search.pool), search.need) <= SMALL_SEARCH:
+    if not search.bounded or (goal > 1 and comb(len(search.pool), search.need) <= SMALL_SEARCH):
         everything: list[tuple[int, int, tuple[int, ...]]] = []
         search.run(lambda team, s: everything.append((-s, len(everything), team)))
         for _, _, team in sorted(everything):
