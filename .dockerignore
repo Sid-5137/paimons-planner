@@ -14,3 +14,9 @@ docs
 *.log
 .env
 .env.*
+# Not needed inside the app image
+deploy
+dist
+extension/store
+extension/tools
+.mcp.json

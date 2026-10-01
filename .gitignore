@@ -29,9 +29,8 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Local Claude Code preview config (machine-specific paths)
-.claude/launch.json
-.claude/dev-frontend.cmd
+# Local Claude Code config (preview servers with machine-specific paths, agent worktrees)
+.claude/
 
 # Packaged browser helper (extension/tools/package.py)
 dist/

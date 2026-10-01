@@ -127,8 +127,7 @@ try {
     Write-Host ""
     Write-Host "  - Keep this window open; closing it takes the site offline."
     Write-Host "  - The friends' link changes each time you run host.cmd (app updates don't change it)."
-    Write-Host "  - Your phone: Data page -> 'Open on your phone'."
-    Write-Host "  - Friends' reports: cd backend; uv run python scripts/feedback.py"
+    Write-Host "  - Admin console (people, reports, backups): http://localhost:$ownerPort/admin"
     Write-Host ""
     Start-Process "http://localhost:$ownerPort"
     $failures = 0
