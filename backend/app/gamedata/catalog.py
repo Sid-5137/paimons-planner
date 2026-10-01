@@ -149,6 +149,9 @@ class Catalog:
     data_date: str | None = None  # when the generated files were made
     data_refreshed: bool = False  # True: from the app's daily refresh, not the repo
     _profile_cache: dict = field(default_factory=dict, repr=False, compare=False)
+    _regions: dict = field(default_factory=dict, repr=False, compare=False)
+    # Results worked out from this game data (they go when the catalog is replaced).
+    _memo: dict = field(default_factory=dict, repr=False, compare=False)
 
     def profile_for(self, name: str, element: str) -> Profile:
         """Our curated profile if we have one, else one derived from game-data facts (with
@@ -271,7 +274,12 @@ class Catalog:
         return {i.id: i for i in self.items.values() if i.id}
 
     def for_region(self, utc_offset_hours: float) -> RegionGameData:
-        return RegionGameData(self, timezone(timedelta(hours=utc_offset_hours)))
+        # One per server time zone: its banner lists are built once and only read after.
+        region = self._regions.get(utc_offset_hours)
+        if region is None:
+            region = RegionGameData(self, timezone(timedelta(hours=utc_offset_hours)))
+            self._regions[utc_offset_hours] = region
+        return region
 
 
 class RegionGameData:

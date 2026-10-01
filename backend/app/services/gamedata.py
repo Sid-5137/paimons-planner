@@ -86,7 +86,7 @@ def refresh_blocking(
 
 def reload_catalog(app: FastAPI, cfg: Settings) -> None:
     app.state.catalog = Catalog.load(cfg.data_dir, cfg.gamedata_dir)
-    for name in ("teams_cache", "endgame_cache"):
+    for name in ("teams_cache", "endgame_cache", "artifacts_cache"):
         cache = getattr(app.state, name, None)
         if cache is not None:
             cache.clear()

@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import json
+from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import replace
+from threading import Lock
 from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse, Response
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
 from app.api.views import server_now
@@ -67,10 +72,24 @@ def team_view(
 CACHE_SIZE = 64  # accounts whose results stay computed (the oldest is dropped first)
 
 
+_REMEMBER_LOCK = Lock()  # requests run in worker threads
+
+
 def remember(cache: dict, key, value) -> None:
-    cache[key] = value
-    while len(cache) > CACHE_SIZE:
-        cache.pop(next(iter(cache)))
+    with _REMEMBER_LOCK:
+        cache[key] = value
+        while len(cache) > CACHE_SIZE:
+            cache.pop(next(iter(cache)))
+
+
+def kept(cache: dict, key, compute: Callable[[], Any]) -> Response:
+    """The JSON answer for `key`, worked out and encoded (exactly as FastAPI would encode
+    the returned value) the first time, then served from `cache` as it is."""
+    body = cache.get(key)
+    if body is None:
+        body = JSONResponse(jsonable_encoder(compute())).body
+        remember(cache, key, body)
+    return Response(body, media_type="application/json")
 
 
 def _current_banner_names(catalog: Catalog, region: str | None) -> list[str]:
@@ -86,13 +105,41 @@ def _current_banner_names(catalog: Catalog, region: str | None) -> list[str]:
     return names
 
 
-def _load(session, account, catalog: Catalog):
+def _snapshot(session, account):
     snapshot = repo.current_roster(session, account.id)
     if snapshot is None:
         raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
-    roster = json.loads(snapshot.data)
-    members, checks = roster_members(catalog, roster, account.adventure_rank)
-    return snapshot, members, roster, checks
+    return snapshot
+
+
+MEMBERS_KEPT = 16  # roster snapshots whose members stay worked out, per catalog
+
+
+def _members(snapshot, account, catalog: Catalog):
+    """(team members, roster, build checks) for a roster snapshot. Kept on the catalog (so
+    a game-data update starts afresh) until a sync saves a new snapshot or the Adventure
+    Rank changes; each caller gets its own lists, and only reads what's in them."""
+    key = (snapshot.account_id, snapshot.source, str(snapshot.fetched_at), account.adventure_rank)
+    kept: OrderedDict = catalog._memo.setdefault("members", OrderedDict())
+    with _REMEMBER_LOCK:
+        hit = kept.get(key)
+        if hit is not None:
+            kept.move_to_end(key)
+    if hit is None:
+        roster = json.loads(snapshot.data)
+        members, checks = roster_members(catalog, roster, account.adventure_rank)
+        hit = (members, roster, checks)
+        with _REMEMBER_LOCK:
+            kept[key] = hit
+            while len(kept) > MEMBERS_KEPT:
+                kept.popitem(last=False)
+    members, roster, checks = hit
+    return list(members), list(roster), dict(checks)
+
+
+def _load(session, account, catalog: Catalog):
+    snapshot = _snapshot(session, account)
+    return (snapshot, *_members(snapshot, account, catalog))
 
 
 def _roster_view(catalog: Catalog, roster, members: list[Member], checks) -> list[dict[str, Any]]:
@@ -155,12 +202,14 @@ def _potential(members: list[Member], adventure_rank: int | None, enablers, cata
 
 @router.get("/accounts/{uid}/teams")
 def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request: Request):
-    snapshot, members, roster, checks = _load(session, account, catalog)
+    snapshot = _snapshot(session, account)
     cache: dict = request.app.state.__dict__.setdefault("teams_cache", {})
     key = (account.id, str(snapshot.fetched_at))
-    if key in cache:
-        return cache[key]
+    return kept(cache, key, lambda: _teams(account, snapshot, catalog))
 
+
+def _teams(account, snapshot, catalog: Catalog) -> dict[str, Any]:
+    members, roster, checks = _members(snapshot, account, catalog)
     enablers = enablers_map(catalog)
     by_name = {m.name: m for m in members}
     owned = set(by_name)
@@ -218,7 +267,6 @@ def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request
         "banner_pair": pair,
         "roster": _roster_view(catalog, roster, members, checks),
     }
-    remember(cache, key, result)
     return result
 
 

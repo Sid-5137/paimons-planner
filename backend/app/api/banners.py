@@ -8,9 +8,10 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
-from app.api.views import banner_view, compute, server_now
+from app.api.views import banner_view, server_now
 from app.gamedata.regions import utc_offset
 from app.pity.config import Track
+from app.pity.engine import history_looks_complete
 from app.pity.schedule import project_versions
 from app.services.balance import compute_balance
 from app.services.linking import sync_currency_logs
@@ -152,7 +153,6 @@ def _balance_view(bal) -> dict:
 async def balance(
     account: AccountDep,
     session: SessionDep,
-    catalog: CatalogDep,
     request: Request,
     refresh: bool = True,
 ):
@@ -172,14 +172,15 @@ async def balance(
                 pass
         session.expire_all()
 
-    _, _, _, full = compute(session, account, catalog)
-    first_wish = min((r.time for r in repo.load_records(session, account.id)), default=None)
+    wishes = repo.load_wishes(session, account.id)
+    full = history_looks_complete(wishes)  # what the dashboard calls "full history detected"
+    first_wish = min((w.time for w in wishes), default=None)
     first_wish_utc = (
         first_wish - timedelta(hours=utc_offset(account.region)) if first_wish else None
     )
     out = {"linked": account.link_id is not None}
     for kind, key in (("primogem", "primogems"), ("crystal", "crystals")):
-        entries = [(e.time, e.amount) for e in repo.currency_log(session, account.id, kind)]
+        entries = repo.currency_changes(session, account.id, kind)
         anchor = repo.get_anchor(session, account.id, kind)
         bal = compute_balance(
             entries,

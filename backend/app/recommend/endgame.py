@@ -16,8 +16,10 @@ from app.recommend.teams import (
     SWIRLABLE,
     Member,
     TeamResult,
+    best_teams,
     candidate_pool,
     score_team,
+    team_scores,
 )
 
 ELEMENTS = ("Pyro", "Hydro", "Dendro", "Electro", "Cryo", "Anemo", "Geo")
@@ -84,8 +86,9 @@ def parse_focus(lines: list[str]) -> Focus:
     return Focus(tuple(reactions), tuple(elements), tuple(lines))
 
 
-def _can_do(reaction: str, team: tuple[Member, ...]) -> bool:
-    present = {m.element for m in team}
+def _can_do(reaction: str, team: tuple[Member, ...], present: set[str] | None = None) -> bool:
+    if present is None:
+        present = {m.element for m in team}
     if not REACTION_ELEMENTS[reaction] <= present:
         return False
     if reaction == "Swirl":
@@ -119,6 +122,20 @@ def fit(team: tuple[Member, ...], focus: Focus) -> Fit:
     return Fit(min(bonus, MAX_FIT), reasons)
 
 
+def _fit_bonus(team: tuple[Member, ...], focus: Focus) -> int:
+    """fit(team, focus).bonus, without writing the reasons."""
+    bonus = 0
+    if focus.reactions:
+        present = {m.element for m in team}
+        if any(_can_do(r, team, present) for r in focus.reactions):
+            bonus += REACTION_FIT
+    for element in focus.elements:
+        n = sum(1 for m in team if m.element == element)
+        if n:
+            bonus += ELEMENT_FIT * n
+    return min(bonus, MAX_FIT)
+
+
 @dataclass
 class HalfPlan:
     team: TeamResult
@@ -148,40 +165,49 @@ def abyss_plan(
 
     Both halves must be cleared, so the plan maximises the weaker half first and the total
     second. Each half's team gets a bonus for using what that half's disorder boosts.
+    Every team is scored (numbers only); only the two chosen are explained.
     """
     pool = candidate_pool(members, pool_limit)
     by_name = {m.name: m for m in pool}
     if len(pool) < 4:
         return AbyssPlan(None, None, "Level at least 4 characters to 20+ to plan the Abyss.")
-    teams = [score_team(combo, enablers) for combo in combinations(pool, 4)]
+    combos = list(combinations(pool, 4))
+    scores = team_scores(pool)
+    names = [tuple(m.name for m in combo) for combo in combos]
+    teams = [tuple(by_name[n] for n in team) for team in names]
 
-    def ranked(focus: Focus) -> list[HalfPlan]:
-        plans = [HalfPlan(t, fit(tuple(by_name[n] for n in t.members), focus)) for t in teams]
-        plans.sort(key=lambda p: -p.value)
-        return plans[:shortlist]
+    def ranked(focus: Focus) -> tuple[list[int], list[int]]:
+        """(each team's value for this half, the best `shortlist` teams best first)."""
+        values = [s + _fit_bonus(team, focus) for s, team in zip(scores, teams, strict=True)]
+        return values, sorted(range(len(values)), key=lambda j: -values[j])[:shortlist]
 
-    firsts, seconds = ranked(first), ranked(second)
+    def plan(j: int, focus: Focus) -> HalfPlan:
+        return HalfPlan(score_team(combos[j], enablers), fit(teams[j], focus))
+
+    (first_value, firsts), (second_value, seconds) = ranked(first), ranked(second)
     if len(pool) < 8:
         return AbyssPlan(
-            firsts[0],
+            plan(firsts[0], first),
             None,
             f"You have {len(pool)} levelled characters; the Abyss needs 8 (two teams of four). "
             "Here's your best team for the first half.",
         )
-    best: tuple[tuple[int, int], HalfPlan, HalfPlan] | None = None
+    best: tuple[tuple[int, int], int, int] | None = None
     for a in firsts:
-        if best and a.value < best[0][0]:
+        if best and first_value[a] < best[0][0]:
             break  # no later first-half team can raise the weaker half
-        used = set(a.team.members)
-        b = next((p for p in seconds if used.isdisjoint(p.team.members)), None)
+        used = set(names[a])
+        b = next((p for p in seconds if used.isdisjoint(names[p])), None)
         if b is None:
             continue
-        key = (min(a.value, b.value), a.value + b.value)
+        key = (min(first_value[a], second_value[b]), first_value[a] + second_value[b])
         if best is None or key > best[0]:
             best = (key, a, b)
     if best is None:
-        return AbyssPlan(firsts[0], None, "Couldn't find two teams without sharing characters.")
-    return AbyssPlan(best[1], best[2])
+        return AbyssPlan(
+            plan(firsts[0], first), None, "Couldn't find two teams without sharing characters."
+        )
+    return AbyssPlan(plan(best[1], first), plan(best[2], second))
 
 
 # --- Imaginarium Theater ------------------------------------------------------------------
@@ -275,10 +301,10 @@ def disjoint_teams(
     left = list(members)
     picked: list[TeamResult] = []
     for _ in range(count):
-        pool = candidate_pool(left, pool_limit)
-        if len(pool) < 4:
+        found = best_teams(left, enablers, k=1, pool_limit=pool_limit)
+        if not found:
             break
-        best = max((score_team(c, enablers) for c in combinations(pool, 4)), key=lambda r: r.score)
+        best = found[0]
         picked.append(best)
         left = [m for m in left if m.name not in best.members]
     return picked

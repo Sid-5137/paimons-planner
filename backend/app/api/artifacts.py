@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, UploadFile
+from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
+from app.api.teams import _members, kept
 from app.recommend.artifacts import (
     SLOT_NAME,
     Piece,
@@ -16,13 +16,14 @@ from app.recommend.artifacts import (
     optimize,
     piece_value,
     rate,
+    same_weights,
     set_bonus,
     verdict,
     weights,
 )
 from app.recommend.build import STAT_LABEL, Profile
 from app.recommend.teams import best_teams
-from app.services.teams import enablers_map, roster_members
+from app.services.teams import enablers_map
 from app.sources.common import SourceError
 from app.sources.good import Inventory, parse_good
 from app.storage import repository as repo
@@ -31,10 +32,10 @@ router = APIRouter(prefix="/api")
 
 MAX_CHARACTERS = 16  # characters the optimizer dresses, most important first
 SHOWN_VERDICTS = 40
+VERDICT_ORDER = {"keep": 0, "level": 1, "fodder": 2}
 
 
-def _inventory(session, account_id: int) -> tuple[Inventory | None, Any]:
-    row = repo.get_roster(session, account_id, source="good")
+def _inventory(row) -> tuple[Inventory | None, Any]:
     return (Inventory.from_json(row.data), row.fetched_at) if row else (None, None)
 
 
@@ -110,16 +111,32 @@ def forget_good(account: AccountDep, session: SessionDep):
 
 
 @router.get("/accounts/{uid}/artifacts")
-def artifacts(account: AccountDep, session: SessionDep, catalog: CatalogDep):
+def artifacts(account: AccountDep, session: SessionDep, catalog: CatalogDep, request: Request):
     snapshot = repo.current_roster(session, account.id)
     if snapshot is None:
         raise HTTPException(404, "No characters synced yet. Link your HoYoverse account first.")
-    roster = json.loads(snapshot.data)
-    members, checks = roster_members(catalog, roster, account.adventure_rank)
+    good_at = repo.roster_fetched_at(session, account.id, "good")
+    # The answer depends only on these (no clock), so it's kept until one of them changes:
+    # a sync or GOOD import saves a new snapshot time, a game-data update a new catalog.
+    cache: dict = request.app.state.__dict__.setdefault("artifacts_cache", {})
+    key = (
+        account.id,
+        snapshot.source,
+        str(snapshot.fetched_at),
+        str(good_at) if good_at else None,
+        account.adventure_rank,
+        id(catalog),
+    )
+    return kept(cache, key, lambda: _artifacts(session, account, snapshot, catalog))
+
+
+def _artifacts(session, account, snapshot, catalog) -> dict[str, Any]:
+    good = repo.get_roster(session, account.id, source="good")
+    members, roster, checks = _members(snapshot, account, catalog)
     element = {c["name"]: c["element"] for c in roster}
     profiles = {name: catalog.profile_for(name, el) for name, el in element.items()}
     icons = {m.name: m.icon for m in members}
-    inv, imported_at = _inventory(session, account.id)
+    inv, imported_at = _inventory(good)
     set_icons = {s["name"]: s["icon"] for s in catalog.artifact_sets if s.get("icon")}
 
     # Every piece we know of: the whole inventory from a GOOD file, else what's equipped.
@@ -186,18 +203,22 @@ def artifacts(account: AccountDep, session: SessionDep, catalog: CatalogDep):
             }
         )
 
-    spare: list[dict[str, Any]] = []
+    # Every spare piece gets a verdict (for the counts and the order); only the ones shown
+    # are turned into views.
+    judged: list[tuple[Piece, dict[str, Any]]] = []
     if inv is not None:
         candidates = [(n, profiles[n]) for n in order]
+        candidate_weights, projections = same_weights(candidates), {}
         for p in sorted(
             (p for p in inv.artifacts if not p.location), key=lambda p: (-p.rarity, -p.level)
         ):
-            v = verdict(p, candidates)
-            spare.append(
-                {**_piece_view(p, profiles.get(v["for"]) if v["for"] else None, set_icons), **v}
-            )
-    counts = {k: sum(1 for s in spare if s["verdict"] == k) for k in ("keep", "level", "fodder")}
-    spare.sort(key=lambda s: ({"keep": 0, "level": 1, "fodder": 2}[s["verdict"]], -s["rarity"]))
+            judged.append((p, verdict(p, candidates, candidate_weights, projections)))
+    counts = {k: sum(1 for _, v in judged if v["verdict"] == k) for k in VERDICT_ORDER}
+    judged.sort(key=lambda pv: (VERDICT_ORDER[pv[1]["verdict"]], -pv[0].rarity))
+    spare = [
+        {**_piece_view(p, profiles.get(v["for"]) if v["for"] else None, set_icons), **v}
+        for p, v in judged[:SHOWN_VERDICTS]
+    ]
 
     return {
         "source": "good" if inv else "hoyolab",
@@ -210,6 +231,6 @@ def artifacts(account: AccountDep, session: SessionDep, catalog: CatalogDep):
         if inv
         else None,
         "characters": characters,
-        "spare": spare[:SHOWN_VERDICTS],
+        "spare": spare,
         "spare_counts": counts,
     }
