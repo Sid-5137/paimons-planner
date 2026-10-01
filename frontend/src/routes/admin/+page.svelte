@@ -310,7 +310,7 @@
 					{/each}
 				</section>
 
-				<section class="mt-4 grid gap-4 lg:grid-cols-3">
+				<section class="mt-4 grid items-start gap-4 lg:grid-cols-3">
 					<div class="panel p-5 lg:col-span-2">
 						<h2 class="text-base">Needs attention</h2>
 						{#if attention.length}
@@ -339,6 +339,36 @@
 								<Icon name="check" size={16} /> All good: no sync errors, nothing pending.
 							</p>
 						{/if}
+						<div class="mt-5 flex items-baseline justify-between gap-3">
+							<h3 class="text-sm">Latest activity</h3>
+							<button
+								class="text-xs text-[#b9adff] hover:underline"
+								onclick={() => show('activity')}>See all</button
+							>
+						</div>
+						<ul class="mt-2 space-y-1.5 text-sm">
+							{#each data.runs.slice(0, 5) as r, i (i)}
+								<li class="flex items-center gap-2.5">
+									<span
+										class="h-2 w-2 shrink-0 rounded-full {r.status === 'done'
+											? 'bg-guaranteed'
+											: r.status === 'error'
+												? 'bg-lost'
+												: 'bg-gold-400'}"
+									></span>
+									<span class="min-w-0 flex-1 truncate text-night-200"
+										><b class="font-medium text-night-100">{r.who}</b> · {SOURCE[r.source] ??
+											r.source}
+										<span class="text-night-400"
+											>· {r.status === 'done' ? `+${r.added} wishes` : r.status}</span
+										></span
+									>
+									<span class="shrink-0 text-xs text-night-400">{timeAgo(r.started_at)}</span>
+								</li>
+							{:else}
+								<li class="text-night-400">Nothing yet.</li>
+							{/each}
+						</ul>
 					</div>
 
 					<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
