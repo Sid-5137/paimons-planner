@@ -130,8 +130,9 @@ def test_admin_page_is_only_for_the_owner(both, fake, tmp_path):
     assert public.post("/api/admin/backup").status_code == 403
 
     admin = owner.get("/api/admin").json()
-    assert admin["counts"]["profiles"] == 1 and admin["counts"]["accounts"] == 1
-    assert admin["accounts"][0]["uid"] == "700000003" and not admin["accounts"][0]["yours"]
+    assert admin["counts"]["people"] == 1 and admin["counts"]["game_accounts"] == 1
+    friend = next(p for p in admin["people"] if not p["yours"])
+    assert friend["game_accounts"] == 1 and friend["data_from"] == ["enka"]
     assert admin["feedback"][0]["message"] == "The teams page is slow"
     db = admin["database"]
     assert db["engine"].startswith("SQLite") and db["journal"] == "wal"

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Request, UploadFile
@@ -78,6 +79,60 @@ def create_profile(session: SessionDep, mode: ModeDep):
         return {"mode": "local", "key": None}
     _, key = repo.create_keyed_profile(session)
     return {"mode": mode, "key": key}
+
+
+USERNAME = re.compile(r"^[\w .'-]{2,24}$")
+DELETE_AFTER = timedelta(days=7)
+
+
+def profile_view(mode: str, profile) -> dict:
+    return {
+        "mode": mode,
+        "username": profile.username,
+        "delete_after": _utc(profile.delete_after),
+    }
+
+
+@router.get("/profile")
+def get_profile_info(profile: ProfileDep, mode: ModeDep):
+    return profile_view(mode, profile)
+
+
+class ProfileUpdate(BaseModel):
+    username: str = Field(min_length=1, max_length=40)
+
+
+@router.put("/profile")
+def update_profile(body: ProfileUpdate, session: SessionDep, profile: ProfileDep, mode: ModeDep):
+    name = " ".join(body.username.split())
+    if not USERNAME.match(name):
+        raise HTTPException(
+            422, "Use 2 to 24 letters, numbers, spaces, dots, dashes or underscores."
+        )
+    profile.username = name
+    session.add(profile)
+    session.commit()
+    return profile_view(mode, profile)
+
+
+@router.post("/profile/deletion")
+def schedule_deletion(session: SessionDep, profile: ProfileDep, mode: ModeDep):
+    """ "Delete my account": everything goes in 7 days unless cancelled. Syncing pauses now."""
+    if profile.delete_after is None:
+        repo.schedule_deletion(session, profile, datetime.now(UTC) + DELETE_AFTER)
+    return profile_view(mode, profile)
+
+
+@router.delete("/profile/deletion")
+def cancel_deletion(session: SessionDep, profile: ProfileDep, mode: ModeDep):
+    repo.schedule_deletion(session, profile, None)
+    return profile_view(mode, profile)
+
+
+def _utc(t: datetime | None) -> str | None:
+    if t is None:
+        return None
+    return (t if t.tzinfo else t.replace(tzinfo=UTC)).isoformat()
 
 
 @router.post("/profile/phone-link")

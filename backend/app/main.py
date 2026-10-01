@@ -26,6 +26,7 @@ from app.hosting import HELPER_PATH
 from app.hosting import install as install_protection
 from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
+from app.services.cleanup import cleanup_loop
 from app.services.gamedata import gamedata_refresh_loop
 from app.services.helper_codes import HelperCodes
 from app.services.scheduler import auto_sync_loop
@@ -54,8 +55,9 @@ def create_app(
         app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
         app.state.login_flows = LoginFlows()
         app.state.helper_codes = HelperCodes()
+        app.state.handoffs = {}  # profile id → (key, expires): the helper signed a page in
         app.state.syncing = set()
-        tasks = []
+        tasks = [asyncio.create_task(cleanup_loop())]
         if cfg.auto_sync_hours > 0:
             tasks.append(asyncio.create_task(auto_sync_loop(app, cfg.auto_sync_hours)))
         if cfg.gamedata_refresh_hours > 0:

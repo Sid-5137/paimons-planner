@@ -20,6 +20,19 @@ class Profile(SQLModel, table=True):
     # The "device" this profile logs in to HoYoverse from. Reusing it means HoYoverse asks
     # for an email code once, not on every attempt.
     hoyo_device_id: str | None = None
+    # The name the person picks when setting up (shown instead of in-game names).
+    username: str | None = None
+    # "Delete my account": everything goes for good after this time, unless it's cancelled.
+    delete_after: datetime | None = None
+
+
+class ProfileKey(SQLModel, table=True):
+    """Another private key for a profile: a device that got in by logging in with HoYoverse."""
+
+    id: int | None = Field(default=None, primary_key=True)
+    profile_id: str = Field(foreign_key="profile.id", index=True)
+    key_hash: str = Field(index=True)
+    created_at: datetime = Field(default_factory=utcnow)
 
 
 class Account(SQLModel, table=True):

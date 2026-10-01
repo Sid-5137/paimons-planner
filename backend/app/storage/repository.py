@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 from collections.abc import Iterable
+from datetime import UTC, datetime
 
 from sqlmodel import Session, delete, select
 
@@ -22,6 +23,7 @@ from .models import (
     HoyolabLink,
     ImportRun,
     Profile,
+    ProfileKey,
     RosterSnapshot,
     TrackSetting,
     WishlistEntry,
@@ -87,7 +89,75 @@ def clear_local_profile_key(s: Session) -> None:
 
 
 def profile_by_key(s: Session, key: str) -> Profile | None:
-    return s.exec(select(Profile).where(Profile.key_hash == hash_key(key))).first()
+    hashed = hash_key(key)
+    profile = s.exec(select(Profile).where(Profile.key_hash == hashed)).first()
+    if profile is None:
+        extra = s.exec(select(ProfileKey).where(ProfileKey.key_hash == hashed)).first()
+        profile = s.get(Profile, extra.profile_id) if extra else None
+    return profile
+
+
+def add_profile_key(s: Session, profile_id: str) -> str:
+    """One more private key for a profile (another device); returned once, stored hashed."""
+    key = secrets.token_urlsafe(24)
+    s.add(ProfileKey(profile_id=profile_id, key_hash=hash_key(key)))
+    s.commit()
+    return key
+
+
+def profile_is_empty(s: Session, profile_id: str) -> bool:
+    return (
+        s.exec(select(Account.id).where(Account.profile_id == profile_id)).first() is None
+        and s.exec(select(HoyolabLink.id).where(HoyolabLink.profile_id == profile_id)).first()
+        is None
+    )
+
+
+def profile_with_login(s: Session, hoyolab_id: str, other_than: str) -> Profile | None:
+    """A friend's profile (never the owner's) where this HoYoverse account is linked."""
+    link = s.exec(
+        select(HoyolabLink)
+        .where(
+            HoyolabLink.hoyolab_id == hoyolab_id,
+            HoyolabLink.profile_id != other_than,
+            HoyolabLink.profile_id != LOCAL_PROFILE_ID,
+        )
+        .order_by(HoyolabLink.updated_at.desc())
+    ).first()
+    return s.get(Profile, link.profile_id) if link else None
+
+
+def schedule_deletion(s: Session, profile: Profile, when: datetime | None) -> Profile:
+    profile.delete_after = when
+    s.add(profile)
+    s.commit()
+    s.refresh(profile)
+    return profile
+
+
+def profiles_pending_deletion(s: Session) -> set[str]:
+    return set(s.exec(select(Profile.id).where(Profile.delete_after.is_not(None))).all())
+
+
+def profiles_due_for_deletion(s: Session, now: datetime) -> list[str]:
+    rows = s.exec(select(Profile).where(Profile.delete_after.is_not(None))).all()
+    return [p.id for p in rows if _aware(p.delete_after) <= now]
+
+
+def delete_profile(s: Session, profile_id: str) -> None:
+    """Everything a profile has: its accounts and their data, logins, keys, reports."""
+    for account in list_accounts(s, profile_id):
+        delete_account(s, account)
+    for model in (HoyolabLink, ImportRun, Feedback, ProfileKey):
+        s.exec(delete(model).where(model.profile_id == profile_id))
+    profile = s.get(Profile, profile_id)
+    if profile is not None:
+        s.delete(profile)
+    s.commit()
+
+
+def _aware(t: datetime) -> datetime:
+    return t if t.tzinfo else t.replace(tzinfo=UTC)
 
 
 # --- Accounts ---------------------------------------------------------------------------

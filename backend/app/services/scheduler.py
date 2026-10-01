@@ -40,10 +40,12 @@ async def sync_due_links(app: FastAPI, every_hours: float) -> int:
     engine = get_engine()
     cutoff = datetime.now(UTC) - timedelta(hours=every_hours)
     with Session(engine) as s:
+        leaving = repo.profiles_pending_deletion(s)  # "delete my account": stop syncing
         due = [
             (link.id, link.profile_id)
             for link in repo.all_links(s)
             if link.id not in app.state.syncing
+            and link.profile_id not in leaving
             and (link.last_sync_at is None or _aware(link.last_sync_at) < cutoff)
         ]
     for link_id, profile_id in due:

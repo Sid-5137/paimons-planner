@@ -6,6 +6,7 @@ import io
 import json
 import logging
 import re
+import time
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -19,7 +20,7 @@ from app.gamedata.catalog import Catalog
 from app.recommend.build import STAT_LABEL, check_build, map_talents, next_steps
 from app.services import linking
 from app.services.helper_codes import CODE_TTL
-from app.settings import REPO_DIR
+from app.settings import REPO_DIR, request_mode
 from app.sources import hoyolab
 from app.sources.common import SourceError
 from app.storage import repository as repo
@@ -60,7 +61,14 @@ async def link_login(
         log.info("Login step: %s", step.status)
         if step.status != "linked":
             return {"status": step.status, "flow_id": step.flow_id, "captcha": step.captcha}
-        link = await linking.finish_link(get_engine(), box, profile.id, "password", step.cookies)
+        link = await linking.finish_link(
+            get_engine(),
+            box,
+            profile.id,
+            "password",
+            step.cookies,
+            can_sign_in=signs_in(request, profile.id),
+        )
     except SourceError as exc:
         log.info("Login step failed: %s", exc.code)
         return _error(exc)
@@ -78,7 +86,14 @@ async def link_cookies(body: CookieRequest, request: Request, profile: ProfileDe
         linking.require_box(box)
         cookies = hoyolab.parse_cookie_text(body.cookies)
         hoyolab.check_cookie_set(cookies)
-        link = await linking.finish_link(get_engine(), box, profile.id, "cookies", cookies)
+        link = await linking.finish_link(
+            get_engine(),
+            box,
+            profile.id,
+            "cookies",
+            cookies,
+            can_sign_in=signs_in(request, profile.id),
+        )
     except SourceError as exc:
         return _error(exc)
     return {"status": "linked", "link": link}
@@ -158,11 +173,36 @@ async def link_with_helper(request: Request):
         linking.require_box(box)
         cookies = hoyolab.parse_cookie_text(body.cookies)
         hoyolab.check_cookie_set(cookies)
-        link = await linking.finish_link(get_engine(), box, profile_id, "helper", cookies)
+        link = await linking.finish_link(
+            get_engine(),
+            box,
+            profile_id,
+            "helper",
+            cookies,
+            can_sign_in=signs_in(request, profile_id),
+        )
     except SourceError as exc:
         return reply({"code": exc.code, "message": exc.message}, 400)
     codes.redeem(body.code)  # linked: the code is spent
+    # A returning visitor: the new key is for the waiting page (GET /link/handoff), never for
+    # the helper.
+    key = link.pop("signed_in_key", None)
+    if key:
+        request.app.state.handoffs[profile_id] = (key, time.monotonic() + CODE_TTL)
     return reply({"status": "linked", "link": link})
+
+
+@router.get("/link/handoff")
+def link_handoff(request: Request, profile: ProfileDep):
+    """The page waiting for the helper: a key if the helper signed it in to an earlier planner."""
+    key, until = request.app.state.handoffs.pop(profile.id, (None, 0.0))
+    return {"key": key if key and time.monotonic() < until else None}
+
+
+def signs_in(request: Request, profile_id: str) -> bool:
+    """Logging in on the public site can bring back an earlier planner; never the owner's."""
+    mode = request_mode(request.scope, request.app.state.settings)
+    return mode == "hosted" and profile_id != repo.LOCAL_PROFILE_ID
 
 
 @router.get("/helper.zip")

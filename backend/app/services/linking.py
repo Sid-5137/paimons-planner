@@ -31,18 +31,32 @@ def require_box(box: SecretBox | None) -> SecretBox:
 
 
 async def finish_link(
-    engine: Engine, box: SecretBox, profile_id: str, method: str, cookies: dict[str, str]
+    engine: Engine,
+    box: SecretBox,
+    profile_id: str,
+    method: str,
+    cookies: dict[str, str],
+    *,
+    can_sign_in: bool = False,
 ) -> dict[str, Any]:
+    """Link a HoYoverse login to a profile. With `can_sign_in` (a visitor on the public site),
+    a brand-new profile whose HoYoverse account already has a planner here is signed in to
+    that planner instead: the view then carries `signed_in_key`, a new key for this device."""
     accounts = await hoyolab.genshin_accounts(cookies)
     if not accounts:
         raise SourceError(
             "no_genshin",
             "This HoYoverse account has no Genshin Impact profile linked on HoYoLAB.",
         )
+    hid = hoyolab.hoyolab_id(cookies)
     with Session(engine) as s:
-        link = repo.upsert_link(
-            s, profile_id, hoyolab.hoyolab_id(cookies), method, box.seal(cookies)
-        )
+        signed_in_key = None
+        if can_sign_in and repo.profile_is_empty(s, profile_id):
+            earlier = repo.profile_with_login(s, hid, other_than=profile_id)
+            if earlier is not None:  # logged out before, or another device: welcome back
+                profile_id = earlier.id
+                signed_in_key = repo.add_profile_key(s, profile_id)
+        link = repo.upsert_link(s, profile_id, hid, method, box.seal(cookies))
         for a in accounts:
             account = repo.get_or_create_account(s, profile_id, a["uid"], region_for_uid(a["uid"]))
             account.link_id, account.nickname, account.adventure_rank = (
@@ -52,7 +66,10 @@ async def finish_link(
             )
             s.add(account)
         s.commit()
-        return link_view(s, link, cookies)
+        view = link_view(s, link, cookies)
+        if signed_in_key:
+            view["signed_in_key"] = signed_in_key
+        return view
 
 
 def link_view(s: Session, link: HoyolabLink, cookies: dict[str, str] | None) -> dict[str, Any]:
