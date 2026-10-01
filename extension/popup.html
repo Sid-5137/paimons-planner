@@ -72,6 +72,24 @@
       details {
         margin-top: 14px;
       }
+      .target {
+        margin-top: 12px;
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid rgb(217 187 126 / 0.35);
+      }
+      .target p {
+        margin: 2px 0;
+      }
+      .origin {
+        color: var(--gold);
+        font-weight: 600;
+        word-break: break-all;
+      }
+      label {
+        display: block;
+        margin-top: 10px;
+      }
       input {
         width: 100%;
         box-sizing: border-box;
@@ -88,10 +106,23 @@
     <main>
       <h1>Paimon's Planner</h1>
       <p>Links your HoYoLAB login so the planner can read your wishes and characters.</p>
-      <p class="muted">
-        Log in at hoyolab.com first (any method, Google too). Your login is sent only to the planner
-        address below, nowhere else.
-      </p>
+      <p class="muted">Log in at hoyolab.com first (any method, Google too).</p>
+
+      <div id="target" class="target" hidden>
+        <p class="muted">Your login will be sent to</p>
+        <p id="target-origin" class="origin"></p>
+        <p class="muted">
+          Only continue if this is the Paimon's Planner site you opened from your friend's link.
+        </p>
+      </div>
+      <div id="own" class="target" hidden>
+        <p class="muted">Your login will be sent to your own planner at</p>
+        <p id="own-base" class="origin"></p>
+        <p class="muted">
+          Using a friend's site? Open its Account page, press <b>Start linking</b>, then click this
+          icon again.
+        </p>
+      </div>
 
       <button id="link">Link my account</button>
       <button id="open-hoyolab" class="secondary" hidden>Open hoyolab.com to log in</button>
@@ -100,7 +131,11 @@
       <div id="status" class="status" hidden></div>
 
       <details>
-        <summary class="muted">Planner address</summary>
+        <summary class="muted">Paste a link key, or change your planner's address</summary>
+        <label class="muted" for="key">Link key from a friend's site (https://…#helper=…)</label>
+        <input id="key" spellcheck="false" placeholder="https://…#helper=…" />
+        <p id="key-error" class="bad muted" hidden>That doesn't look like a link key.</p>
+        <label class="muted" for="base">Your own planner's address</label>
         <input id="base" spellcheck="false" />
       </details>
     </main>

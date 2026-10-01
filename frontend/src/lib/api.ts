@@ -177,6 +177,8 @@ export const api = {
 	exportUrl: (uid: string) => `/api/accounts/${uid}/export`,
 	plan: (body: unknown) => request<PlanResult>('/api/planner', json('POST', body)),
 	links: () => request<{ secure_storage: boolean; links: LinkInfo[] }>('/api/link'),
+	helperCode: () =>
+		request<{ code: string; expires_in: number }>('/api/link/helper-code', { method: 'POST' }),
 	login: (body: {
 		account: string;
 		password: string;

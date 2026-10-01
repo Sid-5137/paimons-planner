@@ -141,7 +141,7 @@ export interface LinkedGameAccount {
 
 export interface LinkInfo {
 	id: number;
-	method: 'password' | 'cookies';
+	method: 'password' | 'cookies' | 'helper';
 	hoyolab_id: string;
 	created_at: string | null;
 	last_sync_at: string | null;

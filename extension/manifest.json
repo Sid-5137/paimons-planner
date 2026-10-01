@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "Paimon's Planner: Link HoYoLAB",
-  "version": "0.1.0",
-  "description": "Links your HoYoLAB login to your own Paimon's Planner so it can read your wishes and characters. Read-only.",
-  "permissions": ["cookies", "storage"],
+  "version": "0.2.0",
+  "description": "Links your HoYoLAB login to Paimon's Planner (your own copy or a friend's site) so it can read your wishes and characters. Read-only.",
+  "permissions": ["cookies", "storage", "activeTab"],
   "host_permissions": [
     "https://*.hoyolab.com/*",
     "https://*.hoyoverse.com/*",

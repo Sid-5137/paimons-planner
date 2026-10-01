@@ -1,6 +1,6 @@
 <script lang="ts">
 	import UidLookup from '$lib/components/UidLookup.svelte';
-	import { goto } from '$app/navigation';
+	import { goto, replaceState } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { api, ApiError, waitForRun } from '$lib/api';
 	import { solveCaptcha } from '$lib/geetest';
@@ -45,6 +45,50 @@
 			/* the user can select it by hand */
 		}
 	}
+
+	// Browser helper on a hosted site: a one-time code (tied to this browser's private profile)
+	// goes in this page's address, where the helper reads it when its icon is clicked.
+	let helper = $state<{ code: string; until: number; before: number } | null>(null);
+	let helperError = $state<string | null>(null);
+	let helperTimer: ReturnType<typeof setInterval> | undefined;
+	const helperKey = $derived(helper ? `${location.origin}/link#helper=${helper.code}` : '');
+
+	async function startHelper() {
+		helperError = null;
+		try {
+			const r = await api.helperCode();
+			helper = { code: r.code, until: Date.now() + r.expires_in * 1000, before: links.length };
+			replaceState(`#helper=${r.code}`, {});
+			clearInterval(helperTimer);
+			helperTimer = setInterval(watchHelper, 3000);
+		} catch (e) {
+			helperError = e instanceof ApiError ? e.message : 'Could not start linking.';
+		}
+	}
+
+	async function watchHelper() {
+		if (!helper) return;
+		if (Date.now() > helper.until) {
+			stopHelper();
+			helperError = 'The code expired. Press Start linking again.';
+			return;
+		}
+		const before = helper.before;
+		await loadLinks();
+		const fresh = links.length > before ? links[links.length - 1] : null;
+		if (fresh) {
+			stopHelper();
+			await onLinked(fresh);
+		}
+	}
+
+	function stopHelper() {
+		clearInterval(helperTimer);
+		helper = null;
+		replaceState(location.pathname, {});
+	}
+
+	onMount(() => () => clearInterval(helperTimer));
 
 	async function loadLinks() {
 		try {
@@ -180,7 +224,11 @@
 					<div class="flex flex-wrap items-start justify-between gap-3">
 						<div>
 							<p class="text-xs font-semibold tracking-wider text-gold-400 uppercase">
-								Linked · {link.method === 'password' ? 'signed in' : 'via cookies'}
+								Linked · {link.method === 'password'
+									? 'signed in'
+									: link.method === 'helper'
+										? 'via the browser helper'
+										: 'via cookies'}
 							</p>
 							<p class="mt-1 text-sm text-night-400">
 								Last sync {timeAgo(link.last_sync_at)}
@@ -341,18 +389,83 @@
 				<div class="mt-5 space-y-4 text-sm text-night-300">
 					{#if hosted}
 						<div class="rounded-xl border border-gold-400/30 bg-gold-400/5 p-4">
-							<p class="font-display text-lg text-gold-200">
-								Signed up with Google, Apple or Facebook?
-							</p>
+							<p class="font-display text-lg text-gold-200">On a computer: the browser helper</p>
 							<p class="mt-1">
-								Easiest: give your HoYoverse account a password (steps below), then use the
-								<button
-									class="text-gold-400 underline"
-									onclick={() => ((method = 'password'), reset())}>Email & password</button
-								> tab. Or skip linking: look up your UID at the bottom of this page to see your showcase
-								characters.
+								Works with Google, Apple and Facebook logins, no password needed. Chrome or Edge on
+								a computer.
 							</p>
+							<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">
+								Install once
+							</p>
+							<ol class="mt-1 list-decimal space-y-1.5 pl-5">
+								<li>
+									<a href="/api/helper.zip" class="text-gold-400 underline" download
+										>Download the helper</a
+									> and unzip it (right-click → Extract all).
+								</li>
+								<li>
+									Open <code class="text-gold-200">chrome://extensions</code> (Edge:
+									<code class="text-gold-200">edge://extensions</code>) in the address bar and turn
+									on
+									<b class="text-gold-200">Developer mode</b>.
+								</li>
+								<li>
+									Click <b class="text-gold-200">Load unpacked</b> and choose the unzipped
+									<code class="text-gold-200">paimons-planner-helper</code> folder.
+								</li>
+							</ol>
+							<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">Then</p>
+							<ol class="mt-1 list-decimal space-y-1.5 pl-5" start="4">
+								<li>
+									Log in at <a
+										href="https://www.hoyolab.com"
+										target="_blank"
+										rel="noopener"
+										class="text-gold-400 underline">hoyolab.com</a
+									> in the same browser, then come back to this tab.
+								</li>
+								<li>Press <b class="text-gold-200">Start linking</b> below.</li>
+								<li>
+									Click the puzzle-piece icon → <b class="text-gold-200">Paimon's Planner</b>, check
+									it shows this site's address, and press
+									<b class="text-gold-200">Link my account</b>. This page updates by itself.
+								</li>
+							</ol>
+							{#if helper}
+								<div class="mt-4 rounded-xl bg-night-950/60 p-3">
+									<p class="text-night-200">
+										Ready. Now click the helper icon and press
+										<b class="text-gold-200">Link my account</b>. Waiting for it… (valid 10 minutes)
+									</p>
+									<p class="mt-2 text-xs text-night-400">
+										If the helper asks for a link key, paste this:
+									</p>
+									<div class="mt-1 flex items-center gap-2">
+										<code
+											class="min-w-0 flex-1 truncate rounded-lg bg-night-900 px-2 py-1 text-xs text-gold-200"
+											>{helperKey}</code
+										>
+										<button
+											class="btn btn-ghost shrink-0 px-3 py-1 text-xs"
+											onclick={() => copyPath(helperKey)}>{copiedPath ? 'Copied ✓' : 'Copy'}</button
+										>
+									</div>
+									<button class="mt-2 text-xs text-night-400 underline" onclick={stopHelper}
+										>Cancel</button
+									>
+								</div>
+							{:else}
+								<button class="btn btn-gold mt-4" onclick={startHelper}>Start linking</button>
+							{/if}
+							{#if helperError}<p class="mt-2 text-sm text-lost">{helperError}</p>{/if}
 						</div>
+						<p class="text-xs text-night-400">
+							On a phone? Give your HoYoverse account a password (steps below) and use the
+							<button
+								class="text-gold-400 underline"
+								onclick={() => ((method = 'password'), reset())}>Email & password</button
+							> tab, or look up your UID at the bottom of this page to see your showcase characters.
+						</p>
 					{:else}
 						<div class="rounded-xl border border-gold-400/30 bg-gold-400/5 p-4">
 							<p class="font-display text-lg text-gold-200">Easiest: the browser helper</p>
