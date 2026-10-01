@@ -27,7 +27,8 @@ Prices and other providers: `docs/research/hosting-options.md`.
 ## Which region?
 
 Choose by **where the people are, not the game server**. You and your friends are in India,
-so pick an India region (AWS: Mumbai; Oracle: Hyderabad or Mumbai; Fly has none, so Singapore). Your
+so pick an India region (AWS: Mumbai, unless your account is locked to another Region;
+Oracle: Hyderabad or Mumbai; Fly has none, so Singapore). Your
 Genshin accounts being on the Europe server doesn't matter: HoYoverse answers every global
 server (Europe, Asia, America, TW/HK/MO) through the same HoYoLAB addresses, so the server's
 location only changes how fast pages load for you.
@@ -156,7 +157,10 @@ Linux plan (offer details are on AWS's Lightsail pricing page). Then it's charge
 on your AWS account. Delete the instance to stop paying.
 
 1. Open https://lightsail.aws.amazon.com → **Create instance**.
-   - Region: **Mumbai (ap-south-1)**.
+   - Region: **Mumbai (ap-south-1)** if your account allows it. Accounts on AWS's "new AWS
+     experience" are locked to one selected Region (see AWS Settings → your project →
+     Region): use that one. This project's account is locked to **Sydney (ap-southeast-2)**,
+     which is a little slower from India but fine.
    - Platform **Linux/Unix** → Blueprint **OS Only** → **Ubuntu 24.04 LTS**.
    - Networking: **Dual-stack** (IPv4). Don't pick the IPv6-only plans.
    - Plan: **$7 (1 GB)** is comfortable; **$5 (512 MB)** works too (the setup adds swap
@@ -167,7 +171,7 @@ on your AWS account. Delete the instance to stop paying.
      **public IP**; it won't change on reboot.
    - IPv4 Firewall → **Add rule** → **HTTPS** (443). SSH (22) and HTTP (80) are already open.
 3. Your SSH key: Lightsail → **Account** (top right) → **SSH keys** → download the
-   **default key** for Mumbai (a `.pem` file). Save it somewhere safe, e.g. your Documents.
+   **default key** for your Region (a `.pem` file). Save it somewhere safe, e.g. your Documents.
 4. Recommended: AWS **Billing → Budgets → Create budget** → a monthly cost budget of e.g.
    $8 with an email alert, so nothing surprises you.
 
