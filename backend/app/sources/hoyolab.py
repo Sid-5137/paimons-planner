@@ -7,6 +7,7 @@ all; the browser resends it on each login step.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import secrets
@@ -33,6 +34,18 @@ from .common import SourceError
 
 log = logging.getLogger(__name__)
 LOGIN_TTL_SECONDS = 15 * 60
+# HoYoverse limits how many verification emails an account gets. A code emailed in the last
+# CODE_REUSE_SECONDS is reused instead of asking for another, and after HoYoverse says "too
+# many codes" we don't ask again for that account for CODE_PAUSE_SECONDS (each new request
+# would only make HoYoverse's wait longer).
+CODE_REUSE_SECONDS = 15 * 60
+CODE_PAUSE_SECONDS = 60 * 60
+CODE_LIMIT_MESSAGE = (
+    "HoYoverse has stopped emailing verification codes to this account for now, because many "
+    "were requested. Please wait a few hours before trying again: every new try can make the "
+    "wait longer. Meanwhile, on a computer you can link with the browser helper (no code "
+    "needed), or see your characters with just your UID."
+)
 ROSTER_COOKIES = ("ltoken_v2", "ltuid_v2")
 WISH_COOKIES = ("cookie_token_v2", "account_id_v2", "account_mid_v2")
 KNOWN_COOKIES = (
@@ -77,10 +90,46 @@ def new_device_id() -> str:
 
 
 class LoginFlows:
-    """In-progress logins. Holds only HoYoverse's challenge state, never the password."""
+    """In-progress logins. Holds only HoYoverse's challenge state, never the password.
 
-    def __init__(self) -> None:
+    Also remembers, per account (as a hash, in memory only), the last emailed code's ticket and
+    whether HoYoverse refused to send more, so retries don't burn through HoYoverse's limit.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._flows: dict[str, LoginFlow] = {}
+        self.clock = clock
+        self._sent: dict[str, tuple[ActionTicket, str, float]] = {}  # key → ticket, device, when
+        self._paused: dict[str, float] = {}  # key → until
+
+    @staticmethod
+    def account_key(account: str) -> str:
+        return hashlib.sha256(account.strip().lower().encode()).hexdigest()
+
+    def code_sent(self, key: str, ticket: ActionTicket, device_id: str) -> None:
+        self._sent[key] = (ticket, device_id, self.clock())
+
+    def recent_code(self, key: str, device_id: str) -> ActionTicket | None:
+        found = self._sent.get(key)
+        if found and found[1] == device_id and self.clock() - found[2] < CODE_REUSE_SECONDS:
+            return found[0]
+        return None
+
+    def forget_code(self, key: str) -> None:
+        self._sent.pop(key, None)
+
+    def pause(self, key: str) -> None:
+        self._paused[key] = self.clock() + CODE_PAUSE_SECONDS
+        self._sent.pop(key, None)
+
+    def check_paused(self, key: str) -> None:
+        until = self._paused.get(key)
+        if until is None:
+            return
+        if self.clock() >= until:
+            del self._paused[key]
+            return
+        raise SourceError("code_rate_limited", CODE_LIMIT_MESSAGE)
 
     def get_or_create(self, flow_id: str | None, device_id: str | None = None) -> LoginFlow:
         self._expire()
@@ -94,9 +143,14 @@ class LoginFlows:
         self._flows.pop(flow_id, None)
 
     def _expire(self) -> None:
-        cutoff = time.monotonic() - LOGIN_TTL_SECONDS
-        for key in [k for k, f in self._flows.items() if f.created < cutoff]:
+        now = time.monotonic()
+        for key in [k for k, f in self._flows.items() if f.created < now - LOGIN_TTL_SECONDS]:
             del self._flows[key]
+        clock = self.clock()
+        for key in [k for k, v in self._sent.items() if clock - v[2] >= CODE_REUSE_SECONDS]:
+            del self._sent[key]
+        for key in [k for k, until in self._paused.items() if clock >= until]:
+            del self._paused[key]
 
 
 @dataclass
@@ -105,6 +159,7 @@ class LoginStep:
     flow_id: str | None = None
     captcha: dict[str, Any] | None = None
     cookies: dict[str, str] | None = field(default=None, repr=False)
+    note: str | None = None  # a word for the person, e.g. "use the code we already sent"
 
 
 def _captcha_view(mmt: SessionMMT | SessionMMTv4, for_app_login: bool) -> dict[str, Any]:
@@ -237,6 +292,8 @@ async def login_step(
     device_id: str | None = None,
 ) -> LoginStep:
     flow = flows.get_or_create(flow_id, device_id)
+    key = flows.account_key(account)
+    flows.check_paused(key)  # HoYoverse refused codes for this account a moment ago
     client = make_client()
     try:
         if flow.stage == "email_code":
@@ -253,6 +310,7 @@ async def login_step(
             if again is not None:
                 flow.mmt = again
                 return LoginStep("captcha", flow.id, _captcha_view(again, for_app_login=False))
+            flows.code_sent(key, flow.ticket, flow.device_id)
             flow.stage = "email_code"
             return LoginStep("email_code", flow.id)
         elif flow.stage == "login_captcha":
@@ -268,23 +326,35 @@ async def login_step(
     except SourceError:
         raise
     except genshin.errors.GenshinException as exc:
+        if flow.stage == "email_code":
+            flows.forget_code(key)  # a wrong or expired code: the next try asks for a new one
         flows.finish(flow.id)
-        raise friendly_error(exc) from None
+        raise _code_aware(flows, key, friendly_error(exc)) from None
 
     if isinstance(result, SessionMMT | SessionMMTv4):
         flow.stage, flow.mmt = "login_captcha", result
         return LoginStep("captcha", flow.id, _captcha_view(result, for_app_login=True))
 
     if isinstance(result, ActionTicket):
+        earlier = flows.recent_code(key, flow.device_id)
+        if earlier is not None:  # a code was emailed minutes ago: use it, don't ask for another
+            flow.ticket, flow.stage = earlier, "email_code"
+            return LoginStep(
+                "email_code",
+                flow.id,
+                note="HoYoverse already emailed you a code a few minutes ago. Enter that one "
+                "(check your spam folder too).",
+            )
         flow.ticket = result
         try:
             mmt = await client._send_verification_email(result)
         except genshin.errors.GenshinException as exc:
             flows.finish(flow.id)
-            raise friendly_error(exc) from None
+            raise _code_aware(flows, key, friendly_error(exc)) from None
         if mmt is not None:
             flow.stage, flow.mmt = "email_captcha", mmt
             return LoginStep("captcha", flow.id, _captcha_view(mmt, for_app_login=False))
+        flows.code_sent(key, result, flow.device_id)
         flow.stage = "email_code"
         return LoginStep("email_code", flow.id)
 
@@ -296,7 +366,16 @@ async def login_step(
         raise friendly_error(exc) from None
     finally:
         flows.finish(flow.id)
+    flows.forget_code(key)
     return LoginStep("linked", cookies=cookies)
+
+
+def _code_aware(flows: LoginFlows, key: str, error: SourceError) -> SourceError:
+    """HoYoverse refused to send more codes: stop asking for this account for a while."""
+    if error.code == "code_rate_limited":
+        flows.pause(key)
+        return SourceError("code_rate_limited", CODE_LIMIT_MESSAGE)
+    return error
 
 
 # --- Cookie paste ------------------------------------------------------------------------

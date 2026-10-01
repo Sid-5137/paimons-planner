@@ -60,7 +60,12 @@ async def link_login(
         )
         log.info("Login step: %s", step.status)
         if step.status != "linked":
-            return {"status": step.status, "flow_id": step.flow_id, "captcha": step.captcha}
+            return {
+                "status": step.status,
+                "flow_id": step.flow_id,
+                "captcha": step.captcha,
+                "note": step.note,
+            }
         link = await linking.finish_link(
             get_engine(),
             box,

@@ -178,7 +178,7 @@ export interface CaptchaInfo {
 
 export type LoginResponse =
 	| { status: 'captcha'; flow_id: string; captcha: CaptchaInfo }
-	| { status: 'email_code'; flow_id: string; captcha: null }
+	| { status: 'email_code'; flow_id: string; captcha: null; note?: string | null }
 	| { status: 'linked'; link: LinkInfo };
 
 export interface Artifact {

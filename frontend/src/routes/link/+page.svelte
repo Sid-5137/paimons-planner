@@ -119,6 +119,7 @@
 
 	async function loginStep(extra: { captcha?: Record<string, string>; email_code?: string } = {}) {
 		error = null;
+		codeLimited = false;
 		step = 'working';
 		try {
 			const res = await api.login({ account, password, flow_id: flowId, ...extra });
@@ -137,18 +138,34 @@
 			} else if (res.status === 'email_code') {
 				flowId = res.flow_id;
 				step = 'email_code';
-				notice = 'HoYoverse emailed you a verification code. Enter it below.';
+				notice = res.note ?? 'HoYoverse emailed you a verification code. Enter it below.';
 			} else {
 				await onLinked(res.link);
 			}
 		} catch (e) {
 			error = e instanceof ApiError ? e.message : 'Sign-in failed.';
+			// HoYoverse stopped emailing codes to this account: point at the ways in that need none.
+			codeLimited = e instanceof ApiError && e.code === 'code_rate_limited';
 			reset();
+		}
+	}
+
+	let codeLimited = $state(false);
+	function useInstead(where: 'helper' | 'uid') {
+		error = null;
+		codeLimited = false;
+		if (where === 'helper') {
+			method = 'cookies';
+			reset();
+			document.getElementById('link-form')?.scrollIntoView({ behavior: 'smooth' });
+		} else {
+			document.getElementById('uid-lookup')?.scrollIntoView({ behavior: 'smooth' });
 		}
 	}
 
 	async function linkWithCookies() {
 		error = null;
+		codeLimited = false;
 		step = 'working';
 		try {
 			const res = await api.linkCookies(cookieText);
@@ -233,7 +250,19 @@
 		</div>
 	{/if}
 	{#if error}
-		<div class="panel mt-5 border-lost/40 px-5 py-3 text-sm text-lost" role="alert">{error}</div>
+		<div class="panel mt-5 border-lost/40 px-5 py-3 text-sm text-lost" role="alert">
+			{error}
+			{#if codeLimited}
+				<div class="mt-3 flex flex-wrap gap-2">
+					<button class="btn btn-ghost py-1.5 text-night-100" onclick={() => useInstead('helper')}
+						>Use the browser helper</button
+					>
+					<button class="btn btn-ghost py-1.5 text-night-100" onclick={() => useInstead('uid')}
+						>Just my UID</button
+					>
+				</div>
+			{/if}
+		</div>
 	{/if}
 
 	{#if links.length}
@@ -301,7 +330,7 @@
 		</section>
 	{/if}
 
-	<section class="panel mt-6 p-6">
+	<section class="panel mt-6 p-6" id="link-form">
 		<h2 class="text-xl">{links.length ? 'Link another account' : 'Link your account'}</h2>
 
 		{#if !secureStorage}
@@ -655,7 +684,7 @@
 		{/if}
 	</section>
 
-	<section class="panel mt-6 p-6">
+	<section class="panel mt-6 p-6" id="uid-lookup">
 		<h2 class="text-xl">No login: just your UID</h2>
 		<p class="mt-1 text-sm text-night-400">
 			See the characters in your in-game showcase (up to 12, with their builds) through

@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import logging
 import signal
 import socket
 import sys
@@ -117,6 +118,9 @@ def main() -> None:
     parser.add_argument("--public-port", type=int, default=None)
     args = parser.parse_args()
 
+    # The app's own messages (login steps, syncs) in the log, next to uvicorn's. Secrets are
+    # kept out by the redaction filter installed at startup.
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s:     %(name)s: %(message)s")
     from app.main import app
 
     asyncio.run(serve(app, args.host, args.owner_port, args.public_port))

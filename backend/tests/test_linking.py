@@ -735,3 +735,78 @@ def test_profile_keeps_one_login_device(client):
         ids = iter(["first", "second"])
         assert repo.login_device_id(s, profile, lambda: next(ids)) == "first"
         assert repo.login_device_id(s, profile, lambda: next(ids)) == "first"
+
+
+def _ticket(n: str) -> ActionTicket:
+    return ActionTicket(
+        risk_ticket=f"rt{n}", verify_str=json.dumps({"ticket": f"tk{n}", "verify_type": "email"})
+    )
+
+
+def test_retry_reuses_the_code_already_emailed(fake_auth):
+    # A friend starts over (page reload) after HoYoverse emailed a code: no second email.
+    client = fake_auth([_ticket("1"), _ticket("2"), AppLoginResult(**LOGIN_COOKIES)])
+    flows = hoyolab.LoginFlows()
+    first = run(hoyolab.login_step(flows, "Me@Example.com ", PASSWORD, device_id="dev-1"))
+    assert first.status == "email_code" and first.note is None
+    again = run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
+    assert again.status == "email_code" and "already emailed" in again.note
+    assert [c[0] for c in client.calls].count("send_email") == 1
+    done = run(
+        hoyolab.login_step(
+            flows,
+            "me@example.com",
+            PASSWORD,
+            flow_id=again.flow_id,
+            email_code="123456",
+            device_id="dev-1",
+        )
+    )
+    assert done.status == "linked"
+    assert client.calls[-1][3].risk_ticket == "rt1"  # signed in with the ticket the code was for
+
+
+def test_too_many_codes_pauses_asking_for_that_account(fake_auth):
+    client = fake_auth([_ticket("1")])
+
+    async def refuse(ticket, *, mmt_result=None):
+        client.calls.append(("send_email", mmt_result))
+        raise genshin.errors.VerificationCodeRateLimited({"retcode": -3206}, "too many")
+
+    client._send_verification_email = refuse
+    now = [1000.0]
+    flows = hoyolab.LoginFlows(clock=lambda: now[0])
+    with pytest.raises(SourceError) as err:
+        run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
+    assert err.value.code == "code_rate_limited" and "browser helper" in err.value.message
+    calls = len(client.calls)
+    with pytest.raises(SourceError) as err:  # a retry doesn't reach HoYoverse at all
+        run(hoyolab.login_step(flows, "ME@example.com", PASSWORD, device_id="dev-1"))
+    assert err.value.code == "code_rate_limited" and len(client.calls) == calls
+    now[0] += hoyolab.CODE_PAUSE_SECONDS + 1  # an hour later HoYoverse may be asked again
+    client.script.append(AppLoginResult(**LOGIN_COOKIES))
+    assert run(hoyolab.login_step(flows, "me@example.com", PASSWORD)).status == "linked"
+
+
+def test_wrong_code_lets_the_next_try_ask_for_a_new_one(fake_auth):
+    client = fake_auth([_ticket("1"), _ticket("2")])
+
+    async def reject(code, ticket):
+        raise genshin.errors.GenshinException({"retcode": -3205}, "bad code")
+
+    client._verify_email = reject
+    flows = hoyolab.LoginFlows()
+    step = run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
+    with pytest.raises(SourceError):
+        run(
+            hoyolab.login_step(
+                flows,
+                "me@example.com",
+                PASSWORD,
+                flow_id=step.flow_id,
+                email_code="000000",
+                device_id="dev-1",
+            )
+        )
+    step = run(hoyolab.login_step(flows, "me@example.com", PASSWORD, device_id="dev-1"))
+    assert step.note is None and [c[0] for c in client.calls].count("send_email") == 2
