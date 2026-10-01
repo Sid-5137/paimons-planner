@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run on the server (Ubuntu) from the unpacked planner folder: bash deploy/oracle/setup.sh
+# Run on the server (Ubuntu) from the unpacked planner folder: bash deploy/server/setup.sh
 # Safe to run again: it updates the app and keeps all data.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -7,6 +7,12 @@ cd "$(dirname "$0")"
 say() { printf '\n\033[1;33m%s\033[0m\n' "$*"; }
 
 say "1/5  Installing Docker (first time only)..."
+# Small servers (e.g. 512 MB on Lightsail) run out of memory building the website: add swap.
+if [ "$(awk '/MemTotal/ {print $2}' /proc/meminfo)" -lt 2000000 ] && ! swapon --show | grep -q .; then
+  sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile
+  sudo mkswap /swapfile >/dev/null && sudo swapon /swapfile
+  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
 if ! command -v docker >/dev/null; then
   sudo apt-get update -y
   sudo apt-get install -y docker.io docker-compose-v2 sqlite3
@@ -14,7 +20,8 @@ if ! command -v docker >/dev/null; then
 fi
 
 say "2/5  Opening ports 80 and 443 on this server..."
-# Oracle's Ubuntu images block everything but SSH in iptables (on top of the cloud firewall).
+# Oracle's Ubuntu images block everything but SSH in iptables (on top of the cloud firewall);
+# elsewhere these rules are simply already open.
 for port in 80 443; do
   rule=(INPUT -p tcp -m state --state NEW --dport "$port" -j ACCEPT)
   sudo iptables -C "${rule[@]}" 2>/dev/null || sudo iptables -I "${rule[@]}"
@@ -34,7 +41,7 @@ if [ ! -f .env ]; then
   fi
   umask 077
   printf 'SITE_DOMAIN=%s\nPP_SECRET_KEY=%s\n' "$domain" "$key" > .env
-  echo "Saved to deploy/oracle/.env (keep it private)."
+  echo "Saved to deploy/server/.env (keep it private)."
 fi
 
 say "4/5  Building and starting the planner (the first build takes a few minutes)..."

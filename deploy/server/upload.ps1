@@ -1,5 +1,5 @@
-# Put the planner on your Oracle (or any Ubuntu) server, or update it there.
-#   powershell -ExecutionPolicy Bypass -File deploy\oracle\upload.ps1 -Server 1.2.3.4 -Key C:\path\to\ssh-key.key
+# Put the planner on your server (AWS Lightsail, Oracle Cloud or any Ubuntu VPS), or update it there.
+#   powershell -ExecutionPolicy Bypass -File deploy\server\upload.ps1 -Server 1.2.3.4 -Key C:\path\to\ssh-key.key
 # Sends the committed code (not your database), then runs setup.sh on the server. Running it
 # again later updates the app; the server's data and settings stay.
 param(
@@ -20,4 +20,4 @@ $archive = Join-Path $env:TEMP 'paimons-planner.tar.gz'
 git -C $root archive --format=tar.gz -o $archive HEAD
 Write-Host "Uploading to $Server..."
 scp -i $Key -o StrictHostKeyChecking=accept-new $archive "${User}@${Server}:paimons-planner.tar.gz"
-ssh -t -i $Key "${User}@${Server}" 'mkdir -p paimons-planner && tar -xzf paimons-planner.tar.gz -C paimons-planner && bash paimons-planner/deploy/oracle/setup.sh'
+ssh -t -i $Key "${User}@${Server}" 'mkdir -p paimons-planner && tar -xzf paimons-planner.tar.gz -C paimons-planner && bash paimons-planner/deploy/server/setup.sh'

@@ -1,5 +1,5 @@
-# Paimon's Planner on one Linux server (Oracle Cloud Always Free, or any VPS).
-# Started by setup.sh; see HOSTING.md, "Option 3".
+# Paimon's Planner on one Linux server (AWS Lightsail, Oracle Cloud, or any Ubuntu VPS).
+# Started by setup.sh; see HOSTING.md.
 #
 #   app    the planner. 8080 is the public site (only Caddy reaches it); 8000 is the owner's
 #          address (Admin page, no key), published on the server's own localhost only, so
