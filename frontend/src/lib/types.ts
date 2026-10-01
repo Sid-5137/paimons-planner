@@ -610,3 +610,75 @@ export interface AdminOverview {
 		backups_dir: string;
 	};
 }
+
+// --- Map page (HoYoLAB Interactive Map) ---
+
+export interface MapInfo {
+	id: number;
+	name: string;
+	/** Tile folder on HoYoverse's CDN: {x}_{y}_P0.webp at zoom 0, _N1…_N3 zoomed out. */
+	tiles: string;
+	size: [number, number];
+	/** A spot's (x, y) plus this is its pixel on the full-size map. */
+	origin: [number, number];
+	padding: [number, number];
+	content: [number, number];
+	min_zoom: number;
+	max_zoom: number;
+}
+
+export interface MapLayer {
+	key: string;
+	name: string;
+	/** What ticking a spot off means: "Opened", "Collected", … */
+	done: string;
+	/** A spot's name from its category's, e.g. "Shrine of Depths · {name}". */
+	title: string;
+	show: boolean;
+	labels: { id: number; name?: string; stat?: string }[];
+}
+
+export interface MapCatalog {
+	maps: MapInfo[];
+	layers: MapLayer[];
+	source: string;
+}
+
+export interface MapLabel {
+	id: number;
+	name: string;
+	icon: string;
+	/** 0 for a top-level group. */
+	parent: number;
+	count: number;
+}
+
+export interface MapSpots {
+	id: number;
+	updated: string;
+	labels: MapLabel[];
+	/** Category id → flat [id, x, y, floor, id, x, y, floor, …]. */
+	points: Record<string, number[]>;
+	floors: Record<string, string>;
+}
+
+export interface MapRegion {
+	id: number;
+	parent: number;
+	name: string;
+	explored: number;
+	areas: { name: string; explored: number }[];
+}
+
+export interface AccountMap {
+	linked: boolean;
+	/** Map id → ticked-off spot ids. */
+	done: Record<string, number[]>;
+	progress: {
+		fetched_at: string;
+		/** Category id → the Battle Chronicle's count (chests opened, oculi found). */
+		have: Record<string, number>;
+		regions: MapRegion[];
+	} | null;
+	progress_error: string | null;
+}

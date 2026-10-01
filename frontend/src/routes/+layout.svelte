@@ -26,6 +26,7 @@
 					{ href: `/u/${uid}/planner`, label: 'Planner', icon: 'star' },
 					{ href: `/u/${uid}/characters`, label: 'Characters', icon: 'users' },
 					{ href: `/u/${uid}/teams`, label: 'Teams', icon: 'layers' },
+					{ href: `/u/${uid}/map`, label: 'Map', icon: 'map' },
 					{ href: `/u/${uid}/endgame`, label: 'Endgame', icon: 'trophy' },
 					{ href: `/u/${uid}/history`, label: 'History', icon: 'clock' }
 				]

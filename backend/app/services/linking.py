@@ -174,6 +174,8 @@ async def run_link_sync(
             if hoyolab.can_fetch_roster(state["cookies"]):
                 _update_run(engine, run_id, stage=f"UID {uid}: reading resin and income")
                 await _save_status(engine, profile_id, uid, state["cookies"])
+                _update_run(engine, run_id, stage=f"UID {uid}: reading your exploration")
+                await _save_progress(engine, profile_id, uid, state["cookies"])
             if hoyolab.can_fetch_wishes(state["cookies"]):
                 _update_run(engine, run_id, stage=f"UID {uid}: reading your primogem log")
                 await sync_currency_logs(engine, profile_id, uid, state["cookies"])
@@ -214,6 +216,38 @@ async def _save_status(engine: Engine, profile_id: str, uid: str, cookies: dict[
         account = repo.get_account(s, profile_id, uid)
         if account is not None:
             repo.save_status(s, account.id, json.dumps(status))
+
+
+async def _save_progress(
+    engine: Engine, profile_id: str, uid: str, cookies: dict[str, str]
+) -> None:
+    """Exploration for the Map page. A hidden Battle Chronicle is saved as its message, so the
+    page can say what to switch on instead of asking HoYoLAB again on every visit."""
+    try:
+        progress = await hoyolab.fetch_progress(cookies, uid)
+    except SourceError as exc:
+        progress = {"fetched_at": utc_iso(utcnow()), "error": exc.message}
+    except Exception as exc:  # noqa: BLE001  (a bonus; never fail a sync on it)
+        log.warning("Exploration fetch failed: %s", type(exc).__name__)
+        return
+    with Session(engine) as s:
+        account = repo.get_account(s, profile_id, uid)
+        if account is not None:
+            repo.save_progress(s, account.id, json.dumps(progress))
+
+
+async def refresh_progress(engine: Engine, box: SecretBox, profile_id: str, uid: str) -> None:
+    """On-demand exploration refresh for a linked UID (the Map page, when it's out of date)."""
+    with Session(engine) as s:
+        account = repo.get_account(s, profile_id, uid)
+        link = s.get(HoyolabLink, account.link_id) if account and account.link_id else None
+        if link is None:
+            return
+        try:
+            cookies = box.open(link.cookies_encrypted)
+        except ValueError:
+            return
+    await _save_progress(engine, profile_id, uid, cookies)
 
 
 async def sync_currency_logs(

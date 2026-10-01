@@ -138,6 +138,25 @@ class AccountStatus(SQLModel, table=True):
     data: str
 
 
+class AccountProgress(SQLModel, table=True):
+    """Latest exploration for a UID from the Battle Chronicle: chests opened and oculi found
+    by kind, and how much of each region is explored (JSON)."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    fetched_at: datetime = Field(default_factory=utcnow)
+    data: str
+
+
+class MapMark(SQLModel, table=True):
+    """A spot on the Map page the player ticked off (a chest opened, an oculus collected).
+    Spot ids are the HoYoLAB map's."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    map_id: int = Field(primary_key=True)
+    point_id: int = Field(primary_key=True)
+    created_at: datetime = Field(default_factory=utcnow)
+
+
 class WishlistEntry(SQLModel, table=True):
     """A character or weapon the player is saving for, and when they expect it."""
 

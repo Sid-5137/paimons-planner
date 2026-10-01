@@ -41,6 +41,8 @@ LIMITS = (
     Limit("lookup", "POST", re.compile(r"^/api/enka/"), 30, HOUR),
     Limit("feedback", "POST", re.compile(r"^/api/feedback$"), 10, HOUR),
     Limit("admin_passcode", "POST", re.compile(r"^/api/admin/session$"), 10, HOUR),
+    # Opening a map spot asks HoYoLAB for its note (cached), so fewer than other reads.
+    Limit("map_spot", "GET", re.compile(r"^/api/map/\d+/spots/"), 150, 300),
     Limit("api", "*", re.compile(r"^/api/"), 900, 300),
 )
 # The browser helper posts here from its own page; it must be able to read every answer,

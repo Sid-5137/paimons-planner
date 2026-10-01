@@ -14,6 +14,9 @@ import type {
 	TeamsResponse,
 	WhatIf,
 	LiveStatus,
+	AccountMap,
+	MapCatalog,
+	MapSpots,
 	LinkInfo,
 	LoginResponse,
 	Roster,
@@ -289,6 +292,16 @@ export const api = {
 		request<void>('/api/feedback', json('POST', body)),
 	farming: (uid: string) => request<FarmingPlan>(`/api/accounts/${uid}/farming`),
 	endgame: (uid: string) => request<Endgame>(`/api/accounts/${uid}/endgame`),
+	mapCatalog: () => request<MapCatalog>('/api/map'),
+	mapSpots: (mapId: number) => request<MapSpots>(`/api/map/${mapId}`),
+	mapSpotNote: (mapId: number, id: number) =>
+		request<{ note: string; image: string }>(`/api/map/${mapId}/spots/${id}`),
+	accountMap: (uid: string) => request<AccountMap>(`/api/accounts/${uid}/map`),
+	markSpots: (uid: string, mapId: number, ids: number[], done: boolean) =>
+		request<{ done: AccountMap['done'] }>(
+			`/api/accounts/${uid}/map/done`,
+			json('PUT', { map_id: mapId, point_ids: ids, done })
+		),
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),
 	schedule: (uid: string) => request<Schedule>(`/api/accounts/${uid}/schedule`),
 	wishlist: (uid: string) => request<WishlistItem[]>(`/api/accounts/${uid}/wishlist`),

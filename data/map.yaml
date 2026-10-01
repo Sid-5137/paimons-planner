@@ -1,0 +1,73 @@
+# The Map page: what it shows, grouped our way. The locations, map pictures and icons are
+# HoYoverse's own, from the HoYoLAB Interactive Map (public, read-only, no login):
+# https://act.hoyolab.com/ys/app/interactive-map/
+#
+# Ids are HoYoLAB's category ("label") ids; the number in a HoYoLAB map link's
+# `shown_types=` is the same id. A new region (a new shrine, oculus or chest kind) only needs
+# its id added here.
+
+# HoYoLAB's top-level category groups the app downloads (each brings its sub-categories):
+# 1 Waypoints · 4 Special Items (oculi…) · 13 Chests · 186 Puzzles (incl. Shrines of Depths)
+# · 10 Local Specialties · 426 Landmarks. Left out for size: 50 Enemies (12,000+ spots),
+# 11 Ores, 51 Experience, 60 Materials, 232 Fishing, 273 Animals, 173 Wood.
+groups: [1, 4, 13, 186, 10, 426]
+
+# Quick layers on the Map page, in this order.
+#   show:   on when someone first opens the page.
+#   done:   what ticking a spot means ("Opened" chest, "Collected" oculus).
+#   title:  the name shown on a spot, from the category's {name}.
+#   stat:   the Battle Chronicle counter for that kind, shown as "you: N".
+#   name:   replaces HoYoLAB's category name where theirs is unclear.
+layers:
+  - key: shrines
+    name: Shrines of Depths
+    done: Opened
+    title: "Shrine of Depths · {name}"
+    show: true
+    labels:
+      - { id: 8, name: Mondstadt }
+      - { id: 9, name: Liyue }
+      - { id: 212, name: Inazuma }
+      - { id: 411, name: Sumeru }
+      - { id: 509, name: Fontaine }
+      - { id: 577, name: Natlan }
+      - { id: 703, name: Nod-Krai } # HoYoLAB: "Borderland"; the key's text says Nod-Krai
+      - { id: 835, name: Snezhnaya }
+  - key: chests
+    name: Chests
+    done: Opened
+    labels:
+      - { id: 17, stat: common_chest_number }
+      - { id: 44, stat: exquisite_chest_number }
+      - { id: 45, stat: precious_chest_number }
+      - { id: 46, stat: luxurious_chest_number }
+      - { id: 269, stat: magic_chest_number } # Remarkable
+  - key: chest_puzzles
+    name: Chest puzzles
+    done: Done
+    labels:
+      - { id: 18 } # Seelie
+      - { id: 64 } # Time Trial Challenge
+      - { id: 70 } # Elemental Monument
+      - { id: 69 } # Buried Chest
+      - { id: 75 } # Sealed Chest
+      - { id: 79 } # Enemies (first-time victory)
+  - key: oculi
+    name: Oculi
+    done: Collected
+    labels:
+      - { id: 5, stat: anemoculus_number }
+      - { id: 6, stat: geoculus_number }
+      - { id: 194, stat: electroculus_number }
+      - { id: 403, stat: dendroculus_number }
+      - { id: 508, stat: hydroculus_number }
+      - { id: 626, stat: pyroculus_number }
+      - { id: 694, stat: moonoculus_number } # Lunoculus
+      - { id: 833, stat: cryoculus_number } # expected name; used only if HoYoLAB sends it
+  - key: travel
+    name: Waypoints & domains
+    done: Unlocked
+    labels:
+      - { id: 2 } # Statue of The Seven
+      - { id: 3, stat: way_point_number }
+      - { id: 154, stat: domain_number }

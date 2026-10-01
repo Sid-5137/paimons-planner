@@ -19,6 +19,7 @@ from app.api.enka import router as enka_router
 from app.api.farming import router as farming_router
 from app.api.gamedata import router as gamedata_router
 from app.api.linking import router as linking_router
+from app.api.map import router as map_router
 from app.api.routes import router
 from app.api.teams import router as teams_router
 from app.gamedata.catalog import Catalog
@@ -30,6 +31,7 @@ from app.services.admin_access import AdminSessions
 from app.services.cleanup import cleanup_loop
 from app.services.gamedata import gamedata_refresh_loop
 from app.services.helper_codes import HelperCodes
+from app.services.map_data import MapStore, load_config
 from app.services.scheduler import auto_sync_loop
 from app.settings import Settings, settings
 from app.sources.gacha_log import GachaLogClient, Throttle
@@ -53,6 +55,9 @@ def create_app(
         client = http or httpx.AsyncClient(headers={"User-Agent": USER_AGENT})
         app.state.http = client
         app.state.gacha_client = GachaLogClient(client, Throttle(cfg.hoyo_min_interval))
+        app.state.map_store = MapStore(
+            client, cfg.db_path.parent / "map", load_config(cfg.data_dir)
+        )
         app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
         app.state.login_flows = LoginFlows()
         app.state.helper_codes = HelperCodes()
@@ -114,6 +119,7 @@ def create_app(
     app.include_router(artifacts_router)
     app.include_router(gamedata_router)
     app.include_router(enka_router)
+    app.include_router(map_router)
     app.include_router(admin_router)
     _mount_frontend(app, cfg.frontend_dir)
     return app

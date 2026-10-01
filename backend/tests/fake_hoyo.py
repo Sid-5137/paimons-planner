@@ -52,6 +52,7 @@ class FakeHoyo:
         self.fail_with: list[int] = []  # retcodes to return before succeeding
         self.enka: dict[str, tuple[int, dict]] = {}  # uid → (status, showcase JSON)
         self.enka_calls = 0
+        self.map = None  # answers HoYoLAB map requests when set (see test_map.py)
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         if request.url.host == "enka.network":
@@ -59,6 +60,8 @@ class FakeHoyo:
             uid = request.url.path.rstrip("/").rsplit("/", 1)[-1]
             status, body = self.enka.get(uid, (404, {}))
             return httpx.Response(status, json=body)
+        if "/map_user/" in request.url.path:
+            return self.map(request) if self.map else httpx.Response(404)
         params = dict(request.url.params)
         self.calls.append(params)
         if self.fail_with:

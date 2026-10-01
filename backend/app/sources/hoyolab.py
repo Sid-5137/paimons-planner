@@ -672,6 +672,60 @@ async def fetch_status(cookies: dict[str, str], uid: str) -> dict[str, Any]:
     return out
 
 
+# --- Exploration (Battle Chronicle) --------------------------------------------------------
+
+PROGRESS_HIDDEN = (
+    "Turn on your Battle Chronicle in HoYoLAB (Battle Chronicle → Settings) to see your "
+    "chests, oculi and exploration here."
+)
+
+
+async def fetch_progress(cookies: dict[str, str], uid: str) -> dict[str, Any]:
+    """Chests opened and oculi found by kind, and how much of each region is explored.
+
+    Read raw, so counters HoYoLAB adds later (a new oculus) come through without a library
+    update. Never changes the player's privacy settings.
+    """
+    from datetime import UTC, datetime
+
+    client = make_client(cookies)
+    try:
+        data = await client._request_genshin_record(
+            "index", int(uid), payload={"avatar_list_type": 0}
+        )
+    except genshin.errors.DataNotPublic:
+        raise SourceError("hidden", PROGRESS_HIDDEN) from None
+    except genshin.errors.GenshinException as exc:
+        raise friendly_error(exc) from None
+
+    def percent(raw: Any) -> float:
+        return round(float(raw or 0) / 10, 1)
+
+    stats = {
+        k: v
+        for k, v in (data.get("stats") or {}).items()
+        if k.endswith("_number") and isinstance(v, int) and not isinstance(v, bool)
+    }
+    regions = [
+        {
+            "id": int(r.get("id") or 0),
+            "parent": int(r.get("parent_id") or 0),
+            "name": str(r.get("name") or ""),
+            "explored": percent(r.get("exploration_percentage")),
+            "areas": [
+                {
+                    "name": str(a.get("name") or ""),
+                    "explored": percent(a.get("exploration_percentage")),
+                }
+                for a in r.get("area_exploration_list") or []
+            ],
+        }
+        for r in data.get("world_explorations") or []
+    ]
+    fetched = datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    return {"fetched_at": fetched, "stats": stats, "regions": regions}
+
+
 # --- Transaction logs (primogems, Genesis Crystals, resin) ---------------------------------
 
 

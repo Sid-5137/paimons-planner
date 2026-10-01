@@ -10,6 +10,9 @@ account: **what to pull, what to farm, and which teams to run**.
 - **Teams and endgame:** the best teams from your roster (today and once everyone is built),
   Spiral Abyss pairs and Imaginarium Theater line-ups.
 - **Today:** resin, commissions and a "spend your resin" plan for today's open domains.
+- **Map:** the map of Teyvat with every Shrine of Depths, chest and oculus (from HoYoverse's own
+  HoYoLAB map). Tick off what you've done; linked accounts also see their Battle Chronicle
+  exploration.
 
 Link your HoYoverse account (email login, or the browser helper for Google/Apple/Facebook
 accounts), look up your UID for a quick showcase, or import a wish link or UIGF file.

@@ -218,6 +218,21 @@ ROSTER = [
 ]
 
 
+PROGRESS = {
+    "fetched_at": "2026-09-30T00:00:00Z",
+    "stats": {"anemoculus_number": 66, "common_chest_number": 900, "precious_chest_number": 40},
+    "regions": [
+        {
+            "id": 1,
+            "parent": 0,
+            "name": "Mondstadt",
+            "explored": 100.0,
+            "areas": [{"name": "Starfell Valley", "explored": 100.0}],
+        }
+    ],
+}
+
+
 @pytest.fixture
 def linked_client(client, monkeypatch):
     async def accounts(cookies):
@@ -252,7 +267,11 @@ def linked_client(client, monkeypatch):
     async def no_log(cookies, uid, kind, known, page_delay=0.3, utc_offset_hours=8):
         return []
 
+    async def progress(cookies, uid):
+        return PROGRESS
+
     monkeypatch.setattr(hoyolab, "fetch_status", status)
+    monkeypatch.setattr(hoyolab, "fetch_progress", progress)
     monkeypatch.setattr(hoyolab, "fetch_currency_log", no_log)  # tests never touch the network
     return client
 

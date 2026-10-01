@@ -15,6 +15,7 @@ from app.sources.common import ImportedWish
 
 from .models import (
     Account,
+    AccountProgress,
     AccountStatus,
     BalanceAnchor,
     BannerTarget,
@@ -22,6 +23,7 @@ from .models import (
     Feedback,
     HoyolabLink,
     ImportRun,
+    MapMark,
     Profile,
     ProfileKey,
     RosterSnapshot,
@@ -191,6 +193,8 @@ def delete_account(s: Session, account: Account) -> None:
         TrackSetting,
         RosterSnapshot,
         AccountStatus,
+        AccountProgress,
+        MapMark,
         WishlistEntry,
         CurrencyLogEntry,
         BalanceAnchor,
@@ -472,6 +476,67 @@ def save_status(s: Session, account_id: int, data: str) -> None:
 
 def get_status(s: Session, account_id: int) -> AccountStatus | None:
     return s.get(AccountStatus, account_id)
+
+
+def save_progress(s: Session, account_id: int, data: str) -> None:
+    row = s.get(AccountProgress, account_id) or AccountProgress(account_id=account_id, data=data)
+    row.data, row.fetched_at = data, utcnow()
+    s.add(row)
+    s.commit()
+
+
+def get_progress(s: Session, account_id: int) -> AccountProgress | None:
+    return s.get(AccountProgress, account_id)
+
+
+# --- Map page: spots the player ticked off -----------------------------------------------
+
+MAX_MAP_MARKS = 50_000  # far more than every spot the Map page shows
+
+
+def map_marks(s: Session, account_id: int) -> dict[int, list[int]]:
+    """Map id → ticked spot ids."""
+    out: dict[int, list[int]] = {}
+    rows = s.exec(
+        select(MapMark.map_id, MapMark.point_id)
+        .where(MapMark.account_id == account_id)
+        .order_by(MapMark.map_id, MapMark.point_id)
+    )
+    for map_id, point_id in rows:
+        out.setdefault(map_id, []).append(point_id)
+    return out
+
+
+def set_map_marks(
+    s: Session, account_id: int, map_id: int, point_ids: Iterable[int], done: bool
+) -> None:
+    ids = set(point_ids)
+    if not ids:
+        return
+    have = set(
+        s.exec(
+            select(MapMark.point_id).where(
+                MapMark.account_id == account_id,
+                MapMark.map_id == map_id,
+                MapMark.point_id.in_(ids),
+            )
+        )
+    )
+    if done:
+        total = s.exec(
+            select(func.count()).select_from(MapMark).where(MapMark.account_id == account_id)
+        ).one()
+        new = sorted(ids - have)[: max(0, MAX_MAP_MARKS - total)]
+        s.add_all(MapMark(account_id=account_id, map_id=map_id, point_id=i) for i in new)
+    elif have:
+        s.exec(
+            delete(MapMark).where(
+                MapMark.account_id == account_id,
+                MapMark.map_id == map_id,
+                MapMark.point_id.in_(have),
+            )
+        )
+    s.commit()
 
 
 def all_links(s: Session) -> list[HoyolabLink]:
