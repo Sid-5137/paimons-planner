@@ -36,12 +36,12 @@
 		return () => window.removeEventListener('focus', onFocus);
 	});
 
-	let copiedPath = $state(false);
+	let copied = $state<string | null>(null);
 	async function copyPath(text: string) {
 		try {
 			await navigator.clipboard.writeText(text);
-			copiedPath = true;
-			setTimeout(() => (copiedPath = false), 2000);
+			copied = text;
+			setTimeout(() => (copied = null), 2000);
 		} catch {
 			/* the user can select it by hand */
 		}
@@ -52,7 +52,6 @@
 	let helper = $state<{ code: string; until: number; before: number } | null>(null);
 	let helperError = $state<string | null>(null);
 	let helperTimer: ReturnType<typeof setInterval> | undefined;
-	const helperKey = $derived(helper ? `${location.origin}/link#helper=${helper.code}` : '');
 
 	async function startHelper() {
 		helperError = null;
@@ -297,7 +296,7 @@
 					role="tab"
 					class="flex-1 sm:flex-none"
 					aria-selected={method === 'cookies'}
-					onclick={() => ((method = 'cookies'), reset())}>Google / Apple / Facebook</button
+					onclick={() => ((method = 'cookies'), reset())}>I use Google, Apple or Facebook</button
 				>
 			</div>
 
@@ -379,18 +378,26 @@
 			{:else}
 				<div class="mt-5 space-y-4 text-sm text-night-300">
 					{#if hosted}
-						<div class="rounded-xl border border-gold-400/30 bg-gold-400/5 p-4">
-							<p class="font-display text-lg text-gold-200">On a computer: the browser helper</p>
-							<p class="mt-1">
-								Works with Google, Apple and Facebook logins, no password needed. Chrome or Edge on
-								a computer.
-							</p>
-							<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">
-								Install once
-							</p>
-							<ol class="mt-1 list-decimal space-y-1.5 pl-5">
+						<div class="rounded-xl border border-gold-400/25 bg-gold-400/[0.05] p-4">
+							<div class="flex items-center gap-3">
+								<span
+									class="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gold-400/15 text-gold-300"
+								>
+									<Icon name="puzzle" size={18} />
+								</span>
+								<div>
+									<p class="font-display text-base font-semibold text-night-100">
+										On a computer: the browser helper
+									</p>
+									<p class="text-xs text-night-400">
+										For Google, Apple and Facebook logins, no password needed. Chrome or Edge.
+									</p>
+								</div>
+							</div>
+							<p class="label mt-4">Install once</p>
+							<ol class="list-decimal space-y-1.5 pl-5">
 								<li>
-									<a href="/api/helper.zip" class="text-gold-400 underline" download
+									<a href="/api/helper.zip" class="text-gold-300 underline" download
 										>Download the helper</a
 									> and unzip it (right-click → Extract all).
 								</li>
@@ -398,50 +405,69 @@
 									Open <code class="text-gold-200">chrome://extensions</code> (Edge:
 									<code class="text-gold-200">edge://extensions</code>) in the address bar and turn
 									on
-									<b class="text-gold-200">Developer mode</b>.
+									<b class="text-night-100">Developer mode</b>.
 								</li>
 								<li>
-									Click <b class="text-gold-200">Load unpacked</b> and choose the unzipped
-									<code class="text-gold-200">paimons-planner-helper</code> folder.
+									Click <b class="text-night-100">Load unpacked</b> and choose the unzipped
+									<code class="text-gold-200">paimons-planner-helper</code> folder. Then click the
+									puzzle-piece icon and the pin next to
+									<b class="text-night-100">Paimon's Planner helper</b>, so its gold star stays in
+									your toolbar.
 								</li>
 							</ol>
-							<p class="mt-3 text-xs font-semibold tracking-wider text-night-400 uppercase">Then</p>
-							<ol class="mt-1 list-decimal space-y-1.5 pl-5" start="4">
+							<p class="label mt-4">Then</p>
+							<ol class="list-decimal space-y-1.5 pl-5" start="4">
 								<li>
-									Log in at <a
+									Sign in at <a
 										href="https://www.hoyolab.com"
 										target="_blank"
 										rel="noopener"
-										class="text-gold-400 underline">hoyolab.com</a
+										class="text-gold-300 underline">hoyolab.com</a
 									> in the same browser, then come back to this tab.
 								</li>
-								<li>Press <b class="text-gold-200">Start linking</b> below.</li>
+								<li>Press <b class="text-night-100">Start linking</b> below.</li>
 								<li>
-									Click the puzzle-piece icon → <b class="text-gold-200">Paimon's Planner</b>, check
-									it shows this site's address, and press
-									<b class="text-gold-200">Link my account</b>. This page updates by itself.
+									Click the gold star (<b class="text-night-100">Paimon's Planner helper</b>) in
+									your toolbar while on this tab, check it shows this site's address, and press
+									<b class="text-night-100">Link my account</b>. This page updates by itself.
 								</li>
 							</ol>
 							{#if helper}
-								<div class="mt-4 rounded-xl bg-night-950/60 p-3">
-									<p class="text-night-200">
-										Ready. Now click the helper icon and press
-										<b class="text-gold-200">Link my account</b>. Waiting for it… (valid 10 minutes)
-									</p>
-									<p class="mt-2 text-xs text-night-400">
-										If the helper asks for a link key, paste this:
-									</p>
-									<div class="mt-1 flex items-center gap-2">
-										<code
-											class="min-w-0 flex-1 truncate rounded-lg bg-night-900 px-2 py-1 text-xs text-gold-200"
-											>{helperKey}</code
+								<div class="mt-4 rounded-xl border border-white/[0.07] bg-night-950/60 p-3">
+									<p class="flex items-start gap-2 text-night-100">
+										<span class="mt-1.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-guaranteed"
+										></span>
+										<span
+											>Ready. Click the gold star in your toolbar and press <b>Link my account</b
+											>.</span
 										>
-										<button
-											class="btn btn-ghost shrink-0 px-3 py-1 text-xs"
-											onclick={() => copyPath(helperKey)}>{copiedPath ? 'Copied ✓' : 'Copy'}</button
-										>
+									</p>
+									<p class="mt-1 text-xs text-night-400">
+										Waiting for the helper… (the code lasts 10 minutes)
+									</p>
+									<p class="mt-3 text-xs text-night-400">
+										Not on this tab? In the helper open
+										<b class="text-night-200">Enter the site address and code yourself</b> and type:
+									</p>
+									<div class="mt-2 grid gap-2 sm:grid-cols-2">
+										{#each [['Site', location.origin], ['Code', helper.code]] as [label, value] (label)}
+											<div class="flex items-center gap-2">
+												<span class="w-9 shrink-0 text-xs text-night-400">{label}</span>
+												<code
+													class="min-w-0 flex-1 truncate rounded-lg bg-night-900 px-2 py-1.5 text-xs text-gold-200"
+													>{value}</code
+												>
+												<button
+													class="btn btn-ghost shrink-0 px-2.5 py-1 text-xs"
+													onclick={() => copyPath(value)}
+													aria-label="Copy {label.toLowerCase()}"
+												>
+													<Icon name={copied === value ? 'check' : 'copy'} size={14} />
+												</button>
+											</div>
+										{/each}
 									</div>
-									<button class="mt-2 text-xs text-night-400 underline" onclick={stopHelper}
+									<button class="mt-3 text-xs text-night-400 underline" onclick={stopHelper}
 										>Cancel</button
 									>
 								</div>
@@ -449,6 +475,10 @@
 								<button class="btn btn-gold mt-4" onclick={startHelper}>Start linking</button>
 							{/if}
 							{#if helperError}<p class="mt-2 text-sm text-lost">{helperError}</p>{/if}
+							<p class="mt-3 text-[11px] text-night-400">
+								The helper only sends your login to the site it shows you, after you press the
+								button. <a href="/helper-privacy" class="underline">Privacy policy</a>
+							</p>
 						</div>
 						<p class="text-xs text-night-400">
 							On a phone? Give your HoYoverse account a password (steps below) and use the
@@ -485,7 +515,7 @@
 											<button
 												class="btn btn-ghost shrink-0 px-3 py-1 text-xs"
 												onclick={() => copyPath(session.meta!.extension_dir!)}
-												>{copiedPath ? 'Copied ✓' : 'Copy'}</button
+												>{copied === session.meta.extension_dir ? 'Copied ✓' : 'Copy'}</button
 											>
 										</span>
 									{:else}
@@ -506,9 +536,9 @@
 									> in the same browser.
 								</li>
 								<li>
-									Click the puzzle-piece icon → <b class="text-gold-200">Paimon's Planner</b> →
-									<b class="text-gold-200">Link my account</b>. This page updates when you come
-									back.
+									Click the gold star (<b class="text-gold-200">Paimon's Planner helper</b>) in your
+									toolbar while on this tab → <b class="text-gold-200">Link my account</b>. This
+									page updates when you come back.
 								</li>
 							</ol>
 						</div>

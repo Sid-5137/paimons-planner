@@ -154,3 +154,19 @@ def test_our_crashes_dont_count_against_the_visitor(hosted, monkeypatch):
         assert r.json()["code"] == "server_error" and "Report a problem" in r.json()["message"]
     limiter = hosted.app.state.rate_limiter
     assert not limiter.hits.get(("login", "192.0.2.50"))  # refunded
+
+
+def test_helper_can_read_too_many_tries(hosted):
+    # The helper posts from its own page, so even refusals need the open CORS header, or it
+    # only sees "couldn't reach the site".
+    hosted.app.state.rate_limiter.limits = (
+        Limit("login", "POST", re.compile(r"^/api/link/helper$"), 1, 3600),
+    )
+    body = '{"code": "ABCDEFGHJK", "cookies": "ltuid_v2=1"}'
+    first = hosted.post("/api/link/helper", content=body, headers={"Content-Type": "text/plain"})
+    assert first.headers["access-control-allow-origin"] == "*"
+    second = hosted.post("/api/link/helper", content=body, headers={"Content-Type": "text/plain"})
+    assert second.status_code == 429
+    assert second.headers["access-control-allow-origin"] == "*"
+    # Other routes don't get it.
+    assert "access-control-allow-origin" not in hosted.get("/api/meta").headers

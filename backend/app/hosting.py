@@ -42,6 +42,9 @@ LIMITS = (
     Limit("feedback", "POST", re.compile(r"^/api/feedback$"), 10, HOUR),
     Limit("api", "*", re.compile(r"^/api/"), 900, 300),
 )
+# The browser helper posts here from its own page; it must be able to read every answer,
+# including "too many tries", so those carry the same open CORS header as the route's own.
+HELPER_PATH = "/api/link/helper"
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
@@ -103,10 +106,14 @@ def install(app: FastAPI, cfg: Settings) -> None:
 
     @app.middleware("http")
     async def protect(request: Request, call_next):
+        helper = request.url.path == HELPER_PATH
+        cors = {"Access-Control-Allow-Origin": "*"} if helper else {}
         length = request.headers.get("content-length")
         if length and length.isdigit() and int(length) > max_bytes:
             return JSONResponse(
-                {"code": "too_large", "message": "That upload is too big."}, status_code=413
+                {"code": "too_large", "message": "That upload is too big."},
+                status_code=413,
+                headers=cors,
             )
         who = visitor(request, cfg)
         hosted = request_mode(request.scope, cfg) == "hosted"
@@ -122,7 +129,7 @@ def install(app: FastAPI, cfg: Settings) -> None:
                         f"{minutes} minute{'s' if minutes != 1 else ''} and try again.",
                     },
                     status_code=429,
-                    headers={"Retry-After": str(wait)},
+                    headers={"Retry-After": str(wait), **cors},
                 )
         try:
             response = await call_next(request)
@@ -132,7 +139,7 @@ def install(app: FastAPI, cfg: Settings) -> None:
             raise
         if counted and response.status_code >= 500:
             limiter.refund(request.method, request.url.path, who)
-        for name, value in SECURITY_HEADERS.items():
+        for name, value in {**SECURITY_HEADERS, **cors}.items():
             response.headers.setdefault(name, value)
         if hosted:
             response.headers.setdefault("Strict-Transport-Security", "max-age=15552000")

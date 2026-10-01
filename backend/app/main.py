@@ -21,6 +21,7 @@ from app.api.linking import router as linking_router
 from app.api.routes import router
 from app.api.teams import router as teams_router
 from app.gamedata.catalog import Catalog
+from app.hosting import HELPER_PATH
 from app.hosting import install as install_protection
 from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
@@ -87,6 +88,8 @@ def create_app(
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
         # The traceback is still logged (redacted). Visitors get a plain message, not "500".
+        # (This runs outside the other middleware, so the helper's CORS header is added here.)
+        helper = request.url.path == HELPER_PATH
         return JSONResponse(
             {
                 "code": "server_error",
@@ -94,6 +97,7 @@ def create_app(
                 "happening, tell us with “Report a problem” at the bottom of the page.",
             },
             status_code=500,
+            headers={"Access-Control-Allow-Origin": "*"} if helper else None,
         )
 
     app.include_router(router)
