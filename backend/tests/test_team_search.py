@@ -133,6 +133,15 @@ def test_a_wrong_first_guess_only_costs_time(monkeypatch):
         )
 
 
+def test_the_first_guess_never_searches_itself(monkeypatch):
+    # The guess scores every team of the strongest few; even a big "few" must not recurse.
+    monkeypatch.setattr(teams, "PREFIX", 20)
+    roster = _roster(random.Random(4), 22)
+    assert _view(best_teams(roster, ENABLERS, k=3, pool_limit=22)) == _view(
+        ref.best_teams(roster, ENABLERS, k=3, pool_limit=22)
+    )
+
+
 def test_a_member_passed_twice_is_scored_as_before():
     rng = random.Random(3)
     roster = _roster(rng, 16)

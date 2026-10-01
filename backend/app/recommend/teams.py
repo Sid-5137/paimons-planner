@@ -424,7 +424,7 @@ def candidate_pool(members: list[Member], limit: int = 14) -> list[Member]:
 # for floating-point noise between the bound and the exact score.
 _ROUNDING = 0.5 + 1e-6
 SMALL_SEARCH = 500  # several teams wanted from this many or fewer: score them all
-PREFIX = 12  # members used to guess the score the k-th team will have
+PREFIX = 10  # members used to guess the k-th team's score (fewer guess too low, more cost more)
 TOP_SCORE = 100
 _ELEMENTS = tuple(RESONANCE)
 
@@ -649,7 +649,7 @@ def _varied(search: _Search, k: int) -> list[tuple[int, ...]]:
 def _guess_floor(search: _Search, goal: int) -> int:
     """The score of the `goal`-th varied team among the strongest PREFIX members: a fair
     first guess of where the real `goal`-th team lands (a wrong guess only costs time)."""
-    small = _Search(search.pool[:PREFIX], search.must, search.need)
+    small = _Search(search.pool[:PREFIX], search.must, search.need, bounded=False)
     teams = _varied(small, goal)
     if len(teams) < goal:
         return 0
