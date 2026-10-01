@@ -24,8 +24,7 @@
 	--color-gold-500: #d4a24c;
 	--color-gold-600: #a97f37;
 
-	/* Highlight panels (formerly cream parchment) are now gold-tinted ink. */
-	--color-parchment: #17161a;
+	/* Inside highlight cards (.parchment): row fill and text. */
 	--color-parchment-deep: #221f22;
 	--color-ink: #e3dccd;
 	--color-ink-soft: #a39d92;
@@ -73,8 +72,7 @@
 	::selection {
 		@apply bg-gold-400/35 text-white;
 	}
-	/* Numbers line up in tables, counters and stats. */
-	.tabular,
+	/* Numbers line up in tables (elsewhere: Tailwind's tabular-nums). */
 	table {
 		font-variant-numeric: tabular-nums;
 	}
@@ -113,15 +111,6 @@
 	}
 	.label {
 		@apply mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-night-400 uppercase;
-	}
-	/* A thin divider with a small gold diamond in the middle. */
-	.divider {
-		@apply flex items-center gap-3 text-gold-400/60;
-	}
-	.divider::before,
-	.divider::after {
-		content: '';
-		@apply h-px flex-1 bg-linear-to-r from-transparent via-white/10 to-transparent;
 	}
 	/* Page title block used at the top of every page. */
 	.page-title {
@@ -166,24 +155,6 @@
 		radial-gradient(800px 360px at 15% -120px, rgb(120 110 220 / 0.12), transparent 70%);
 }
 
-@keyframes shimmer {
-	from {
-		background-position: -200% 0;
-	}
-	to {
-		background-position: 200% 0;
-	}
-}
-.shimmer-5 {
-	background-image: linear-gradient(
-		100deg,
-		transparent 30%,
-		rgb(255 230 170 / 0.3) 50%,
-		transparent 70%
-	);
-	background-size: 200% 100%;
-	animation: shimmer 3.5s ease-in-out infinite;
-}
 @keyframes rise {
 	from {
 		opacity: 0;
@@ -198,7 +169,6 @@
 	animation: rise 0.35s ease-out both;
 }
 @media (prefers-reduced-motion: reduce) {
-	.shimmer-5,
 	.rise,
 	.skeleton {
 		animation: none;
