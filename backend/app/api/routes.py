@@ -92,6 +92,7 @@ def profile_view(mode: str, profile) -> dict:
     return {
         "mode": mode,
         "username": profile.username,
+        "is_admin": bool(profile.is_admin),
         "delete_after": _utc(profile.delete_after),
     }
 

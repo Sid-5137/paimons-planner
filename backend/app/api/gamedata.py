@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Request
 
-from app.api.deps import CatalogDep, ModeDep
+from app.api.admin import AccessDep
+from app.api.deps import CatalogDep
 from app.services.gamedata import refresh
 
 router = APIRouter(prefix="/api")
@@ -22,8 +23,6 @@ def gamedata_info(catalog: CatalogDep, request: Request):
 
 
 @router.post("/gamedata/refresh")
-async def gamedata_refresh(request: Request, mode: ModeDep):
-    cfg = request.app.state.settings
-    if mode != "local":
-        raise HTTPException(403, "Game data refreshes on its own on the hosted site.")
-    return await refresh(request.app, cfg)
+async def gamedata_refresh(request: Request, _: AccessDep):
+    """A manual check: the owner, or an admin with a live session on the public site."""
+    return await refresh(request.app, request.app.state.settings)

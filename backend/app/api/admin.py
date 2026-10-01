@@ -1,4 +1,6 @@
-"""Routes: the owner's admin page. Only the owner's own address (local mode) may use them.
+"""Routes: the admin console. The owner's own address (local mode) may use all of them; a
+profile the owner made admin may use the console on the public site after entering its
+passcode (see services/admin_access.py). Granting admin stays with the owner.
 
 Everything here reads the shared database: who has a profile, linked accounts and their sync
 state, problem reports, recent imports, and the database file itself.
@@ -11,13 +13,15 @@ from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlmodel import select
 
-from app.api.deps import ModeDep, SessionDep, SettingsDep
+from app.api.deps import ModeDep, ProfileDep, SessionDep, SettingsDep
 from app.api.routes import APP_VERSION, public_url
 from app.api.views import _utc_iso as utc  # stored times are UTC without a zone
+from app.services.admin_access import check_passcode, hash_passcode
 from app.storage import repository as repo
 from app.storage.models import Account, HoyolabLink, ImportRun, Profile, RosterSnapshot, WishRecord
 
@@ -33,8 +37,73 @@ def owner_only(mode: ModeDep) -> None:
 OwnerDep = Annotated[None, Depends(owner_only)]
 
 
+def admin_access(
+    request: Request,
+    mode: ModeDep,
+    session: SessionDep,
+    x_profile_key: Annotated[str | None, Header()] = None,
+    x_admin_session: Annotated[str | None, Header()] = None,
+) -> str:
+    """ "owner" on the owner's address; "admin" for a public-site admin with a live session."""
+    if mode == "local":
+        return "owner"
+    if x_admin_session and x_profile_key:
+        profile_id = request.app.state.admin_sessions.profile_for(x_admin_session)
+        profile = repo.profile_by_key(session, x_profile_key)
+        if profile_id and profile and profile.id == profile_id and profile.is_admin:
+            return "admin"
+    raise HTTPException(403, "Admin only.")
+
+
+AccessDep = Annotated[str, Depends(admin_access)]
+
+
+class Passcode(BaseModel):
+    passcode: str = Field(min_length=1, max_length=128, repr=False)
+
+
+@router.post("/session")
+def start_admin_session(body: Passcode, request: Request, profile: ProfileDep, mode: ModeDep):
+    """An admin on the public site unlocks the console with their passcode."""
+    if mode == "local":
+        return {"token": None}  # the owner's address needs none
+    if not profile.is_admin or not check_passcode(body.passcode, profile.admin_pass_hash):
+        raise HTTPException(403, "Wrong passcode, or this profile isn't an admin.")
+    return {"token": request.app.state.admin_sessions.create(profile.id)}
+
+
+@router.delete("/session", status_code=204)
+def end_admin_session(request: Request, x_admin_session: Annotated[str | None, Header()] = None):
+    if x_admin_session:
+        request.app.state.admin_sessions.drop(x_admin_session)
+
+
+@router.post("/people/{profile_id}/admin")
+def grant_admin(profile_id: str, body: Passcode, _: OwnerDep, session: SessionDep):
+    """The owner makes someone (e.g. their own public-site profile) an admin, with a passcode."""
+    if len(body.passcode) < 8:
+        raise HTTPException(422, "Use a passcode of at least 8 characters.")
+    profile = session.get(Profile, profile_id)
+    if profile is None or profile_id == repo.LOCAL_PROFILE_ID:
+        raise HTTPException(404, "No such person.")
+    profile.is_admin, profile.admin_pass_hash = True, hash_passcode(body.passcode)
+    session.add(profile)
+    session.commit()
+    return {"ok": True}
+
+
+@router.delete("/people/{profile_id}/admin", status_code=204)
+def revoke_admin(profile_id: str, request: Request, _: OwnerDep, session: SessionDep):
+    profile = session.get(Profile, profile_id)
+    if profile is not None:
+        profile.is_admin, profile.admin_pass_hash = None, None
+        session.add(profile)
+        session.commit()
+    request.app.state.admin_sessions.drop_profile(profile_id)
+
+
 @router.get("")
-def overview(_: OwnerDep, request: Request, session: SessionDep, cfg: SettingsDep):
+def overview(access: AccessDep, request: Request, session: SessionDep, cfg: SettingsDep):
     # People are shown by the username they chose, never by in-game names or UIDs.
     profiles = {p.id: p for p in session.exec(select(Profile)).all()}
     links = session.exec(select(HoyolabLink)).all()
@@ -65,6 +134,8 @@ def overview(_: OwnerDep, request: Request, session: SessionDep, cfg: SettingsDe
         if profile_id not in people:
             p = profiles.get(profile_id)
             people[profile_id] = {
+                "id": profile_id,
+                "is_admin": bool(p and p.is_admin),
                 "name": label(profile_id),
                 "named": bool(p and p.username),
                 "yours": profile_id == repo.LOCAL_PROFILE_ID,
@@ -103,6 +174,7 @@ def overview(_: OwnerDep, request: Request, session: SessionDep, cfg: SettingsDe
     catalog = request.app.state.catalog
     friends = [pid for pid in profiles if pid != repo.LOCAL_PROFILE_ID]
     return {
+        "access": access,  # "owner" sees owner-only controls; "admin" doesn't
         "site": {
             "public_url": public_url(cfg),
             "app_version": APP_VERSION,
@@ -145,7 +217,7 @@ def overview(_: OwnerDep, request: Request, session: SessionDep, cfg: SettingsDe
 
 
 @router.post("/backup")
-def backup_now(_: OwnerDep, cfg: SettingsDep):
+def backup_now(_: AccessDep, cfg: SettingsDep):
     """A consistent copy of the database in var/backups (safe while the app runs)."""
     folder = cfg.db_path.parent / "backups"
     folder.mkdir(parents=True, exist_ok=True)

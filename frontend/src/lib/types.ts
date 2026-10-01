@@ -162,6 +162,8 @@ export interface ProfileInfo {
 	mode: 'local' | 'hosted';
 	username: string | null;
 	delete_after: string | null;
+	/** Made admin by the owner (unlocks the admin console on the public site with a passcode). */
+	is_admin: boolean;
 }
 
 export interface CaptchaInfo {
@@ -558,6 +560,8 @@ export interface ArtifactsView {
 
 /** The owner's admin page (their own address only). People appear by username only. */
 export interface AdminOverview {
+	/** "owner" on the owner's own address (all controls); "admin" on the public site. */
+	access: 'owner' | 'admin';
 	site: {
 		public_url: string | null;
 		app_version: string;
@@ -574,6 +578,8 @@ export interface AdminOverview {
 		wishes: number;
 	};
 	people: {
+		id: string;
+		is_admin: boolean;
 		/** The username, or a neutral "Visitor ab12" tag until they choose one. */
 		name: string;
 		named: boolean;

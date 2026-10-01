@@ -37,7 +37,7 @@
 	);
 	// Admin only on the owner's own address (the server refuses everyone else too).
 	const admin = $derived<NavLink[]>(
-		session.meta?.mode === 'local' && !session.signedOut
+		(session.meta?.mode === 'local' && !session.signedOut) || session.profile?.is_admin
 			? [{ href: '/admin', label: 'Admin', icon: 'shield' }]
 			: []
 	);

@@ -80,6 +80,24 @@ export function adoptProfileKey(key: string): void {
 	storage()?.setItem(KEY_STORAGE, key);
 }
 
+// An admin's console session on the public site (after the passcode), for this tab only.
+const ADMIN_SESSION = 'pp.adminSession';
+export function adminSession(): string | null {
+	try {
+		return sessionStorage.getItem(ADMIN_SESSION);
+	} catch {
+		return null;
+	}
+}
+export function setAdminSession(token: string | null): void {
+	try {
+		if (token) sessionStorage.setItem(ADMIN_SESSION, token);
+		else sessionStorage.removeItem(ADMIN_SESSION);
+	} catch {
+		/* blocked storage: the passcode is asked again */
+	}
+}
+
 export function currentProfileKey(): string | null {
 	return memoryKey ?? storage()?.getItem(KEY_STORAGE) ?? null;
 }
@@ -113,7 +131,13 @@ async function profileHeaders(): Promise<Record<string, string>> {
 }
 
 async function request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
-	const headers = { ...(await profileHeaders()), ...(init.headers as Record<string, string>) };
+	const headers: Record<string, string> = {
+		...(await profileHeaders()),
+		...(init.headers as Record<string, string>)
+	};
+	const admin =
+		path.startsWith('/api/admin') || path.startsWith('/api/gamedata') ? adminSession() : null;
+	if (admin) headers['X-Admin-Session'] = admin;
 	let res: Response;
 	try {
 		res = await fetch(path, { ...init, headers });
@@ -192,6 +216,12 @@ export const api = {
 	makePhoneLink: () => request<{ key: string }>('/api/profile/phone-link', { method: 'POST' }),
 	removePhoneLink: () => request<void>('/api/profile/phone-link', { method: 'DELETE' }),
 	admin: () => request<AdminOverview>('/api/admin'),
+	adminUnlock: (passcode: string) =>
+		request<{ token: string | null }>('/api/admin/session', json('POST', { passcode })),
+	adminLock: () => request<void>('/api/admin/session', { method: 'DELETE' }),
+	grantAdmin: (id: string, passcode: string) =>
+		request<{ ok: true }>(`/api/admin/people/${id}/admin`, json('POST', { passcode })),
+	revokeAdmin: (id: string) => request<void>(`/api/admin/people/${id}/admin`, { method: 'DELETE' }),
 	adminBackup: () =>
 		request<{ file: string; bytes: number }>('/api/admin/backup', { method: 'POST' }),
 	exportUrl: (uid: string) => `/api/accounts/${uid}/export`,

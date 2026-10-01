@@ -40,6 +40,7 @@ LIMITS = (
     Limit("sync", "POST", re.compile(r"^/api/link/\d+/sync$"), 20, HOUR),
     Limit("lookup", "POST", re.compile(r"^/api/enka/"), 30, HOUR),
     Limit("feedback", "POST", re.compile(r"^/api/feedback$"), 10, HOUR),
+    Limit("admin_passcode", "POST", re.compile(r"^/api/admin/session$"), 10, HOUR),
     Limit("api", "*", re.compile(r"^/api/"), 900, 300),
 )
 # The browser helper posts here from its own page; it must be able to read every answer,

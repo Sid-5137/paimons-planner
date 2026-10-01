@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { api, ApiError } from '$lib/api';
+	import { adminSession, api, ApiError, setAdminSession } from '$lib/api';
 	import { timeAgo } from '$lib/format';
 	import { session } from '$lib/session.svelte';
 	import Icon, { type IconName } from '$lib/components/Icon.svelte';
@@ -29,20 +29,79 @@
 	let phoneKey = $state<string | null>(null);
 	let busy = $state<string | null>(null);
 
-	const owner = $derived(session.meta?.mode === 'local');
+	// Who may open the console: the owner's own address, or (on the public site) a profile the
+	// owner made admin, after entering its passcode.
+	const ownerAddress = $derived(session.meta?.mode === 'local');
+	const publicAdmin = $derived(session.meta?.mode === 'hosted' && !!session.profile?.is_admin);
+	let locked = $state(false);
+	let passcode = $state('');
+	let unlockError = $state<string | null>(null);
 
 	async function load() {
 		try {
 			data = await api.admin();
 			error = null;
 		} catch (e) {
+			if (e instanceof ApiError && e.status === 403 && !ownerAddress) {
+				setAdminSession(null); // expired or revoked: ask for the passcode again
+				locked = true;
+				data = null;
+				return;
+			}
 			error = e instanceof ApiError ? e.message : 'Could not load the admin console.';
 		}
 	}
 
 	$effect(() => {
-		if (owner) load();
+		if (ownerAddress) load();
+		else if (publicAdmin) {
+			if (adminSession()) load();
+			else locked = true;
+		}
 	});
+
+	async function unlock(e: Event) {
+		e.preventDefault();
+		unlockError = null;
+		try {
+			const { token } = await api.adminUnlock(passcode);
+			setAdminSession(token);
+			passcode = '';
+			locked = false;
+			await load();
+		} catch (err) {
+			unlockError = err instanceof ApiError ? err.message : 'Could not unlock.';
+		}
+	}
+
+	async function lock() {
+		await api.adminLock().catch(() => {});
+		setAdminSession(null);
+		data = null;
+		locked = true;
+	}
+
+	// The owner makes someone an admin (with a passcode) or removes it.
+	let granting = $state<string | null>(null);
+	let newPass = $state('');
+	let newPassAgain = $state('');
+	async function grant(id: string) {
+		if (newPass !== newPassAgain) {
+			message = "The two passcodes don't match.";
+			return;
+		}
+		await act('grant', async () => {
+			await api.grantAdmin(id, newPass);
+			granting = null;
+			newPass = newPassAgain = '';
+			return 'Done. On the public site, that person now sees Admin and unlocks it with this passcode.';
+		});
+	}
+	const revoke = (id: string) =>
+		act('grant', async () => {
+			await api.revokeAdmin(id);
+			return 'Admin removed. Any open admin session for them has ended.';
+		});
 
 	const siteHost = $derived(data?.site.public_url?.replace(/^https:\/\//, '') ?? null);
 	const phoneLink = $derived(
@@ -254,6 +313,9 @@
 				>
 					Open the site <Icon name="chevronRight" size={14} />
 				</a>
+				{#if !ownerAddress && data}
+					<button class="btn btn-ghost px-3 py-1.5 text-xs" onclick={lock}>Lock</button>
+				{/if}
 			</div>
 		</div>
 		<nav class="mx-auto mt-3 flex max-w-6xl gap-1 overflow-x-auto px-4 sm:px-6" aria-label="Admin">
@@ -277,11 +339,32 @@
 	</header>
 
 	<main class="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-6">
-		{#if session.loaded && !owner}
+		{#if session.loaded && !ownerAddress && !publicAdmin}
 			<div class="panel p-6 text-sm text-night-300">
-				The admin console only opens on the computer that runs the planner (for the cloud server,
-				double-click <b>admin.cmd</b>).
+				The admin console is only for the site's admins. (The owner opens it with <b>admin.cmd</b>,
+				or from their own profile once it's made admin.)
 			</div>
+		{:else if locked}
+			<form class="panel rise mx-auto mt-6 max-w-sm p-6" onsubmit={unlock}>
+				<span
+					class="grid h-11 w-11 place-items-center rounded-xl border border-[#8b7cf6]/40 bg-[#8b7cf6]/15 text-[#b9adff]"
+				>
+					<Icon name="shield" size={22} />
+				</span>
+				<h1 class="mt-4 text-lg">Unlock the admin console</h1>
+				<p class="mt-1 text-sm text-night-400">
+					Enter the admin passcode. It stays unlocked in this tab for 12 hours.
+				</p>
+				<input
+					class="input mt-4"
+					type="password"
+					autocomplete="current-password"
+					placeholder="Admin passcode"
+					bind:value={passcode}
+				/>
+				{#if unlockError}<p class="mt-2 text-xs text-lost">{unlockError}</p>{/if}
+				<button class="btn btn-gold mt-4 w-full" disabled={!passcode}>Unlock</button>
+			</form>
 		{:else if error}
 			<div class="panel p-6 text-lost">{error}</div>
 		{:else if !data}
@@ -441,6 +524,9 @@
 											{p.name}
 											{#if p.yours}<span class="chip ml-1 bg-gold-400/15 text-gold-300">You</span
 												>{/if}
+											{#if p.is_admin}<span class="chip ml-1 bg-[#8b7cf6]/15 text-[#b9adff]"
+													>Admin</span
+												>{/if}
 										</p>
 										<p class="text-xs text-night-400">joined {timeAgo(p.joined)}</p>
 									</div>
@@ -482,6 +568,53 @@
 										</p>
 									{/if}
 								</div>
+								{#if data.access === 'owner' && !p.yours}
+									<div class="border-t border-white/[0.06] pt-3">
+										{#if p.is_admin}
+											<button
+												class="btn btn-ghost w-full py-1.5 text-xs"
+												disabled={busy === 'grant'}
+												onclick={() => revoke(p.id)}>Remove admin</button
+											>
+										{:else if granting === p.id}
+											<form class="space-y-2" onsubmit={(e) => (e.preventDefault(), grant(p.id))}>
+												<input
+													class="input py-2 text-sm"
+													type="password"
+													autocomplete="new-password"
+													placeholder="Admin passcode (8+ characters)"
+													bind:value={newPass}
+												/>
+												<input
+													class="input py-2 text-sm"
+													type="password"
+													autocomplete="new-password"
+													placeholder="Same passcode again"
+													bind:value={newPassAgain}
+												/>
+												<div class="flex gap-2">
+													<button
+														class="btn btn-gold flex-1 py-1.5 text-xs"
+														disabled={newPass.length < 8 || busy === 'grant'}>Make admin</button
+													>
+													<button
+														type="button"
+														class="btn btn-ghost py-1.5 text-xs"
+														onclick={() => ((granting = null), (newPass = newPassAgain = ''))}
+														>Cancel</button
+													>
+												</div>
+											</form>
+										{:else}
+											<button
+												class="btn btn-ghost w-full py-1.5 text-xs"
+												onclick={() => ((granting = p.id), (newPass = newPassAgain = ''))}
+											>
+												<Icon name="shield" size={14} /> Make admin
+											</button>
+										{/if}
+									</div>
+								{/if}
 							</article>
 						{/each}
 					</section>
@@ -562,50 +695,54 @@
 						</button>
 					</div>
 
-					<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
-						<div class="flex items-center gap-2.5">
-							<Icon name="phone" size={18} class="text-[#b9adff]" />
-							<h2 class="text-base">Phone link to the admin's own data</h2>
-							{#if data.site.phone_link}<span class="chip ml-auto bg-guaranteed/10 text-guaranteed"
-									>On</span
-								>{/if}
-						</div>
-						{#if phoneLink}
-							<div class="flex items-center gap-2">
-								<code
-									class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
-									>{phoneLink}</code
-								>
-								<button
-									class="btn btn-ghost px-3"
-									onclick={() => copy(phoneLink)}
-									aria-label="Copy"
-								>
-									<Icon name={copied === phoneLink ? 'check' : 'copy'} size={16} />
-								</button>
+					{#if data.access === 'owner'}
+						<div class="panel flex flex-col gap-3 p-5 text-sm text-night-300">
+							<div class="flex items-center gap-2.5">
+								<Icon name="phone" size={18} class="text-[#b9adff]" />
+								<h2 class="text-base">Phone link to the admin's own data</h2>
+								{#if data.site.phone_link}<span
+										class="chip ml-auto bg-guaranteed/10 text-guaranteed">On</span
+									>{/if}
 							</div>
-							<p class="text-xs text-lost">
-								Like a password: anyone with it can see and change that data.
-							</p>
-						{:else}
-							<p>
-								Only needed for data kept in the admin profile itself (your PC's planner). On the
-								server, just use the public site like everyone else.
-							</p>
-						{/if}
-						<div class="flex flex-wrap gap-2">
-							{#if data.site.public_url && !phoneLink}
-								<button class="btn btn-ghost" disabled={busy === 'phone'} onclick={makePhoneLink}>
-									{data.site.phone_link ? 'Make a new link' : 'Make a phone link'}
-								</button>
+							{#if phoneLink}
+								<div class="flex items-center gap-2">
+									<code
+										class="min-w-0 flex-1 truncate rounded-lg bg-night-950/80 px-3 py-2 text-xs text-gold-200"
+										>{phoneLink}</code
+									>
+									<button
+										class="btn btn-ghost px-3"
+										onclick={() => copy(phoneLink)}
+										aria-label="Copy"
+									>
+										<Icon name={copied === phoneLink ? 'check' : 'copy'} size={16} />
+									</button>
+								</div>
+								<p class="text-xs text-lost">
+									Like a password: anyone with it can see and change that data.
+								</p>
+							{:else}
+								<p>
+									Only needed for data kept in the admin profile itself (your PC's planner). On the
+									server, just use the public site like everyone else.
+								</p>
 							{/if}
-							{#if data.site.phone_link}
-								<button class="btn btn-ghost" disabled={busy === 'phone'} onclick={removePhoneLink}
-									>Turn off</button
-								>
-							{/if}
+							<div class="flex flex-wrap gap-2">
+								{#if data.site.public_url && !phoneLink}
+									<button class="btn btn-ghost" disabled={busy === 'phone'} onclick={makePhoneLink}>
+										{data.site.phone_link ? 'Make a new link' : 'Make a phone link'}
+									</button>
+								{/if}
+								{#if data.site.phone_link}
+									<button
+										class="btn btn-ghost"
+										disabled={busy === 'phone'}
+										onclick={removePhoneLink}>Turn off</button
+									>
+								{/if}
+							</div>
 						</div>
-					</div>
+					{/if}
 
 					<div class="panel p-5 lg:col-span-2">
 						<div class="flex flex-wrap items-start justify-between gap-3">

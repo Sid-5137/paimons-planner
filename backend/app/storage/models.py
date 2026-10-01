@@ -22,6 +22,9 @@ class Profile(SQLModel, table=True):
     hoyo_device_id: str | None = None
     # The name the person picks when setting up (shown instead of in-game names).
     username: str | None = None
+    # An admin on the public site (only the owner can grant it), unlocked with this passcode.
+    is_admin: bool | None = None
+    admin_pass_hash: str | None = None
     # "Delete my account": everything goes for good after this time, unless it's cancelled.
     delete_after: datetime | None = None
 

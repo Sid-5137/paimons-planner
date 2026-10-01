@@ -165,3 +165,80 @@ def test_admin_tags_people_who_have_not_chosen_a_name(site, fake):
     public.post("/api/enka/700000011", headers=me)
     person = owner.get("/api/admin").json()["people"][0]
     assert person["name"].startswith("Visitor ") and person["named"] is False
+
+
+def test_owner_can_make_a_public_profile_an_admin_with_a_passcode(site):
+    owner, public = site
+    zoro = new_visitor(public)
+    public.put("/api/profile", json={"username": "zoro"}, headers=zoro)
+    public.post("/api/link/cookies", json={"cookies": COOKIES}, headers=zoro)
+    pid = owner.get("/api/admin").json()["people"][0]["id"]
+
+    # Only the owner's address can grant it, and the passcode must be long enough.
+    assert (
+        public.post(
+            f"/api/admin/people/{pid}/admin", json={"passcode": "x" * 12}, headers=zoro
+        ).status_code
+        == 403
+    )
+    assert (
+        owner.post(f"/api/admin/people/{pid}/admin", json={"passcode": "short"}).status_code == 422
+    )
+    assert owner.post(
+        f"/api/admin/people/{pid}/admin", json={"passcode": "a long passcode"}
+    ).json() == {"ok": True}
+    assert public.get("/api/profile", headers=zoro).json()["is_admin"] is True
+
+    # The profile key alone doesn't open the console; the passcode does.
+    assert public.get("/api/admin", headers=zoro).status_code == 403
+    wrong = public.post("/api/admin/session", json={"passcode": "nope"}, headers=zoro)
+    assert wrong.status_code == 403
+    token = public.post(
+        "/api/admin/session", json={"passcode": "a long passcode"}, headers=zoro
+    ).json()["token"]
+    both = {**zoro, "X-Admin-Session": token}
+    admin = public.get("/api/admin", headers=both)
+    assert admin.status_code == 200 and admin.json()["access"] == "admin"
+    assert public.post("/api/admin/backup", headers=both).status_code == 200
+
+    # The token is bound to zoro's key, and owner-only actions stay owner-only.
+    stranger = new_visitor(public)
+    assert (
+        public.get("/api/admin", headers={**stranger, "X-Admin-Session": token}).status_code == 403
+    )
+    assert public.post("/api/profile/phone-link", headers=both).status_code == 403
+    assert (
+        public.post(
+            f"/api/admin/people/{pid}/admin", json={"passcode": "y" * 12}, headers=both
+        ).status_code
+        == 403
+    )
+
+    # Revoking ends the session at once; locking ends it too.
+    assert owner.delete(f"/api/admin/people/{pid}/admin").status_code == 204
+    assert public.get("/api/admin", headers=both).status_code == 403
+    assert public.get("/api/profile", headers=zoro).json()["is_admin"] is False
+
+
+def test_non_admins_cannot_get_an_admin_session(site):
+    _, public = site
+    me = new_visitor(public)
+    r = public.post("/api/admin/session", json={"passcode": "anything at all"}, headers=me)
+    assert r.status_code == 403
+
+
+def test_admin_session_lock_and_expiry():
+    from app.services.admin_access import AdminSessions, check_passcode, hash_passcode
+
+    stored = hash_passcode("correct horse")
+    assert check_passcode("correct horse", stored) and not check_passcode("wrong", stored)
+    assert "correct horse" not in stored
+    now = [0.0]
+    sessions = AdminSessions(clock=lambda: now[0])
+    token = sessions.create("p1")
+    assert sessions.profile_for(token) == "p1"
+    now[0] += 12 * 3600 + 1
+    assert sessions.profile_for(token) is None
+    token = sessions.create("p1")
+    sessions.drop(token)
+    assert sessions.profile_for(token) is None
