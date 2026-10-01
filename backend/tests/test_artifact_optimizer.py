@@ -11,6 +11,7 @@ from app.recommend.artifacts import (
     optimize,
     piece_value,
     rate,
+    same_weights,
     verdict,
     weights,
 )
@@ -59,16 +60,25 @@ def _piece(rng: random.Random, i: int, location: str | None, slot: int | None = 
 
 def test_ratings_values_and_verdicts_match_the_old_ones():
     rng = random.Random(42)
-    profiles = [(f"C{i}", _profile(rng)) for i in range(8)]
-    for i in range(1500):
-        p = _piece(rng, i, None)
+    # Few distinct profiles, so some characters weigh substats alike (shared projections).
+    kinds = [_profile(rng) for _ in range(4)]
+    profiles = [(f"C{i}", rng.choice(kinds)) for i in range(10)]
+    shared_weights, projections = same_weights(profiles), {}
+    pieces = [_piece(rng, i, None) for i in range(1500)]  # kept alive, as in a request
+    for p in pieces:
         name, profile = rng.choice(profiles)
         w = weights(profile)
         assert rate(p, profile) == ref.rate(p, profile)
         assert piece_value(p, profile, w) == ref.piece_value(p, profile, w)
+        assert piece_value(p, profile, shared_weights[name], projections) == ref.piece_value(
+            p, profile, w
+        )
         some = profiles[: rng.randint(0, len(profiles))]
-        assert verdict(p, some) == ref.verdict(p, some)
-        assert verdict(p, some, {n: weights(pr) for n, pr in some}) == ref.verdict(p, some)
+        want = ref.verdict(p, some)
+        assert verdict(p, some) == want
+        assert verdict(p, some, {n: weights(pr) for n, pr in some}) == want
+        assert verdict(p, some, shared_weights, projections) == want
+    assert len({id(w) for w in shared_weights.values()}) <= len(kinds)
 
 
 def test_an_unknown_rarity_is_still_rejected():
@@ -91,7 +101,10 @@ def test_same_moves_as_the_old_optimizer(seed):
     rng = random.Random(seed)
     for _ in range(6):
         names = [f"C{i}" for i in range(rng.choice([1, 3, 6, 10]))]
-        characters = [(n, _profile(rng)) for n in names]
+        kinds = [_profile(rng) for _ in range(2)]  # some characters weigh stats alike
+        characters = [
+            (n, rng.choice(kinds) if rng.random() < 0.5 else _profile(rng)) for n in names
+        ]
         others = ["Outsider"]  # wears pieces but isn't being dressed
         pieces = []
         for who in [*names, *others]:

@@ -157,12 +157,37 @@ def _wrong_main(piece: Piece, profile: Profile) -> bool:
     )
 
 
-def piece_value(piece: Piece, profile: Profile, w: dict[str, float]) -> float:
+def same_weights(characters: list[tuple[str, Profile]]) -> dict[str, dict[str, float]]:
+    """Each character's `weights`; characters who weigh substats alike share one dict, so
+    `projections` keyed by it are shared too."""
+    shared: dict[tuple, dict[str, float]] = {}
+    out = {}
+    for name, profile in characters:
+        w = weights(profile)
+        out[name] = shared.setdefault(tuple(w.items()), w)
+    return out
+
+
+def _projected(piece: Piece, w: dict[str, float], projections: dict | None) -> float:
+    """rate(piece, …, w).projected, for a rarity rate() accepts. `projections` keeps the
+    answers by piece and weights object (both must stay alive while it's in use)."""
+    if projections is None:
+        return round(_project(piece, w)[2], 2)
+    key = (id(piece), id(w))
+    projected = projections.get(key)
+    if projected is None:
+        projected = projections[key] = round(_project(piece, w)[2], 2)
+    return projected
+
+
+def piece_value(
+    piece: Piece, profile: Profile, w: dict[str, float], projections: dict | None = None
+) -> float:
     """What a piece is worth to this wearer, in rolls (0 if the main stat is wrong)."""
     if _wrong_main(piece, profile):
         return 0.0
     if piece.rarity in ROLLS_AT_MAX:
-        projected = round(_project(piece, w)[2], 2)  # rate(...).projected; main stat wanted
+        projected = _projected(piece, w, projections)  # the main stat is wanted
     else:
         r = rate(piece, profile, w)  # an unusual rarity: rate() rejects it, as it always has
         if not r.main_ok:
@@ -204,13 +229,14 @@ def optimize(
     names = [n for n, _ in characters]
     prof = dict(characters)
     weight = {n: 1.0 / (1 + 0.15 * i) for i, n in enumerate(names)}
-    w = {n: weights(p) for n, p in characters}
+    w = same_weights(characters)
     cache: dict[tuple[str, str], float] = {}
+    projections: dict = {}
 
     def value(name: str, p: Piece) -> float:
         key = (name, p.id)
         if key not in cache:
-            cache[key] = piece_value(p, prof[name], w[name])
+            cache[key] = piece_value(p, prof[name], w[name], projections)
         return cache[key]
 
     def wants(name: str, p: Piece) -> bool:
@@ -300,16 +326,22 @@ def verdict(
     piece: Piece,
     candidates: list[tuple[str, Profile]],
     weights_by_name: dict[str, dict[str, float]] | None = None,
+    projections: dict | None = None,
 ) -> dict[str, Any]:
-    """Keep, level or fodder for a piece, and who it suits best. Pass each candidate's
-    `weights` when judging many pieces, so they're worked out once."""
-    best_name, best_rating = None, None
+    """Keep, level or fodder for a piece, and who it suits best. When judging many pieces,
+    pass each candidate's weights (`same_weights`) and one `projections` dict, so shared
+    work is done once; only the best candidate gets a full rating."""
+    best: tuple[str, Profile, dict[str, float] | None, float] | None = None
     for name, profile in candidates:
         if _wrong_main(piece, profile):
             continue  # its rating would have main_ok False
-        r = rate(piece, profile, weights_by_name.get(name) if weights_by_name else None)
-        if r.main_ok and (best_rating is None or r.projected > best_rating.projected):
-            best_name, best_rating = name, r
+        w = weights_by_name.get(name) if weights_by_name else None
+        if piece.rarity not in ROLLS_AT_MAX:
+            rate(piece, profile, w)  # rejects the unusual rarity, as it always has
+        projected = _projected(piece, w or weights(profile), projections)
+        if best is None or projected > best[3]:
+            best = (name, profile, w, projected)
+    best_name, best_rating = (best[0], rate(piece, best[1], best[2])) if best else (None, None)
     if best_rating is None:
         return {
             "verdict": "fodder",

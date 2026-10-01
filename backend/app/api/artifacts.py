@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
-from app.api.teams import kept
+from app.api.teams import _members, kept
 from app.recommend.artifacts import (
     SLOT_NAME,
     Piece,
@@ -17,13 +16,14 @@ from app.recommend.artifacts import (
     optimize,
     piece_value,
     rate,
+    same_weights,
     set_bonus,
     verdict,
     weights,
 )
 from app.recommend.build import STAT_LABEL, Profile
 from app.recommend.teams import best_teams
-from app.services.teams import enablers_map, roster_members
+from app.services.teams import enablers_map
 from app.sources.common import SourceError
 from app.sources.good import Inventory, parse_good
 from app.storage import repository as repo
@@ -132,8 +132,7 @@ def artifacts(account: AccountDep, session: SessionDep, catalog: CatalogDep, req
 
 def _artifacts(session, account, snapshot, catalog) -> dict[str, Any]:
     good = repo.get_roster(session, account.id, source="good")
-    roster = json.loads(snapshot.data)
-    members, checks = roster_members(catalog, roster, account.adventure_rank)
+    members, roster, checks = _members(snapshot, account, catalog)
     element = {c["name"]: c["element"] for c in roster}
     profiles = {name: catalog.profile_for(name, el) for name, el in element.items()}
     icons = {m.name: m.icon for m in members}
@@ -209,11 +208,11 @@ def _artifacts(session, account, snapshot, catalog) -> dict[str, Any]:
     judged: list[tuple[Piece, dict[str, Any]]] = []
     if inv is not None:
         candidates = [(n, profiles[n]) for n in order]
-        candidate_weights = {n: weights(p) for n, p in candidates}
+        candidate_weights, projections = same_weights(candidates), {}
         for p in sorted(
             (p for p in inv.artifacts if not p.location), key=lambda p: (-p.rarity, -p.level)
         ):
-            judged.append((p, verdict(p, candidates, candidate_weights)))
+            judged.append((p, verdict(p, candidates, candidate_weights, projections)))
     counts = {k: sum(1 for _, v in judged if v["verdict"] == k) for k in VERDICT_ORDER}
     judged.sort(key=lambda pv: (VERDICT_ORDER[pv[1]["verdict"]], -pv[0].rarity))
     spare = [

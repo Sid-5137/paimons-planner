@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import replace
 from threading import Lock
@@ -111,10 +112,29 @@ def _snapshot(session, account):
     return snapshot
 
 
+MEMBERS_KEPT = 16  # roster snapshots whose members stay worked out, per catalog
+
+
 def _members(snapshot, account, catalog: Catalog):
-    roster = json.loads(snapshot.data)
-    members, checks = roster_members(catalog, roster, account.adventure_rank)
-    return members, roster, checks
+    """(team members, roster, build checks) for a roster snapshot. Kept on the catalog (so
+    a game-data update starts afresh) until a sync saves a new snapshot or the Adventure
+    Rank changes; each caller gets its own lists, and only reads what's in them."""
+    key = (snapshot.account_id, snapshot.source, str(snapshot.fetched_at), account.adventure_rank)
+    kept: OrderedDict = catalog._memo.setdefault("members", OrderedDict())
+    with _REMEMBER_LOCK:
+        hit = kept.get(key)
+        if hit is not None:
+            kept.move_to_end(key)
+    if hit is None:
+        roster = json.loads(snapshot.data)
+        members, checks = roster_members(catalog, roster, account.adventure_rank)
+        hit = (members, roster, checks)
+        with _REMEMBER_LOCK:
+            kept[key] = hit
+            while len(kept) > MEMBERS_KEPT:
+                kept.popitem(last=False)
+    members, roster, checks = hit
+    return list(members), list(roster), dict(checks)
 
 
 def _load(session, account, catalog: Catalog):
