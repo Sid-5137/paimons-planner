@@ -29,6 +29,8 @@ Ifa:
 Vesna:
   - {kind: needs_elements, elements: [Cryo], at_least: 1,
      reason: "Vesna turns Cryo Swirl into Stellar Swirl, so she wants a Cryo teammate."}
+  - {kind: needs_elements, elements: [Cryo, Anemo], at_least: 2,
+     reason: "Vesna gains ATK for every Cryo or Anemo teammate (Truth Prevails)."}
 
 Furina:
   - {kind: needs_healer,

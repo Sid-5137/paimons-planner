@@ -2,6 +2,9 @@
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import PlayedTeams from '$lib/components/PlayedTeams.svelte';
+	import RateTeam from '$lib/components/RateTeam.svelte';
+	import ReactionTeams from '$lib/components/ReactionTeams.svelte';
 	import TeamBuilder from '$lib/components/TeamBuilder.svelte';
 	import TeamCard from '$lib/components/TeamCard.svelte';
 	import type { Addition, CatalogCharacter, TeamsResponse, WhatIf } from '$lib/types';
@@ -81,7 +84,9 @@
 		{#each [0, 1, 2, 3] as i (i)}<div class="panel h-56 animate-pulse"></div>{/each}
 	</div>
 {:else}
-	<section class="mt-6">
+	<PlayedTeams {uid} />
+
+	<section class="mt-8">
 		<h2 class="text-xl">Your best teams</h2>
 		<p class="text-sm text-night-400">Right now, as your characters are built today.</p>
 		{#if data.teams.length}
@@ -94,6 +99,8 @@
 			<p class="mt-2 text-night-300">Level at least four characters to 20+ to get team ideas.</p>
 		{/if}
 	</section>
+
+	<ReactionTeams teams={data.by_reaction ?? []} />
 
 	{#if data.potential.teams.length}
 		{@const pot = data.potential}
@@ -135,6 +142,7 @@
 	{/if}
 
 	{#if data.roster.length}<TeamBuilder {uid} roster={data.roster} />{/if}
+	{#if catalog.length}<RateTeam {uid} {catalog} owned={data.roster.map((r) => r.name)} />{/if}
 
 	{#if data.current_banner.length}
 		<section class="mt-8">

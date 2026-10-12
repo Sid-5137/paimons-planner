@@ -272,6 +272,11 @@ def linked_client(client, monkeypatch):
 
     monkeypatch.setattr(hoyolab, "fetch_status", status)
     monkeypatch.setattr(hoyolab, "fetch_progress", progress)
+
+    async def played(cookies, uid):
+        return {"fetched_at": "2026-09-30T00:00:00Z", "abyss": None, "theater": None}
+
+    monkeypatch.setattr(hoyolab, "fetch_played_teams", played)
     monkeypatch.setattr(hoyolab, "fetch_currency_log", no_log)  # tests never touch the network
     return client
 

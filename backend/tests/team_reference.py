@@ -1,6 +1,7 @@
 """The team search and Abyss/Theater planners exactly as they were before the speed-up
 (commit 08ddb4f), kept as a reference: tests check that the fast versions in app/recommend
-return the very same results. Scoring tables are imported, so the rules stay shared.
+return the very same results. Scoring tables are imported, so the rules stay shared; the
+reaction rules (2026-10, Lunar/Stellar weights) are re-written here plainly to match.
 """
 
 from __future__ import annotations
@@ -11,11 +12,16 @@ from typing import Any
 
 from app.recommend.endgame import AbyssPlan, Focus, HalfPlan, fit
 from app.recommend.teams import (
-    REACTIONS,
+    BASE_REACTIONS,
+    CONTRIBUTORS_BONUS,
+    OFF_CARRY,
+    POINTS_PER_WEIGHT,
     RESONANCE,
     RESONANCE_POINTS,
     RULE_BONUS,
-    SPECIAL_REACTION_ELEMENTS,
+    SECOND_SHARE,
+    SPECIAL_OFF_CARRY,
+    SPECIAL_REACTIONS,
     SWIRLABLE,
     UNDERBUILT,
     Member,
@@ -62,23 +68,54 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
         cons.append("No healer or shield.")
 
     label = "Mono " + elements[0] if len(present) == 1 else "Mixed"
-    found = sorted(
-        {
-            REACTIONS[frozenset(p)]
-            for p in combinations(sorted(present), 2)
-            if frozenset(p) in REACTIONS
-        },
-        key=lambda r: -r[1],
-    )
-    if found:
-        score += found[0][1] + (found[1][1] / 3 if len(found) > 1 else 0)
-        label = found[0][0]
-        pros.append(f"{found[0][0]} reactions.")
-    swirl_targets = sorted((present - {"Anemo"}) & SWIRLABLE)
-    if "Anemo" in present and swirl_targets:
-        score += 4
-        pros.append(f"Swirl spreads {', '.join(swirl_targets)}.")
-    if not found and not ("Anemo" in present and swirl_targets):
+    active: dict[str, list[str]] = {}
+    for m in members:
+        for reaction in m.team.get("enables", []):
+            if reaction in SPECIAL_REACTIONS and SPECIAL_REACTIONS[reaction].elements <= present:
+                active.setdefault(reaction, []).append(m.name)
+    replaced = set()
+    for reaction in active:
+        replaced |= SPECIAL_REACTIONS[reaction].replaces
+    stellar_swirl = "Stellar-Swirl" in active
+    options = []  # (value, reaction, feeds the carry)
+    for reaction in active:
+        r = SPECIAL_REACTIONS[reaction]
+        team = carry.team
+        feeds = carry.element in r.elements or any(
+            reaction in team.get(k, [])
+            for k in ("enables", "wants_reactions", "works_with_reactions")
+        )
+        value = r.weight * (1.0 if feeds else SPECIAL_OFF_CARRY)
+        if r.contributors and sum(1 for e in elements if e in r.elements) >= 3:
+            value += CONTRIBUTORS_BONUS
+        options.append((value, r, feeds))
+    for r in BASE_REACTIONS:
+        if not r.elements <= present or r.name in replaced:
+            continue
+        if r.name in ("Swirl", "Crystallize") and not present & SWIRLABLE:
+            continue
+        if r.name == "Swirl" and stellar_swirl and not present & SWIRLABLE - {"Cryo"}:
+            continue
+        feeds = not r.carry or carry.element in r.carry
+        options.append((r.weight * (1.0 if feeds else OFF_CARRY), r, feeds))
+    options.sort(key=lambda o: (o[1].name == "Swirl", -o[0]))
+    if options:
+        top = options[0][0] + (SECOND_SHARE * options[1][0] if len(options) > 1 else 0)
+        score += POINTS_PER_WEIGHT * top
+        label = options[0][1].shown
+        for _, r, _ in options[:2]:
+            if r.converter:
+                pros.append(f"{r.shown} is on ({' and '.join(active[r.name])}).")
+            elif r.name == "Swirl":
+                spread = sorted(present & SWIRLABLE - ({"Cryo"} if stellar_swirl else set()))
+                pros.append(f"Swirl spreads {', '.join(spread)}.")
+            else:
+                pros.append(f"{r.shown} reactions.")
+        if not options[0][2]:
+            cons.append(
+                f"{carry.name} (the main damage dealer) doesn't take part in {options[0][1].shown}."
+            )
+    else:
         score -= 4
         cons.append("Few elemental reactions.")
 
@@ -87,25 +124,17 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
             score += RESONANCE_POINTS[element]
             pros.append(f"{element} resonance: {RESONANCE[element]}.")
 
-    active: dict[str, list[str]] = {}
-    for m in members:
-        for reaction in m.team.get("enables", []):
-            if SPECIAL_REACTION_ELEMENTS.get(reaction, frozenset()) <= present:
-                active.setdefault(reaction, []).append(m.name)
-    for reaction, names in active.items():
-        score += 6
-        label = reaction
-        pros.append(f"{reaction} is on ({' and '.join(names)}).")
     for m in members:
         for reaction in m.team.get("wants_reactions", []):
             if reaction in active:
                 score += 5
             else:
-                need = SPECIAL_REACTION_ELEMENTS.get(reaction, frozenset())
+                special = SPECIAL_REACTIONS.get(reaction)
+                need = special.elements if special else frozenset()
                 who = ", ".join(n for n in enablers.get(reaction, []) if n != m.name)[:80]
                 score -= 8
                 cons.append(
-                    f"{m.name} needs {reaction}: add "
+                    f"{m.name} needs {special.shown if special else reaction}: add "
                     f"{who or 'an enabler'} and {' + '.join(sorted(need))}."
                 )
         for reaction in m.team.get("works_with_reactions", []):

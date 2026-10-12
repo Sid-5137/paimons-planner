@@ -14,6 +14,8 @@ import type {
 	TeamsResponse,
 	WhatIf,
 	LiveStatus,
+	PlayedTeams,
+	RatedTeam,
 	AccountMap,
 	MapCatalog,
 	MapSpots,
@@ -253,6 +255,11 @@ export const api = {
 	characters: (uid: string) => request<Roster>(`/api/accounts/${uid}/characters`),
 	status: (uid: string) => request<LiveStatus>(`/api/accounts/${uid}/status`),
 	teams: (uid: string) => request<TeamsResponse>(`/api/accounts/${uid}/teams`),
+	playedTeams: (uid: string) => request<PlayedTeams>(`/api/accounts/${uid}/teams/played`),
+	rateTeam: (uid: string, names: string[]) =>
+		request<RatedTeam>(
+			`/api/accounts/${uid}/teams/rate?${names.map((n) => `names=${encodeURIComponent(n)}`).join('&')}`
+		),
 	whatIf: (uid: string, names: string[]) =>
 		request<WhatIf>(
 			`/api/accounts/${uid}/teams/whatif?${names.map((n) => `names=${encodeURIComponent(n)}`).join('&')}`

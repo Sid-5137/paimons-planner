@@ -141,6 +141,9 @@ class Catalog:
     profiles: dict[str, Profile] = field(default_factory=dict)
     party_rules: dict[str, list] = field(default_factory=dict)
     support_value: dict[str, int] = field(default_factory=dict)
+    # The Traveler isn't in the generated game data, and their kit depends on the element
+    # they use: element → kit facts, hand-written in data/traveler.yaml.
+    traveler: dict[str, dict] = field(default_factory=dict)
     endgame: dict = field(default_factory=dict)  # Abyss / Theater / Onslaught schedules
     endgame_rules: dict = field(default_factory=dict)  # hand-maintained (Theater difficulties)
     farming: dict = field(default_factory=dict)  # domain series: region and weekdays
@@ -153,6 +156,13 @@ class Catalog:
     # Results worked out from this game data (they go when the catalog is replaced).
     _memo: dict = field(default_factory=dict, repr=False, compare=False)
 
+    def kit_for(self, name: str, element: str | None = None) -> dict | None:
+        """A character's kit facts (the Traveler's for the element they use now)."""
+        if name == "Traveler":
+            return self.traveler.get(element or "")
+        item = self.items.get(name)
+        return item.kit if item else None
+
     def profile_for(self, name: str, element: str) -> Profile:
         """Our curated profile if we have one, else one derived from game-data facts (with
         artifact sets picked from the sets' bonus text)."""
@@ -161,10 +171,10 @@ class Catalog:
         if cached is not None:
             return cached
         item = self.items.get(name)
-        base = self.profiles.get(name) or derive_profile(item.kit if item else None)
+        base = self.profiles.get(name) or derive_profile(self.kit_for(name, element))
         profile = base.resolved(element)
         if not profile.sets and self.artifact_sets:
-            kit = (item.kit if item else None) or {}
+            kit = self.kit_for(name, element) or {}
             wearer = Wearer(
                 element=element,
                 scaling=profile.scaling,
@@ -241,6 +251,7 @@ class Catalog:
         }
         rules = _read_yaml(data_dir / "party_rules.yaml") or {}
         support = rules.pop("support_value", {}) or {}
+        traveler = (_read_yaml(data_dir / "traveler.yaml") or {}).get("elements") or {}
         return cls(
             standard=standard,
             banners=banners,
@@ -248,6 +259,7 @@ class Catalog:
             profiles=profiles,
             party_rules=rules,
             support_value=support,
+            traveler=traveler,
             endgame=_read_yaml(gen_dir / "endgame.yaml") or {},
             endgame_rules=_read_yaml(data_dir / "endgame_rules.yaml") or {},
             farming=_read_yaml(gen_dir / "farming.yaml") or {},

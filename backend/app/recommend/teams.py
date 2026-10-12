@@ -26,25 +26,98 @@ from math import comb
 from threading import Lock
 from typing import Any
 
-REACTIONS: dict[frozenset[str], tuple[str, int]] = {
-    frozenset({"Pyro", "Hydro"}): ("Vaporize", 10),
-    frozenset({"Pyro", "Cryo"}): ("Melt", 9),
-    frozenset({"Hydro", "Cryo"}): ("Freeze", 8),
-    frozenset({"Electro", "Dendro"}): ("Aggravate", 8),
-    frozenset({"Hydro", "Dendro"}): ("Bloom", 7),
-    frozenset({"Electro", "Hydro"}): ("Electro-Charged", 6),
-    frozenset({"Pyro", "Electro"}): ("Overloaded", 5),
-    frozenset({"Cryo", "Electro"}): ("Superconduct", 3),
-    frozenset({"Pyro", "Dendro"}): ("Burning", 3),
+SWIRLABLE = frozenset({"Pyro", "Hydro", "Electro", "Cryo"})  # also what Geo crystallizes
+
+
+@dataclass(frozen=True)
+class Reaction:
+    """A reaction the engine weighs. Weights (0-10) are ours, from the damage maths in
+    docs/research/reactions.md (damage per trigger, whether it can crit, trigger limits,
+    the buffs built around it), not copied from any tier list."""
+
+    name: str
+    elements: frozenset[str]
+    weight: float
+    carry: frozenset[str] = frozenset()  # full value only if the main damage dealer is one
+    converter: bool = False  # needs a teammate whose kit turns it on (Lunar, Stellar)
+    replaces: frozenset[str] = frozenset()  # base reactions it takes the place of
+    contributors: bool = False  # several characters' hits add up (top 1, then ½, then 1/12)
+    title: str = ""
+
+    @property
+    def shown(self) -> str:
+        return self.title or self.name
+
+
+def _reaction(name, elements, weight, carry=(), replaces=(), **kw) -> Reaction:
+    return Reaction(
+        name, frozenset(elements), weight, frozenset(carry), replaces=frozenset(replaces), **kw
+    )
+
+
+# Best first, so ties keep this order. Swirl and Crystallize also need a Pyro, Hydro,
+# Electro or Cryo teammate. Amplifying and additive reactions multiply the trigger's own
+# hit, so they're worth less when the main damage dealer isn't the one triggering them.
+BASE_REACTIONS = (
+    _reaction("Vaporize", ("Pyro", "Hydro"), 7, carry=("Pyro", "Hydro")),
+    _reaction("Melt", ("Pyro", "Cryo"), 7, carry=("Pyro", "Cryo")),
+    _reaction("Hyperbloom", ("Dendro", "Hydro", "Electro"), 7),
+    _reaction("Spread", ("Dendro", "Electro"), 6.5, carry=("Dendro",)),
+    _reaction("Aggravate", ("Dendro", "Electro"), 6, carry=("Electro",)),
+    _reaction("Freeze", ("Hydro", "Cryo"), 5, carry=("Cryo", "Hydro")),
+    _reaction("Bloom", ("Hydro", "Dendro"), 5),
+    _reaction("Swirl", ("Anemo",), 5),
+    _reaction("Overloaded", ("Pyro", "Electro"), 4.5),
+    _reaction("Electro-Charged", ("Electro", "Hydro"), 4),
+    _reaction("Burgeon", ("Dendro", "Hydro", "Pyro"), 4),
+    _reaction("Superconduct", ("Cryo", "Electro"), 3),
+    _reaction("Burning", ("Pyro", "Dendro"), 3),
+    _reaction("Crystallize", ("Geo",), 2),
+)
+# Turned on by a converter in the party (kit facts: items.yaml → kit.team.enables). They
+# can crit, ignore DEF and have whole artifact sets and constellations built on them.
+SPECIAL_REACTIONS = {
+    r.name: r
+    for r in (
+        _reaction(
+            "Lunar-Charged",
+            ("Electro", "Hydro"),
+            9,
+            converter=True,
+            replaces=("Electro-Charged",),
+            contributors=True,
+        ),
+        _reaction(
+            "Stellar-Conduct",
+            ("Cryo", "Electro"),
+            8,
+            converter=True,
+            replaces=("Superconduct",),
+        ),
+        _reaction(
+            "Stellar-Swirl",
+            ("Anemo", "Cryo"),
+            7.5,
+            converter=True,
+            contributors=True,
+            title="Stellar Swirl",
+        ),
+        _reaction(
+            "Lunar-Bloom",
+            ("Hydro", "Dendro"),
+            7,
+            converter=True,
+            replaces=("Bloom", "Hyperbloom", "Burgeon"),
+        ),
+        _reaction("Lunar-Crystallize", ("Geo", "Hydro"), 7, converter=True),
+    )
 }
-SWIRLABLE = frozenset({"Pyro", "Hydro", "Electro", "Cryo"})
-SPECIAL_REACTION_ELEMENTS = {
-    "Lunar-Charged": frozenset({"Electro", "Hydro"}),
-    "Lunar-Bloom": frozenset({"Dendro", "Hydro"}),
-    "Lunar-Crystallize": frozenset({"Geo", "Hydro"}),
-    "Stellar-Swirl": frozenset({"Anemo", "Cryo"}),
-    "Stellar-Conduct": frozenset({"Cryo", "Electro"}),
-}
+SPECIAL_REACTION_ELEMENTS = {name: r.elements for name, r in SPECIAL_REACTIONS.items()}
+POINTS_PER_WEIGHT = 1.6  # weight 10 ≈ 16 of a team's 100 points
+SECOND_SHARE = 0.25  # a second reaction adds a quarter of its worth
+OFF_CARRY = 0.65  # an amplifying/additive reaction the main damage dealer doesn't trigger
+SPECIAL_OFF_CARRY = 0.8  # a Lunar/Stellar reaction that doesn't feed the main damage dealer
+CONTRIBUTORS_BONUS = 0.5  # 3+ characters adding to a reaction whose hits combine
 RESONANCE = {
     "Pyro": "more ATK",
     "Hydro": "more HP",
@@ -148,11 +221,11 @@ class _Facts:
         self.rules = m.rules
         # For the search's upper bound (see _ceiling): this member's power as one of the
         # "others" (24 / 3 per point), plus the most its own kit and rules could ever add:
-        # each special reaction it turns on (+6), wants (+5) or works with (+2), Ascendant
-        # Gleam (5 + 2 per extra Gleam ≤ 5 each), Nightsoul (3 + n for n ≥ 2 ≤ 2.5 each),
-        # Hexerei (+4) and every rule's bonus.
+        # each special reaction it turns on (its full points), wants (+5) or works with
+        # (+2), Ascendant Gleam (5 + 2 per extra Gleam ≤ 5 each), Nightsoul (3 + n for n ≥ 2
+        # ≤ 2.5 each), Hexerei (+4) and every rule's bonus.
         self.most = 8 * max(0.0, m.power) + (
-            6 * len(self.enables)
+            sum(_special_most(r) for r in self.enables)
             + 5 * len(self.wants)
             + 2 * len(self.works)
             + 5 * self.gleam
@@ -163,20 +236,128 @@ class _Facts:
         self.boost_most = max(0.0, self.boost)
 
 
+def _special_most(name: str) -> float:
+    r = SPECIAL_REACTIONS.get(name)
+    return POINTS_PER_WEIGHT * (r.weight + CONTRIBUTORS_BONUS * r.contributors) if r else 0.0
+
+
 @lru_cache(maxsize=256)
-def _reactions(present: frozenset[str]):
-    """(reactions found best first, their points, elements an Anemo member can swirl)."""
-    found = sorted(
-        {
-            REACTIONS[frozenset(p)]
-            for p in combinations(sorted(present), 2)
-            if frozenset(p) in REACTIONS
-        },
-        key=lambda r: -r[1],
+def _base_reactions(present: frozenset[str]) -> tuple[Reaction, ...]:
+    """The reactions these elements make on their own, best first."""
+    return tuple(
+        r
+        for r in BASE_REACTIONS
+        if r.elements <= present and (r.name not in ("Swirl", "Crystallize") or present & SWIRLABLE)
     )
-    points = found[0][1] + (found[1][1] / 3 if len(found) > 1 else 0) if found else None
-    swirl = sorted((present - {"Anemo"}) & SWIRLABLE) if "Anemo" in present else []
-    return found, points, swirl
+
+
+def _carry(fs: tuple[_Facts, ...]) -> tuple[_Facts, bool]:
+    """The main damage dealer (the strongest carrier, else the strongest member), and
+    whether the team has a carrier at all."""
+    carry = None
+    for f in fs:
+        if f.carrier and (carry is None or f.power > carry.power):
+            carry = f
+    if carry is not None:
+        return carry, True
+    for f in fs:
+        if carry is None or f.power > carry.power:
+            carry = f
+    return carry, False
+
+
+def _elements(fs: tuple[_Facts, ...]):
+    """(element counts, elements present, special reactions on → who turns them on)."""
+    counts: dict[str, int] = {}
+    for f in fs:
+        counts[f.element] = counts.get(f.element, 0) + 1
+    present = frozenset(counts)
+    active: dict[str, list[str]] = {}
+    for f in fs:
+        for name in f.enables:
+            r = SPECIAL_REACTIONS.get(name)
+            if r is not None and r.elements <= present:
+                active.setdefault(name, []).append(f.name)
+    return counts, present, active
+
+
+def _reaction_values(
+    present: frozenset[str],
+    counts: dict[str, int],
+    carry: _Facts,
+    active: dict[str, list[str]],
+) -> list[tuple[float, Reaction, bool]]:
+    """Every reaction the team makes as (worth, reaction, feeds the main damage dealer),
+    the team's headline reaction first."""
+    replaced: set[str] = set()
+    for name in active:
+        replaced |= SPECIAL_REACTIONS[name].replaces
+    others_swirl = present & SWIRLABLE - {"Cryo"}
+    stellar_swirl = "Stellar-Swirl" in active
+    values: list[tuple[float, Reaction, bool]] = []
+    for name in active:
+        r = SPECIAL_REACTIONS[name]
+        feeds = (
+            carry.element in r.elements
+            or name in carry.enables
+            or name in carry.wants
+            or name in carry.works
+        )
+        w = r.weight * (1.0 if feeds else SPECIAL_OFF_CARRY)
+        if r.contributors and sum(counts.get(e, 0) for e in r.elements) >= 3:
+            w += CONTRIBUTORS_BONUS
+        values.append((w, r, feeds))
+    for r in _base_reactions(present):
+        if r.name in replaced or (r.name == "Swirl" and stellar_swirl and not others_swirl):
+            continue
+        feeds = not r.carry or carry.element in r.carry
+        values.append((r.weight * (1.0 if feeds else OFF_CARRY), r, feeds))
+    # Swirl's worth is support (spreading, shred): never a team's headline reaction when
+    # there's another one. Stable sort: equal values keep their order.
+    values.sort(key=lambda v: (v[1].name == "Swirl", -v[0]))
+    return values
+
+
+def main_reaction(fs: tuple[_Facts, ...]) -> str | None:
+    """The team's headline reaction as shown (its label when it has one), cheaply."""
+    counts, present, active = _elements(fs)
+    values = _reaction_values(present, counts, _carry(fs)[0], active)
+    return values[0][1].shown if values else None
+
+
+def _reaction_points(
+    fs: tuple[_Facts, ...],
+    present: frozenset[str],
+    counts: dict[str, int],
+    carry: _Facts,
+    active: dict[str, list[str]],
+    notes: _Notes | None,
+) -> float:
+    """The team's reactions: the best one in full and a quarter of the next, each scaled by
+    whether it feeds the main damage dealer."""
+    values = _reaction_values(present, counts, carry, active)
+    stellar_swirl = "Stellar-Swirl" in active
+    if not values:
+        if notes is not None:
+            notes.cons.append("Few elemental reactions.")
+        return -4
+    points = values[0][0] + (SECOND_SHARE * values[1][0] if len(values) > 1 else 0)
+    if notes is not None:
+        notes.label = values[0][1].shown
+        for _, r, _ in values[:2]:
+            if r.converter:
+                notes.pros.append(f"{r.shown} is on ({' and '.join(active[r.name])}).")
+            elif r.name == "Swirl":
+                targets = sorted(present & SWIRLABLE - ({"Cryo"} if stellar_swirl else set()))
+                notes.pros.append(f"Swirl spreads {', '.join(targets)}.")
+            else:
+                notes.pros.append(f"{r.shown} reactions.")
+        _, best, feeds = values[0]
+        if not feeds:
+            notes.cons.append(
+                f"{carry.name} (the main damage dealer) doesn't take part in {best.shown}."
+            )
+    return POINTS_PER_WEIGHT * points
 
 
 class _Notes:
@@ -226,15 +407,7 @@ def _score(
     cons = notes.cons if notes is not None else None
 
     # Strength: every member's investment counts; the main damage dealer counts most.
-    carry = None
-    for f in fs:
-        if f.carrier and (carry is None or f.power > carry.power):
-            carry = f
-    has_carrier = carry is not None
-    if carry is None:
-        for f in fs:
-            if carry is None or f.power > carry.power:
-                carry = f
+    carry, has_carrier = _carry(fs)
     score = 34 * carry.power * (1.0 if has_carrier else 0.6)
     others = [f for f in fs if f is not carry]
     score += 24 * sum([f.power for f in others]) / len(others)
@@ -269,26 +442,11 @@ def _score(
         if cons is not None:
             cons.append("No healer or shield.")
 
-    counts: dict[str, int] = {}
-    for f in fs:
-        counts[f.element] = counts.get(f.element, 0) + 1
-    present = frozenset(counts)
+    # Reactions, including special ones a teammate turns on (Lunar, Stellar).
+    counts, present, active = _elements(fs)
     if notes is not None:
         notes.label = "Mono " + fs[0].element if len(present) == 1 else "Mixed"
-    found, points, swirl_targets = _reactions(present)
-    if found:
-        score += points
-        if notes is not None:
-            notes.label = found[0][0]
-            pros.append(f"{found[0][0]} reactions.")
-    if swirl_targets:
-        score += 4
-        if pros is not None:
-            pros.append(f"Swirl spreads {', '.join(swirl_targets)}.")
-    if not found and not swirl_targets:
-        score -= 4
-        if cons is not None:
-            cons.append("Few elemental reactions.")
+    score += _reaction_points(fs, present, counts, carry, active, notes)
 
     for element, n in counts.items():
         if n >= 2 and element in RESONANCE:
@@ -296,17 +454,6 @@ def _score(
             if pros is not None:
                 pros.append(f"{element} resonance: {RESONANCE[element]}.")
 
-    # Special reactions a teammate turns on (Lunar in Nod-Krai, Stellar in Snezhnaya).
-    active: dict[str, list[str]] = {}
-    for f in fs:
-        for reaction in f.enables:
-            if SPECIAL_REACTION_ELEMENTS.get(reaction, frozenset()) <= present:
-                active.setdefault(reaction, []).append(f.name)
-    for reaction, names in active.items():
-        score += 6
-        if notes is not None:
-            notes.label = reaction
-            pros.append(f"{reaction} is on ({' and '.join(names)}).")
     for f in fs:
         for reaction in f.wants:
             if reaction in active:
@@ -314,10 +461,12 @@ def _score(
             else:
                 score -= 8
                 if cons is not None:
-                    need = SPECIAL_REACTION_ELEMENTS.get(reaction, frozenset())
+                    special = SPECIAL_REACTIONS.get(reaction)
+                    need = special.elements if special else frozenset()
+                    shown = special.shown if special else reaction
                     who = ", ".join(n for n in enablers.get(reaction, []) if n != f.name)[:80]
                     cons.append(
-                        f"{f.name} needs {reaction}: add "
+                        f"{f.name} needs {shown}: add "
                         f"{who or 'an enabler'} and {' + '.join(sorted(need))}."
                     )
         for reaction in f.works:
@@ -442,8 +591,15 @@ def _elements_most(elements: tuple[str, ...], left: int) -> float:
     counts: dict[str, int] = {}
     for e in elements:
         counts[e] = counts.get(e, 0) + 1
-    found, points, swirl = _reactions(frozenset(counts))
-    value = (points or 0) + (4 if swirl else 0) - (4 if not found and not swirl else 0)
+    # Every reaction at full value (a special one's worth is in its converter's `most`; a
+    # special reaction always has a base one of the same elements, so no penalty case hides).
+    weights = [r.weight for r in _base_reactions(frozenset(counts))]
+    if weights:
+        value = POINTS_PER_WEIGHT * (
+            weights[0] + SECOND_SHARE * weights[1] if len(weights) > 1 else weights[0]
+        )
+    else:
+        value = -4
     return value + sum(RESONANCE_POINTS[e] for e, n in counts.items() if n >= 2 and e in RESONANCE)
 
 
@@ -751,3 +907,75 @@ def what_if(
     delta = after.score - (base.score if base else 0)
     replaced = [n for n in (base.members if base else ()) if n not in after.members]
     return {"before": base, "after": after, "delta": delta, "replaced": replaced}
+
+
+def best_swaps(
+    team: tuple[Member, ...],
+    pool: list[Member],
+    enablers: dict[str, list[str]],
+    exclude: frozenset[str] | set[str] = frozenset(),
+    k: int = 3,
+) -> list[dict[str, Any]]:
+    """The one-character swaps that raise a team's score most, best first: every slot tried
+    with every built character in `pool` (except the team and `exclude`, e.g. the other
+    Abyss half). At most one suggestion per character swapped out."""
+    known: dict[int, _Facts] = {}
+    base = _score(tuple(_facts(team, known)))
+    inside = {m.name for m in team}
+    options = [m for m in pool if m.power > 0 and m.name not in inside and m.name not in exclude]
+    best: dict[int, tuple[int, Member]] = {}
+    for i in range(len(team)):
+        rest = team[:i] + team[i + 1 :]
+        for m in options:
+            s = _score(tuple(_facts((*rest, m), known)))
+            if s > base and (i not in best or s > best[i][0]):
+                best[i] = (s, m)
+    ranked = sorted(best.items(), key=lambda kv: -kv[1][0])[:k]
+    out = []
+    for i, (s, m) in ranked:
+        after = score_team((*team[:i], m, *team[i + 1 :]), enablers)
+        out.append({"out": team[i].name, "in": m.name, "delta": s - base, "after": after})
+    return out
+
+
+def best_by_reaction(
+    members: list[Member], enablers: dict[str, list[str]], pool_limit: int = 16
+) -> list[tuple[Reaction, TeamResult]]:
+    """For every reaction your characters can make, the best team whose headline reaction
+    it is, strongest first. Swirl and Crystallize are support reactions, not team identities.
+
+    Exact within the pool (the reaction's own elements first, then the strongest of
+    everyone else): the bounded search walks teams as `best_teams` does, keeps only teams
+    whose headline reaction matches, and raises the bar after each one it keeps."""
+    built = [m for m in members if m.power > 0]
+    found: list[tuple[Reaction, TeamResult]] = []
+    for r in (*SPECIAL_REACTIONS.values(), *BASE_REACTIONS):
+        if r.name in ("Swirl", "Crystallize"):
+            continue
+        holders = sorted((m for m in built if m.element in r.elements), key=lambda m: -m.power)
+        if {m.element for m in holders} < r.elements:
+            continue
+        if r.converter and not any(r.name in m.team.get("enables", []) for m in built):
+            continue
+        rest = sorted((m for m in built if m.element not in r.elements), key=lambda m: -m.power)
+        pool = holders[:10] + rest[: pool_limit - min(10, len(holders))]
+        pool.sort(key=lambda m: -m.power)  # the search wants strongest first
+        if len(pool) < 4:
+            continue
+        facts = _facts(pool)
+        search = _Search(facts, (), 4, bounded=len({id(m) for m in pool}) == len(pool))
+        best: tuple[int, tuple[int, ...]] | None = None
+
+        def keep(team: tuple[int, ...], score: int, r=r, facts=facts, search=search) -> None:
+            nonlocal best
+            if (best is None or score > best[0]) and main_reaction(
+                tuple(facts[i] for i in team)
+            ) == r.shown:
+                best = (score, team)
+                search.floor = score + 1
+
+        search.run(keep)
+        if best is not None:
+            found.append((r, score_team(tuple(pool[i] for i in best[1]), enablers)))
+    found.sort(key=lambda rt: -rt[1].score)
+    return found

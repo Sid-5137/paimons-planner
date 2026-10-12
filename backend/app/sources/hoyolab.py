@@ -815,6 +815,154 @@ async def fetch_progress(cookies: dict[str, str], uid: str) -> dict[str, Any]:
     return {"fetched_at": fetched, "stats": stats, "regions": regions}
 
 
+# --- Teams the player used (Battle Chronicle) ----------------------------------------------
+#
+# The in-game Party Setup isn't readable by any app, but the Battle Chronicle records the
+# exact teams taken into each endgame mode. Field names as in genshin.py's models.
+
+THEATER_KIND = {1: "own", 2: "trial", 3: "support"}  # genshin.py TheaterCharaType
+TEAMS_HIDDEN = (
+    "Turn on your Battle Chronicle in HoYoLAB (Battle Chronicle → Settings) to see the teams "
+    "you used here."
+)
+TRAVELER_IDS = {"10000005", "10000007"}
+
+
+def _int(value: Any) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+def _who(a: dict[str, Any], id_key: str = "avatar_id") -> dict[str, Any]:
+    return {"id": str(a.get(id_key) or a.get("id") or ""), "name": str(a.get("name") or "")}
+
+
+def abyss_teams(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """Every half of every chamber played this period: floor, chamber, half, stars, team."""
+    teams = []
+    for floor in raw.get("floors") or []:
+        for chamber in floor.get("levels") or []:
+            for battle in chamber.get("battles") or []:
+                members = [_who(a, "id") for a in battle.get("avatars") or []]
+                if members:
+                    teams.append(
+                        {
+                            "floor": _int(floor.get("index")),
+                            "chamber": _int(chamber.get("index")),
+                            "half": _int(battle.get("index")),
+                            "stars": _int(chamber.get("star")),
+                            "members": members,
+                        }
+                    )
+    if not teams:
+        return None
+    return {
+        "start": _int(raw.get("start_time")),
+        "end": _int(raw.get("end_time")),
+        "max_floor": str(raw.get("max_floor") or ""),
+        "stars": _int(raw.get("total_star")),
+        "teams": teams,
+    }
+
+
+def theater_teams(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """The latest Imaginarium Theater run with details: each act's team (own, trial or a
+    friend's support character)."""
+    runs = [d for d in raw.get("data") or [] if d.get("has_data") and d.get("has_detail_data")]
+    if not runs:
+        return None
+    run = max(runs, key=lambda d: _int((d.get("schedule") or {}).get("start_time")))
+    acts = []
+    for act in (run.get("detail") or {}).get("rounds_data") or []:
+        members = [
+            {**_who(a), "kind": THEATER_KIND.get(_int(a.get("avatar_type")), "own")}
+            for a in act.get("avatars") or []
+        ]
+        if members:
+            acts.append(
+                {
+                    "act": _int(act.get("round_id")),
+                    "medal": bool(act.get("is_get_medal")),
+                    "members": members,
+                }
+            )
+    stat, schedule = run.get("stat") or {}, run.get("schedule") or {}
+    return {
+        "start": _int(schedule.get("start_time")),
+        "end": _int(schedule.get("end_time")),
+        "difficulty": _int(stat.get("difficulty_id")),
+        "best_act": _int(stat.get("max_round_id")),
+        "medals": _int(stat.get("medal_num")),
+        "acts": acts,
+    }
+
+
+def onslaught_teams(raw: dict[str, Any]) -> dict[str, Any] | None:
+    """The latest Stygian Onslaught season played alone: each boss fight's team and time."""
+    seasons = [d for d in raw.get("data") or [] if (d.get("single") or {}).get("has_data")]
+    if not seasons:
+        return None
+    season = max(seasons, key=lambda d: _int((d.get("schedule") or {}).get("start_time")))
+    single, schedule = season["single"], season.get("schedule") or {}
+    fights = []
+    for fight in single.get("challenge") or []:
+        members = [_who(a) for a in fight.get("teams") or []]
+        if members:
+            fights.append(
+                {
+                    "boss": str(
+                        (fight.get("monster") or {}).get("name") or fight.get("name") or ""
+                    ),
+                    "seconds": _int(fight.get("second")),
+                    "members": members,
+                }
+            )
+    best = single.get("best") or {}
+    return {
+        "name": str(schedule.get("name") or ""),
+        "start": _int(schedule.get("start_time")),
+        "end": _int(schedule.get("end_time")),
+        "difficulty": _int(best.get("difficulty")),
+        "seconds": _int(best.get("second")),
+        "fights": fights,
+    }
+
+
+async def fetch_played_teams(cookies: dict[str, str], uid: str) -> dict[str, Any]:
+    """The teams the player took into Spiral Abyss (this period, or the last one if this one
+    has no runs yet), Imaginarium Theater and Stygian Onslaught. Three or four read-only
+    requests; each mode fails on its own. Never changes the player's privacy settings."""
+    from datetime import UTC, datetime
+
+    client = make_client(cookies)
+    out: dict[str, Any] = {
+        "fetched_at": datetime.now(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+    }
+
+    async def read(mode: str, endpoint: str, payload: dict[str, Any]) -> dict[str, Any] | None:
+        try:
+            return await client._request_genshin_record(endpoint, int(uid), payload=payload)
+        except genshin.errors.DataNotPublic:
+            out[f"{mode}_error"] = TEAMS_HIDDEN
+        except genshin.errors.GenshinException as exc:
+            out[f"{mode}_error"] = friendly_error(exc).message
+        return None
+
+    raw = await read("abyss", "spiralAbyss", {"schedule_type": 1})
+    abyss = abyss_teams(raw) if raw else None
+    if raw is not None and abyss is None:  # a new period with no runs yet: the last one
+        previous = await read("abyss", "spiralAbyss", {"schedule_type": 2})
+        abyss = abyss_teams(previous) if previous else None
+    out["abyss"] = abyss
+    raw = await read("theater", "role_combat", {"need_detail": "true"})
+    out["theater"] = theater_teams(raw) if raw else None
+    raw = await read("onslaught", "hard_challenge", {"need_detail": "true"})
+    out["onslaught"] = onslaught_teams(raw) if raw else None
+    return out
+
+
 # --- Transaction logs (primogems, Genesis Crystals, resin) ---------------------------------
 
 

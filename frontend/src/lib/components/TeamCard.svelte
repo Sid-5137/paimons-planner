@@ -25,7 +25,16 @@
 			{#if title}<p class="text-[11px] font-semibold tracking-[0.08em] text-night-400 uppercase">
 					{title}
 				</p>{/if}
-			<p class="mt-1 font-display text-base font-semibold text-night-100">{team.label}</p>
+			<p class="mt-1 font-display text-base font-semibold text-night-100">
+				{team.label}
+				{#if team.grade}<span
+						class="ml-1.5 rounded-md px-1.5 py-0.5 align-middle text-[11px] font-bold {team.grade ===
+							'S' || team.grade === 'A'
+							? 'bg-gold-400/15 text-gold-200'
+							: 'bg-white/[0.06] text-night-300'}"
+						title="Team grade, on the same S–D scale as the build check">{team.grade}</span
+					>{/if}
+			</p>
 		</div>
 		<div class="relative grid h-12 w-12 shrink-0 place-items-center" title="Team score">
 			<svg viewBox="0 0 48 48" class="absolute inset-0 -rotate-90" aria-hidden="true">

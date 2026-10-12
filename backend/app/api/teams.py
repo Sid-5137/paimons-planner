@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from collections import OrderedDict
 from collections.abc import Callable
@@ -18,10 +19,22 @@ from app.api.views import server_now
 from app.gamedata.catalog import Catalog
 from app.gamedata.regions import utc_offset
 from app.pity.config import Track
-from app.recommend.build import level_cap
-from app.recommend.teams import Member, TeamResult, best_teams, what_if
+from app.recommend.build import grade_for, level_cap
+from app.recommend.teams import (
+    Member,
+    TeamResult,
+    best_by_reaction,
+    best_swaps,
+    best_teams,
+    score_team,
+    what_if,
+)
+from app.services import linking
+from app.services.played import rate_played
 from app.services.teams import candidate, enablers_map, potential_members, roster_members
 from app.storage import repository as repo
+from app.storage.db import get_engine
+from app.storage.models import as_utc
 
 router = APIRouter(prefix="/api")
 
@@ -258,7 +271,18 @@ def _teams(account, snapshot, catalog: Catalog) -> dict[str, Any]:
                 ),
             }
 
+    by_reaction = [
+        {
+            "reaction": r.shown,
+            "weight": r.weight,
+            "special": r.converter,
+            "team": {**team_view(t, catalog, by_name), "grade": grade_for(t.score)},
+        }
+        for r, t in best_by_reaction(members, enablers)
+    ]
+
     result = {
+        "by_reaction": by_reaction,
         "potential": _potential(members, account.adventure_rank, enablers, catalog),
         "fetched_at": str(snapshot.fetched_at),
         "teams": [team_view(t, catalog, by_name) for t in top],
@@ -335,3 +359,87 @@ def catalog_characters(catalog: CatalogDep):
     return [
         {"name": i.name, "element": i.element, "rarity": i.rarity, "icon": i.icon} for i in chars
     ]
+
+
+# --- Teams you played (Battle Chronicle) and "rate any team" -------------------------------
+
+PLAYED_MAX_AGE_SECONDS = 6 * 3600  # syncs refresh it too
+
+
+@router.get("/accounts/{uid}/teams/played")
+async def teams_played(
+    account: AccountDep, session: SessionDep, catalog: CatalogDep, request: Request
+):
+    """The teams taken into Spiral Abyss, Imaginarium Theater and Stygian Onslaught, each
+    rated, with the best swap from your characters."""
+    from datetime import UTC, datetime
+
+    row = repo.get_played(session, account.id)
+    fetched = as_utc(row.fetched_at) if row else None
+    stale = (
+        fetched is None or (datetime.now(UTC) - fetched).total_seconds() > PLAYED_MAX_AGE_SECONDS
+    )
+    box = request.app.state.secret_box
+    if stale and account.link_id and box is not None:
+        await linking.refresh_played(get_engine(), box, account.profile_id, account.uid)
+        session.expire_all()
+        row = repo.get_played(session, account.id)
+    linked = account.link_id is not None
+    snapshot = repo.current_roster(session, account.id)
+    if row is None or snapshot is None:
+        return {"linked": linked, "available": False}
+    members, _, _ = _members(snapshot, account, catalog)
+    played = json.loads(row.data)
+
+    def view(r: TeamResult, everyone: dict[str, Member], trials: set[str]):
+        return team_view(r, catalog, everyone, trials)
+
+    rated = await asyncio.to_thread(
+        rate_played,
+        played,
+        catalog,
+        members,
+        enablers_map(catalog),
+        account.adventure_rank,
+        view,
+    )
+    return {"linked": linked, "available": True, **rated}
+
+
+@router.get("/accounts/{uid}/teams/rate")
+def teams_rate(
+    account: AccountDep,
+    session: SessionDep,
+    catalog: CatalogDep,
+    names: Annotated[list[str], Query(max_length=4)],
+):
+    """Any four characters rated (ones you don't own as if built), with the best swaps."""
+    _, members, _, _ = _load(session, account, catalog)
+    by_name = {m.name: m for m in members}
+    if len(names) != 4 or len(set(names)) != 4:
+        raise HTTPException(400, "Pick 4 different characters.")
+    team = []
+    for n in names:
+        m = by_name.get(n) or candidate(catalog, n, account.adventure_rank)
+        if m is None:
+            raise HTTPException(404, f"Unknown character: {n}")
+        team.append(m)
+    enablers = enablers_map(catalog)
+    result = score_team(tuple(team), enablers)
+    everyone = {**by_name, **{m.name: m for m in team}}
+    swaps = best_swaps(tuple(team), members, enablers, k=3)
+    return {
+        "team": {**team_view(result, catalog, everyone), "grade": grade_for(result.score)},
+        "swaps": [
+            {
+                "out": s["out"],
+                "in": s["in"],
+                "delta": s["delta"],
+                "after": {
+                    **team_view(s["after"], catalog, everyone),
+                    "grade": grade_for(s["after"].score),
+                },
+            }
+            for s in swaps
+        ],
+    }

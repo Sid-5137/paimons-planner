@@ -1,4 +1,6 @@
-from app.recommend.teams import Member, best_teams, score_team, what_if
+from itertools import combinations
+
+from app.recommend.teams import Member, best_by_reaction, best_teams, score_team, what_if
 
 ENABLERS = {
     "Lunar-Charged": ["Ineffa", "Flins"],
@@ -58,10 +60,65 @@ def test_stellar_characters_need_an_enabler_and_elements():
         "Vodyanitsa", "Hydro", "healer", heals=True, team={"wants_reactions": ["Stellar-Swirl"]}
     )
     without = score_team((vodyanitsa, DILUC, XIANGLING, SUCROSE), ENABLERS)
-    assert any("needs Stellar-Swirl" in c and "Vesna" in c for c in without.cons)
+    assert any("needs Stellar Swirl" in c and "Vesna" in c for c in without.cons)
     with_it = score_team((vodyanitsa, vesna, KAEYA, DILUC), ENABLERS)
-    assert with_it.label == "Stellar-Swirl"
-    assert any("Stellar-Swirl is on (Vesna)" in p for p in with_it.pros)
+    assert with_it.label == "Stellar Swirl"
+    assert any("Stellar Swirl is on (Vesna)" in p for p in with_it.pros)
+
+
+def test_a_converter_replaces_the_base_reaction():
+    ineffa = m("Ineffa", "Electro", team={"moonsign": True, "enables": ["Lunar-Charged"]})
+    xingqiu = m("Xingqiu", "Hydro")
+    r = score_team((ineffa, xingqiu, BARBARA, SUCROSE), ENABLERS)
+    assert r.label == "Lunar-Charged"
+    assert not any("Electro-Charged" in p for p in r.pros)
+    plain = score_team((m("Fischl", "Electro"), xingqiu, BARBARA, SUCROSE), ENABLERS)
+    assert plain.label == "Electro-Charged" and r.score > plain.score
+
+
+def test_reactions_count_fully_only_through_the_main_damage_dealer():
+    # Same elements; only who carries changes. Vaporize multiplies the trigger's own hit.
+    pyro_carry = score_team((DILUC, BARBARA, m("Xingqiu", "Hydro"), SUCROSE), {})
+    anemo_carry = score_team(
+        (m("Wanderer", "Anemo", "dps", power=0.8), BARBARA, m("Xingqiu", "Hydro"), XIANGLING), {}
+    )
+    assert pyro_carry.label == "Vaporize"
+    assert not any("doesn't take part" in c for c in pyro_carry.cons)
+    assert any("Wanderer (the main damage dealer) doesn't take part" in c for c in anemo_carry.cons)
+
+
+def test_stellar_swirl_wins_when_it_feeds_the_carry():
+    # Cryo Traveler converts Cryo Swirl; Mizuki is built around Swirl and Stellar Swirl.
+    traveler = m("Traveler", "Cryo", team={"enables": ["Stellar-Conduct", "Stellar-Swirl"]})
+    mizuki = m(
+        "Yumemizuki Mizuki",
+        "Anemo",
+        power=0.9,
+        heals=True,
+        team={"works_with_reactions": ["Stellar-Swirl"]},
+    )
+    stellar = score_team((mizuki, traveler, KAEYA, BARBARA), ENABLERS)
+    assert stellar.label == "Stellar Swirl"
+    assert any("Stellar Swirl is on (Traveler)" in p for p in stellar.pros)
+    # Without the converter the same elements only make Freeze/Swirl and score lower.
+    plain = score_team((mizuki, m("Chongyun", "Cryo"), KAEYA, BARBARA), ENABLERS)
+    assert plain.label != "Stellar Swirl" and stellar.score > plain.score
+
+
+def test_lunar_bloom_stops_hyperbloom_and_contributors_add_up():
+    lauma = m("Lauma", "Dendro", team={"enables": ["Lunar-Bloom"], "moonsign": True})
+    hyper = (m("Nahida", "Dendro"), m("Xingqiu", "Hydro"), m("Fischl", "Electro"), BARBARA)
+    assert score_team(hyper, {}).label == "Hyperbloom"
+    lunar = score_team((lauma, m("Xingqiu", "Hydro"), m("Fischl", "Electro"), BARBARA), {})
+    assert lunar.label == "Lunar-Bloom" and not any("Hyperbloom" in p for p in lunar.pros)
+    flins = m("Flins", "Electro", "dps", team={"enables": ["Lunar-Charged"]})
+    two = score_team(
+        (flins, m("Xingqiu", "Hydro"), m("Kazuha", "Anemo"), m("Zhongli", "Geo", shields=True)), {}
+    )
+    three = score_team(
+        (flins, m("Xingqiu", "Hydro"), BARBARA, m("Zhongli", "Geo", shields=True)), {}
+    )
+    assert three.label == two.label == "Lunar-Charged"
 
 
 def test_only_elements_rule():
@@ -136,3 +193,38 @@ def test_resonance_points_differ_by_element():
     anemo = score_team((m("Venti", "Anemo"), m("Sayu", "Anemo"), BARBARA, KAEYA), {})
     assert "Pyro resonance: more ATK." in pyro.pros
     assert "Anemo resonance: faster cooldowns." in anemo.pros
+
+
+def test_best_team_for_each_reaction_is_exact_and_sorted():
+    traveler = m(
+        "Traveler", "Cryo", power=0.7, team={"enables": ["Stellar-Conduct", "Stellar-Swirl"]}
+    )
+    mizuki = m(
+        "Yumemizuki Mizuki", "Anemo", power=0.9, team={"works_with_reactions": ["Stellar-Swirl"]}
+    )
+    roster = [
+        traveler,
+        mizuki,
+        DILUC,
+        KAEYA,
+        XIANGLING,
+        BARBARA,
+        SUCROSE,
+        m("Lisa", "Electro", power=0.6),
+        m("Mona", "Hydro", power=0.6),
+        m("Collei", "Dendro", power=0.3, heals=False),
+        m("Noelle", "Geo", power=0.5, shields=True),
+    ]
+    found = best_by_reaction(roster, ENABLERS)
+    names = [r.shown for r, _ in found]
+    assert "Stellar Swirl" in names and "Stellar-Conduct" in names and "Swirl" not in names
+    assert [t.score for _, t in found] == sorted((t.score for _, t in found), reverse=True)
+    # Each one is the best-scoring team whose headline reaction it is (brute force).
+    for r, team in found:
+        best = max(
+            (score_team(c, ENABLERS) for c in combinations(roster, 4)),
+            key=lambda t: t.score if t.label == r.shown else -1,
+        )
+        assert team.label == r.shown and team.score == best.score, r.shown
+    # No converter, no Lunar team.
+    assert "Lunar-Charged" not in names

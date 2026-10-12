@@ -1,0 +1,17 @@
+# The Traveler isn't in the generated game data (Snap.Metadata has no Traveler entry), and
+# their kit depends on the element they use; HoYoLAB reports the current one. Facts in our
+# own words, sources in docs/research/reactions.md. Only what the team engine reads:
+#   scaling     the stat their damage scales on (atk | hp | def | em)
+#   heals, shields
+#   support     0-10: how much they lift a team when built (as support_value in party_rules)
+#   team        as items.yaml → kit.team (enables / wants_reactions / works_with_reactions …)
+# Elements left out count as a plain ATK-scaling sub-DPS with no team mechanics.
+elements:
+  Cryo: # 7.0, Snezhnaya
+    scaling: atk
+    support: 5
+    team:
+      # "Illusory Frostmirror": a party's Superconduct and Cryo Swirl become Stellar-Conduct
+      # and Stellar Swirl (Base DMG +0.35% per 100 ATK, up to 7%); in Radiance their Skill
+      # fires extra crystals.
+      enables: [Stellar-Conduct, Stellar-Swirl]

@@ -299,6 +299,52 @@ export interface TeamView {
 	label: string;
 	pros: string[];
 	cons: string[];
+	/** S–D on the build check's scale (rated teams only). */
+	grade?: string;
+}
+
+export interface TeamSwap {
+	out: string;
+	in: string;
+	delta: number;
+	after: TeamView;
+}
+
+/** A team the player used, rated: where (e.g. "Floor 12 · Chamber 3 · 2nd half"). */
+export interface PlayedEntry {
+	team: TeamView;
+	where: string;
+	swap?: TeamSwap | null;
+}
+
+export interface PlayedTeams {
+	linked: boolean;
+	available: boolean;
+	fetched_at?: string;
+	abyss?: {
+		max_floor: string;
+		stars: number;
+		start: number;
+		end: number;
+		teams: PlayedEntry[];
+		pair: { floor: number; chamber: number; yours: TeamView[]; best: TeamView[] | null } | null;
+	};
+	theater?: {
+		difficulty: number;
+		best_act: number;
+		medals: number;
+		start: number;
+		teams: PlayedEntry[];
+	};
+	onslaught?: { name: string; difficulty: number; seconds: number; teams: PlayedEntry[] };
+	abyss_error?: string;
+	theater_error?: string;
+	onslaught_error?: string;
+}
+
+export interface RatedTeam {
+	team: TeamView;
+	swaps: TeamSwap[];
 }
 
 export interface Addition extends TeamMemberRef {
@@ -308,7 +354,17 @@ export interface Addition extends TeamMemberRef {
 	after: TeamView;
 }
 
+/** The best team built around one reaction (Teams page, sorted best first). */
+export interface ReactionTeam {
+	reaction: string;
+	weight: number;
+	/** A Lunar or Stellar reaction (needs a converter in the party). */
+	special: boolean;
+	team: TeamView;
+}
+
 export interface TeamsResponse {
+	by_reaction: ReactionTeam[];
 	fetched_at: string;
 	teams: TeamView[];
 	best_additions: Addition[];

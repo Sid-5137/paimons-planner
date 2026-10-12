@@ -147,6 +147,15 @@ class AccountProgress(SQLModel, table=True):
     data: str
 
 
+class PlayedTeams(SQLModel, table=True):
+    """The teams a UID took into Spiral Abyss, Imaginarium Theater and Stygian Onslaught,
+    from the Battle Chronicle (JSON)."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    fetched_at: datetime = Field(default_factory=utcnow)
+    data: str
+
+
 class MapMark(SQLModel, table=True):
     """A spot on the Map page the player ticked off (a chest opened, an oculus collected).
     Spot ids are the HoYoLAB map's."""

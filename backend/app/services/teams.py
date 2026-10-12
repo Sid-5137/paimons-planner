@@ -24,6 +24,10 @@ def enablers_map(catalog: Catalog) -> dict[str, list[str]]:
     for item in catalog.items.values():
         for reaction in ((item.kit or {}).get("team") or {}).get("enables", []):
             out.setdefault(reaction, []).append(item.name)
+    for kit in catalog.traveler.values():
+        for reaction in (kit.get("team") or {}).get("enables", []):
+            if "Traveler" not in out.setdefault(reaction, []):
+                out[reaction].append("Traveler")
     return out
 
 
@@ -38,9 +42,11 @@ def to_member(
     icon: str | None = None,
     constellation: int = 0,
 ) -> Member:
-    item = catalog.items.get(name)
-    kit = (item.kit if item else None) or {}
+    kit = catalog.kit_for(name, element) or {}
     profile = catalog.profile_for(name, element)
+    support = catalog.support_value.get(name, DEFAULT_SUPPORT)
+    if name == "Traveler":  # their worth to a team changes with the element
+        support = kit.get("support", support)
     return Member(
         name=name,
         element=element,
@@ -49,7 +55,7 @@ def to_member(
         heals=bool(kit.get("heals")) or profile.role == "healer",
         shields=bool(kit.get("shields")) or profile.role == "shielder",
         rarity=rarity,
-        support=int(catalog.support_value.get(name, DEFAULT_SUPPORT)),
+        support=int(support),
         team=kit.get("team") or {},
         rules=tuple(catalog.party_rules.get(name, []) or []),
         owned=owned,

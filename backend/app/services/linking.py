@@ -176,6 +176,8 @@ async def run_link_sync(
                 await _save_status(engine, profile_id, uid, state["cookies"])
                 _update_run(engine, run_id, stage=f"UID {uid}: reading your exploration")
                 await _save_progress(engine, profile_id, uid, state["cookies"])
+                _update_run(engine, run_id, stage=f"UID {uid}: reading your endgame teams")
+                await _save_played(engine, profile_id, uid, state["cookies"])
             if hoyolab.can_fetch_wishes(state["cookies"]):
                 _update_run(engine, run_id, stage=f"UID {uid}: reading your primogem log")
                 await sync_currency_logs(engine, profile_id, uid, state["cookies"])
@@ -248,6 +250,33 @@ async def refresh_progress(engine: Engine, box: SecretBox, profile_id: str, uid:
         except ValueError:
             return
     await _save_progress(engine, profile_id, uid, cookies)
+
+
+async def _save_played(engine: Engine, profile_id: str, uid: str, cookies: dict[str, str]) -> None:
+    """The teams used in Abyss, Theater and Onslaught (the Teams page rates them)."""
+    try:
+        played = await hoyolab.fetch_played_teams(cookies, uid)
+    except Exception as exc:  # noqa: BLE001  (a bonus; never fail a sync on it)
+        log.warning("Played-teams fetch failed: %s", type(exc).__name__)
+        return
+    with Session(engine) as s:
+        account = repo.get_account(s, profile_id, uid)
+        if account is not None:
+            repo.save_played(s, account.id, json.dumps(played))
+
+
+async def refresh_played(engine: Engine, box: SecretBox, profile_id: str, uid: str) -> None:
+    """On-demand refresh for a linked UID (the Teams page, when the saved copy is old)."""
+    with Session(engine) as s:
+        account = repo.get_account(s, profile_id, uid)
+        link = s.get(HoyolabLink, account.link_id) if account and account.link_id else None
+        if link is None:
+            return
+        try:
+            cookies = box.open(link.cookies_encrypted)
+        except ValueError:
+            return
+    await _save_played(engine, profile_id, uid, cookies)
 
 
 async def sync_currency_logs(

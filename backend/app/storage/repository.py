@@ -24,6 +24,7 @@ from .models import (
     HoyolabLink,
     ImportRun,
     MapMark,
+    PlayedTeams,
     Profile,
     ProfileKey,
     RosterSnapshot,
@@ -194,6 +195,7 @@ def delete_account(s: Session, account: Account) -> None:
         RosterSnapshot,
         AccountStatus,
         AccountProgress,
+        PlayedTeams,
         MapMark,
         WishlistEntry,
         CurrencyLogEntry,
@@ -487,6 +489,17 @@ def save_progress(s: Session, account_id: int, data: str) -> None:
 
 def get_progress(s: Session, account_id: int) -> AccountProgress | None:
     return s.get(AccountProgress, account_id)
+
+
+def save_played(s: Session, account_id: int, data: str) -> None:
+    row = s.get(PlayedTeams, account_id) or PlayedTeams(account_id=account_id, data=data)
+    row.data, row.fetched_at = data, utcnow()
+    s.add(row)
+    s.commit()
+
+
+def get_played(s: Session, account_id: int) -> PlayedTeams | None:
+    return s.get(PlayedTeams, account_id)
 
 
 # --- Map page: spots the player ticked off -----------------------------------------------
