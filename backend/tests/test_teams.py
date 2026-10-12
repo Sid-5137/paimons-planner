@@ -55,13 +55,13 @@ def test_moonsign_characters_need_a_second_one_for_ascendant_gleam():
 
 
 def test_stellar_characters_need_an_enabler_and_elements():
-    vesna = m("Vesna", "Anemo", team={"enables": ["Stellar-Swirl"]})
+    vesna = m("Vesna", "Anemo", "dps", team={"enables": ["Stellar-Swirl"]})
     vodyanitsa = m(
         "Vodyanitsa", "Hydro", "healer", heals=True, team={"wants_reactions": ["Stellar-Swirl"]}
     )
     without = score_team((vodyanitsa, DILUC, XIANGLING, SUCROSE), ENABLERS)
     assert any("needs Stellar Swirl" in c and "Vesna" in c for c in without.cons)
-    with_it = score_team((vodyanitsa, vesna, KAEYA, DILUC), ENABLERS)
+    with_it = score_team((vodyanitsa, vesna, KAEYA, XIANGLING), ENABLERS)
     assert with_it.label == "Stellar Swirl"
     assert any("Stellar Swirl is on (Vesna)" in p for p in with_it.pros)
 
@@ -228,3 +228,13 @@ def test_best_team_for_each_reaction_is_exact_and_sorted():
         assert team.label == r.shown and team.score == best.score, r.shown
     # No converter, no Lunar team.
     assert "Lunar-Charged" not in names
+
+
+def test_the_main_dps_is_the_main_damage_dealer():
+    # Mizuki is stronger, but Diluc is the team's Main DPS: Vaporize runs through him.
+    mizuki = m("Yumemizuki Mizuki", "Anemo", power=0.95, heals=True)
+    r = score_team((DILUC, mizuki, BARBARA, XIANGLING), {})
+    assert r.label == "Vaporize" and not any("doesn't take part" in c for c in r.cons)
+    # With no Main DPS, the strongest Sub-DPS carries.
+    r = score_team((mizuki, KAEYA, BARBARA, XIANGLING), {})
+    assert any("Yumemizuki Mizuki (the main damage dealer)" in c for c in r.cons)

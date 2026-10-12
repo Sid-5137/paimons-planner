@@ -252,9 +252,14 @@ def _base_reactions(present: frozenset[str]) -> tuple[Reaction, ...]:
 
 
 def _carry(fs: tuple[_Facts, ...]) -> tuple[_Facts, bool]:
-    """The main damage dealer (the strongest carrier, else the strongest member), and
-    whether the team has a carrier at all."""
+    """The main damage dealer: the strongest Main DPS, else the strongest Sub-DPS, else the
+    strongest member; and whether the team has a damage dealer at all."""
     carry = None
+    for f in fs:
+        if f.dps and (carry is None or f.power > carry.power):
+            carry = f
+    if carry is not None:
+        return carry, True
     for f in fs:
         if f.carrier and (carry is None or f.power > carry.power):
             carry = f

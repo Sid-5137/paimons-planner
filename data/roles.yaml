@@ -1,0 +1,24 @@
+# Roles we set by hand where a kit's own text misleads the classifier
+# (backend/app/recommend/roles.py), e.g. a buffer whose plunges read like a DPS kit. Our own
+# judgement of how each character is played, like the curated profiles in profiles.yaml
+# (which also set roles and win over the text). Tags add to what the kit text shows.
+#   role: dps | sub_dps | support      tags: healer shielder buffer debuffer battery
+Faruzan: {role: support}
+Xianyun: {role: support}
+Xilonen: {role: support}
+Candace: {role: support}
+Gorou: {role: support}
+Iansan: {role: support, tags: [buffer]}
+Chiori: {role: sub_dps}
+Albedo: {role: sub_dps}
+Beidou: {role: sub_dps}
+Klee: {role: dps}
+Ningguang: {role: dps}
+Tighnari: {role: dps}
+Navia: {role: dps}
+Kinich: {role: dps}
+Eula: {role: dps}
+Ganyu: {role: dps}
+Lyney: {role: dps}
+Sethos: {role: dps}
+Shikanoin Heizou: {role: dps}

@@ -28,6 +28,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Favonius Bladework - Weiss
       skill: 'Abiogenesis: Solar Isotoma'
@@ -71,6 +82,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Abductive Reasoning
       skill: 'Universality: An Elaboration on Form'
@@ -113,6 +135,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Rushing Ice
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Rapid Fire
       skill: Frozen Wilds
@@ -155,6 +188,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Fight Club Legend
       skill: 'Masatsu Zetsugi: Akaushi Burst!'
@@ -197,6 +241,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Invitation to a Beheading
       skill: All Is Ash
@@ -240,6 +295,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: The Classics of Acupuncture
       skill: Universal Diagnosis
@@ -282,6 +348,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 8
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Phantom Feather Flurry
       skill: Spirit Reins, Shadow Hunt
@@ -325,6 +402,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Weaving Blade
       skill: Fluttering Hasode
@@ -368,6 +456,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Opal Fire
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: true
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Shadow-Stealing Spirit Vessel
       skill: Dawnfrost Darkstar
@@ -410,6 +509,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: Night Vigil
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Oath of Hunting Shadows
       skill: Hunter's Vigil
@@ -455,6 +565,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: true
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Moondew Cascade
       skill: Eternal Tides
@@ -497,6 +618,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Invoker's Spear
       skill: 'Secret Rite: Chasmic Soulfarer'
@@ -540,6 +672,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Sandstorm Assault
       skill: Molten Inferno
@@ -582,6 +725,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Tempered Sword
       skill: Searing Onslaught
@@ -624,6 +778,17 @@
       works_with_reactions: []
       hexerei_member: true
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Confirmation of Purity
+      attack_focus: 1
+      coordinated: false
+      continuous: true
+      follows: true
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Radiant Wingslash
       skill: 'Binary Form: Convergence and Division'
@@ -666,6 +831,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Shadow-Hunting Spear (Custom)
       skill: Fragrance Extraction
@@ -708,6 +884,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Cold Storage
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Kitchen Skills
       skill: Low-Temperature Cooking
@@ -750,6 +937,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Favonius Bladework - Edel
       skill: Icetide Vortex
@@ -793,6 +991,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Pocztowy Demonspear
       skill: 'Ancient Rite: Arcane Light'
@@ -835,6 +1044,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Soloist's Solicitation
       skill: Salon Solitaire
@@ -877,6 +1097,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Liutian Archery
       skill: Trail of the Qilin
@@ -920,6 +1151,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: Paramita Papilio
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Secret Spear of Wangsheng
       skill: Guide to Afterlife
@@ -963,6 +1205,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Cyclonic Duster
       skill: 'Cleaning Mode: Carrier Frequency'
@@ -1005,6 +1258,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Favonius Bladework
       skill: Gale Blade
@@ -1047,6 +1311,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 6
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Garyuu Bladework
       skill: Chihayaburu
@@ -1089,6 +1364,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: 'Kamisato Art: Kabuki'
       skill: 'Kamisato Art: Hyouka'
@@ -1131,6 +1417,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: Takimeguri Kanka
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: 'Kamisato Art: Marobashi'
       skill: 'Kamisato Art: Kyouka'
@@ -1173,6 +1470,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Yunlai Swordsmanship
       skill: Stellar Restoration
@@ -1215,6 +1523,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Nightsun Style
       skill: 'Canopy Hunter: Riding High'
@@ -1257,6 +1576,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Kaboom!
       skill: Jumpy Dumpty
@@ -1301,6 +1631,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: true
+      battery: false
     talent_names:
       normal: Peregrination of Linnunrata
       skill: 'Runo: Dawnless Rest of Karsikko'
@@ -1344,6 +1685,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: true
+      battery: false
     talent_names:
       normal: Capture Protocol
       skill: 'Countermeasure: Lumi''s Battle Cry!'
@@ -1386,6 +1738,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Masterstroke
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Spear of Favonius — Broken Oath
       skill: Unforeseen Strike
@@ -1428,6 +1791,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Card Force Translocation
       skill: Bewildering Lights
@@ -1470,6 +1844,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: true
+      follows: true
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Flames Weave Life
       skill: The Named Moment
@@ -1512,6 +1897,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Ripple of Fate
       skill: Mirror Reflection of Doom
@@ -1554,6 +1950,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Cooling Treatment
       skill: Surfshark Wavebreaker
@@ -1597,6 +2004,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Akara
       skill: All Schemes to Know
@@ -1640,6 +2058,17 @@
       - Lunar-Crystallize
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Blunt Refusal
       skill: Ceremonial Crystalshot
@@ -1684,6 +2113,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Slither
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Striking Serpent
       skill: 'Senet Strategy: Dance of a Thousand Nights'
@@ -1727,6 +2167,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: As Water Seeks Equilibrium
       skill: O Tears, I Shall Repay
@@ -1769,6 +2220,17 @@
       works_with_reactions: []
       hexerei_member: true
       wants_hexerei: true
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: true
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Allegoria
       skill: 'Revelation: Uncreated Light'
@@ -1811,6 +2273,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: Pirouette
+      attack_focus: 3
+      coordinated: false
+      continuous: false
+      follows: true
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Dance of Samser
       skill: Dance of Haftkarsvar
@@ -1855,6 +2328,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Snow Swan Variation
       skill: 'Adagio: Phantom Night Dancers'
@@ -1897,6 +2381,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Ancient Sword Art
       skill: 'Adeptus Art: Herald of Frost'
@@ -1939,6 +2434,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: true
     talent_names:
       normal: Origin
       skill: 'Transcendence: Baleful Omen'
@@ -1983,6 +2489,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Decoding
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: 'Formule Phenomenale: Self-Evident Proposition'
       skill: 'Formule Phenomenale: Differential Analysis'
@@ -2026,6 +2543,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: The Shape of Water
       skill: Kurage's Oath
@@ -2068,6 +2596,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: true
+      battery: false
     talent_names:
       normal: Dawnstar Piercer
       skill: Spring Spirit Summoning
@@ -2110,6 +2649,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Targeted Treatment
       skill: Rebound Hydrotherapy
@@ -2152,6 +2702,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Seven-Phase Flash
+      attack_focus: 4
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: 'Havoc: Sunder'
       skill: 'Havoc: Warp'
@@ -2194,6 +2755,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 4
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Cutting Torrent
       skill: 'Foul Legacy: Raging Tide'
@@ -2236,6 +2808,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Khanda Barrier-Buster
       skill: Vijnana-Phala Mine
@@ -2278,6 +2861,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Fiery Passion
+      attack_focus: 9
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: By the Horns
       skill: Riding the Night-Rainbow
@@ -2320,6 +2914,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 3
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: 'Favonius Bladework: Dancing Radiance'
       skill: Windbound Execution
@@ -2362,6 +2967,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: true
     talent_names:
       normal: Divine Marksmanship
       skill: Skyward Sonnet
@@ -2405,6 +3021,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: Armed for Action
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Vila Blade Dance
       skill: The Art of Victory
@@ -2448,6 +3075,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Psyshkhwe Arietta
       skill: 'Rechitativ: Sonorous Dawn'
@@ -2490,6 +3128,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Windfavored
+      attack_focus: 3
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Yuuban Meigen
       skill: 'Hanega: Song of the Wind'
@@ -2532,6 +3181,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Chilling Penalty
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Forceful Fists of Frost
       skill: Icefang Rush
@@ -2574,6 +3234,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Cloud Transmogrification
+      attack_focus: 4
+      coordinated: false
+      continuous: false
+      follows: true
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Word of Wind and Flower
       skill: White Clouds at Dawn
@@ -2616,6 +3287,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Whirlwind Thrust
       skill: Lemniscatic Wind Cycling
@@ -2658,6 +3340,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: Blade Roller
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: true
+      buffer: true
+      debuff: true
+      battery: false
     talent_names:
       normal: Ehecatl's Roar
       skill: Yohual's Scratch
@@ -2700,6 +3393,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Spiritfox Sin-Eater
       skill: 'Yakan Evocation: Sesshou Sakura'
@@ -2742,6 +3446,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: true
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Stealthy Bowshot
       skill: Lingering Lifeline
@@ -2784,6 +3499,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 3
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Firework Flare-Up
       skill: Niwabi Fire-Dance
@@ -2828,6 +3554,17 @@
       - Stellar-Swirl
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Dreamdrifter
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Pure Heart, Pure Dreams
       skill: Aisa Utamakura Pilgrimage
@@ -2871,6 +3608,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Rain of Stone
       skill: Dominus Lapidis
@@ -2914,6 +3662,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: Lunar Phase Shift
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: true
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Golden Blade's Petaled Touch
       skill: Heaven and Earth Made Manifest
@@ -2956,6 +3715,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Bish-Bash-Bosh Repair
       skill: Musecatcher
@@ -2999,6 +3769,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Skirmishing Spear
       skill: Thunderbolt Strike
@@ -3041,6 +3822,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Sharpshooter
       skill: Explosive Puppet
@@ -3084,6 +3876,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Whisper of Water
       skill: Let the Show Begin♪
@@ -3127,6 +3930,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 4
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Oceanborne
       skill: Tidecaller
@@ -3170,6 +3984,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Strike of Fortune
       skill: Passion Overload
@@ -3212,6 +4037,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Gleaming Spear - Guardian Stance
       skill: 'Sacred Rite: Heron''s Sanctum'
@@ -3254,6 +4090,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Cool-Color Capture
       skill: 'Framing: Freezing Point Composition'
@@ -3297,6 +4144,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Line Bayonet Thrust EX
       skill: Short-Range Rapid Interdiction Fire
@@ -3339,6 +4197,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: true
+      battery: false
     talent_names:
       normal: Demonbane
       skill: 'Spirit Blade: Chonghua''s Layered Frost'
@@ -3382,6 +4251,17 @@
       - Lunar-Bloom
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Supplicant's Bowmanship
       skill: Floral Brush
@@ -3425,6 +4305,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Favonius Bladework - Ritual
       skill: Immersive Ordinance
@@ -3468,6 +4359,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Kätzlein Style
       skill: Icy Paws
@@ -3511,6 +4413,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Marvelous Sword-Dance (Modified)
       skill: 'Spirit-Warding Lamp: Troubleshooter Cannon'
@@ -3553,6 +4466,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Manifest Gale
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: true
+      battery: false
     talent_names:
       normal: Parthian Shot
       skill: Wind Realm of Nasamjnin
@@ -3595,6 +4519,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Bolts of Downfall
       skill: Nightrider
@@ -3637,6 +4572,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 3
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Flowing Eddies
       skill: Pressurized Floe
@@ -3680,6 +4626,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 6
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Stellar Rend
       skill: Bestial Ascent
@@ -3723,6 +4680,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Ripping Fang Fletching
       skill: Inuzaka All-Round Defense
@@ -3765,6 +4733,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Weighted Spike
       skill: Thunderbolt Rush
@@ -3808,6 +4787,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 3
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Rite of Dispelling Winds
       skill: Airborne Disease Prevention
@@ -3852,6 +4842,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Oathkeeper's Spear
       skill: Dawnbearing Songbird
@@ -3894,6 +4895,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Shadow Pursuit
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Strike While the Arrow's Hot
       skill: 'Savvy Strategy: Splitting the Spoils'
@@ -3936,6 +4948,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Cragbiter
       skill: Go, Go Turbo Twirly!
@@ -3978,6 +5001,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Ceremonial Bladework
       skill: Frostgnaw
@@ -4020,6 +5054,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Schematic Setup
       skill: Artistic Ingenuity
@@ -4063,6 +5108,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Urgent Neko Parcel
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Boxcutter
       skill: Meow-teor Kick
@@ -4105,6 +5161,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Crowfeather Cover
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: true
     talent_names:
       normal: Tengu Bowmanship
       skill: Tengu Stormcall
@@ -4148,6 +5215,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Shinobu's Shadowsword
       skill: Sanctifying Ring
@@ -4190,6 +5268,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Black Pheasant Strides on Water
       skill: Swallow-Wisp Pinion Dance
@@ -4233,6 +5322,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Sword of the Radiant Path
       skill: Nights of Formal Focus
@@ -4275,6 +5375,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Lightning Touch
       skill: Violet Arc
@@ -4318,6 +5429,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Rapid Ritesword
       skill: Enigmatic Feint
@@ -4361,6 +5483,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Soulwind
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Spear of Favonius - Arrow's Passage
       skill: Starfrost Swirl
@@ -4403,6 +5536,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Sparkling Scatter
       skill: Jade Screen
@@ -4446,6 +5590,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Favonius Bladework - Maid
       skill: Breastplate
@@ -4488,6 +5643,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Spiritvessel Snapshot
       skill: Night's Sling
@@ -4531,6 +5697,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: true
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Badaboom! Hexbuster Hammer
       skill: Ring-A-Ding-Ding! Hexhunter Chime
@@ -4573,6 +5750,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 1
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Steel Fang
       skill: Claw and Thunder
@@ -4615,6 +5803,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Spear of the Church
       skill: Ravaging Confession
@@ -4657,6 +5856,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: Fuufuu Windwheel
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Shuumatsuban Ninja Blade
       skill: 'Yoohoo Art: Fuuin Dash'
@@ -4699,6 +5909,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 2
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Royal Reed Archery
       skill: 'Ancient Rite: The Thundering Sands'
@@ -4741,6 +5962,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Fudou Style Martial Arts
       skill: Heartstopper Strike
@@ -4783,6 +6015,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Wind Spirit Creation
       skill: Astable Anemohypostasis Creation - 6308
@@ -4826,6 +6069,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: true
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Swiftshatter Spear
       skill: Blazing Blessing
@@ -4868,6 +6122,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: true
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Dough-Fu
       skill: Guoba Attack
@@ -4910,6 +6175,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 0
+      coordinated: true
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: true
+      battery: false
     talent_names:
       normal: Guhua Style
       skill: 'Guhua Sword: Fatal Rainscreen'
@@ -4953,6 +6229,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: true
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Dance on Fire
       skill: Sweeping Fervor
@@ -4995,6 +6282,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 5
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Seal of Approval
       skill: Signed Edict
@@ -5038,6 +6336,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 0
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: false
+      debuff: false
+      battery: false
     talent_names:
       normal: Toss 'N' Turn Spear
       skill: Raphanus Sky Cluster
@@ -5082,6 +6391,17 @@
       works_with_reactions: []
       hexerei_member: false
       wants_hexerei: false
+    roles:
+      infusion: false
+      stance: null
+      attack_focus: 3
+      coordinated: false
+      continuous: false
+      follows: false
+      off_trigger: false
+      buffer: true
+      debuff: false
+      battery: false
     talent_names:
       normal: Cloud-Grazing Strike
       skill: Opening Flourish

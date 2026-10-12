@@ -4,12 +4,14 @@
 #   scaling     the stat their damage scales on (atk | hp | def | em)
 #   heals, shields
 #   support     0-10: how much they lift a team when built (as support_value in party_rules)
+#   role        dps | sub_dps | support (Characters page and team engine)
 #   team        as items.yaml → kit.team (enables / wants_reactions / works_with_reactions …)
 # Elements left out count as a plain ATK-scaling sub-DPS with no team mechanics.
 elements:
   Cryo: # 7.0, Snezhnaya
     scaling: atk
     support: 5
+    role: sub_dps # their Stellar crystals and the conversion matter more than their own attacks
     team:
       # "Illusory Frostmirror": a party's Superconduct and Cryo Swirl become Stellar-Conduct
       # and Stellar Swirl (Base DMG +0.35% per 100 ATK, up to 7%); in Radiance their Skill

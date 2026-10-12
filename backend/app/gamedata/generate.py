@@ -126,6 +126,96 @@ _CONVERSIONS = (
 _SPECIAL = re.compile(r"(Lunar-(?:Charged|Bloom|Crystallize)|Stellar Swirl|Stellar-Conduct)")
 
 
+# Role signals (docs: backend/app/recommend/roles.py turns them into a role). Patterns over
+# the character's own Normal Attack, Skill, Burst and first two passives.
+_PARTY = re.compile(
+    r"party members?|active character|all characters|characters in (?:the|your) party|"
+    r"characters within|nearby characters|your characters|other characters",
+    re.I,
+)
+_STAT = re.compile(r"ATK|DEF|DMG|CRIT|Elemental Mastery|Energy Recharge|Bonus|Max HP")
+_RAISE = re.compile(r"\b(?:increas\w*|gain\w*|grant\w*|Bonus|elevat\w*)")
+_CARE = re.compile(r"\b(?:heal|restore[sd]? HP|regenerat\w* HP|HP will|shield)\b", re.I)
+_INFUSE = re.compile(
+    r"\binfus\w*|\bInfusion\b|cannot be overridden|(?:converted|changed) (?:in)?to \w+ DMG|"
+    r"become[s]? \w+ DMG"
+)
+_STANCE = re.compile(
+    r"(?:enter(?:s|ing)?|switch(?:es)? (?:it )?to|in|into) (?:the |a |an |her |his )?"
+    r"([A-Z][\w'!-]+(?: [A-Z\w'!-]+){0,4}) (?:state|mode)"
+)
+_GENERIC_STATES = {"Nightsoul's Blessing"}  # every Natlan kit has it: not a stance
+_ATTACK = re.compile(r"(?:Normal|Charged|Plunging) Attacks?")
+_COORD = re.compile(
+    r"Coordinated Attack|active character'?s? (?:Normal |Charged |Plunging )?Attacks? "
+    r"(?:will )?(?:hit|trigger)|when (?:your|the) active character (?:hits|deals)"
+)
+_CONTINUOUS = re.compile(
+    r"(?:continuously|at (?:regular )?intervals|periodically|every \d+(?:\.\d+)?s)\b[^.]{0,90}"
+    r"(?:deal|dealing|attack|strike|fire|emit|launch)|(?:deal|dealing|attack|strike|fire)s?\b"
+    r"[^.]{0,60}(?:continuously|at (?:regular )?intervals|periodically)"
+)
+_FOLLOW = re.compile(r"follows? (?:the |your )?(?:current )?active character")
+_OFF_TRIGGER = re.compile(
+    r"when (?:nearby |other )?(?:party members|your (?:active )?character|characters in "
+    r"(?:the|your) party|the active character) (?:trigger|deal|hit|use)"
+)
+_BATTERY = re.compile(
+    r"(?:regenerat|restor|recover)\w* [^.]{0,30}Energy[^.]{0,50}(?:party|characters|all)|"
+    r"Energy (?:to|for) (?:all|nearby) party|party members? (?:regenerate|recover|restore)s? "
+    r"[^.]{0,20}Energy"
+)
+_DEBUFF = re.compile(
+    r"(?:RES|DEF)\b[^.]{0,40}(?:decreased|reduced|lowered|decrease|reduce)|(?:decreas|reduc|"
+    r"lower)\w* [^.]{0,40}(?:RES|DEF)\b|DMG taken|take[s]? (?:increased|more) DMG"
+)
+
+
+def _sentences(text: str) -> list[str]:
+    return [x for x in re.split(r"(?<=[.!?])\s+|\n|·", text) if x.strip()]
+
+
+def role_facts(avatar: dict) -> dict:
+    """What the kit text says about how the character is played: on the field (attack
+    infusion, a stance that changes their attacks, attacks mentioned again and again) or
+    off it (coordinated attacks, damage at intervals, a summon following the active
+    character), and what it does for the team (buffs, enemy RES/DEF shred, Energy)."""
+    depot = avatar.get("SkillDepot") or {}
+    skills = depot.get("Skills") or []
+    na = _TAGS.sub("", skills[0].get("Description", "")) if skills else ""
+    skill = _TAGS.sub("", " ".join(t.get("Description", "") for t in skills[1:]))
+    burst = _TAGS.sub("", (depot.get("EnergySkill") or {}).get("Description", ""))
+    passives = _TAGS.sub(
+        "", " ".join(t.get("Description", "") for t in (depot.get("Inherents") or [])[:2])
+    )
+    main = f"{skill}\n{burst}"
+    own = [s for s in _sentences(f"{na}\n{main}\n{passives}") if not _PARTY.search(s)]
+    stances = [
+        m.group(1) for m in _STANCE.finditer(f"{na}\n{skill}") if m.group(1) not in _GENERIC_STATES
+    ]
+    buffs = [
+        s
+        for s in _sentences(f"{burst}\n{skill}\n{passives}")
+        if _PARTY.search(s) and _RAISE.search(s) and _STAT.search(s) and not _CARE.search(s)
+    ]
+    return {
+        "infusion": any(_INFUSE.search(s) and "Energy" not in s for s in own),
+        "stance": stances[0] if stances and _ATTACK.search(f"{na} {skill}") else None,
+        "attack_focus": sum(
+            1
+            for s in _sentences(f"{main}\n{passives}")
+            if _ATTACK.search(s) and not _PARTY.search(s)
+        ),
+        "coordinated": bool(_COORD.search(f"{main} {passives}")),
+        "continuous": any(_CONTINUOUS.search(s) for s in _sentences(main)),
+        "follows": bool(_FOLLOW.search(main)),
+        "off_trigger": bool(_OFF_TRIGGER.search(f"{main} {passives}")),
+        "buffer": bool(buffs),
+        "debuff": bool(_DEBUFF.search(f"{main} {passives}")),
+        "battery": bool(_BATTERY.search(f"{main} {passives}")),
+    }
+
+
 def team_facts(avatar: dict) -> dict:
     """Party-level mechanics stated in the character's own passive and skill text.
 
@@ -217,6 +307,7 @@ def kit_facts(avatar: dict, promotes: dict[int, dict]) -> dict:
         "shields": shields,
         "ascension_stat": ascension,
         "team": team_facts(avatar),
+        "roles": role_facts(avatar),
         "talent_names": {
             "normal": skills[0]["Name"] if skills else None,
             "skill": skills[1]["Name"] if len(skills) > 1 else None,
@@ -630,7 +721,7 @@ UPSTREAM = (
 META_FILE = "snap_meta.json"
 # Bump when the generated files change shape (new fields), so the app regenerates its own
 # copy and prefers a repo copy made by a newer generator.
-GENERATOR_VERSION = 2
+GENERATOR_VERSION = 3  # 3: kit.roles (role signals from the kit text)
 GENERATED = (
     "items.yaml",
     "banners.yaml",

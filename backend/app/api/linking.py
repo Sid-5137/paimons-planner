@@ -18,6 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.api.deps import AccountDep, CatalogDep, ProfileDep, SessionDep
 from app.gamedata.catalog import Catalog
 from app.recommend.build import STAT_LABEL, check_build, map_talents, next_steps
+from app.recommend.roles import TAG_NAME
 from app.services import linking
 from app.services.helper_codes import CODE_TTL
 from app.settings import REPO_DIR, request_mode
@@ -325,6 +326,17 @@ def crit_value(artifact: dict[str, Any]) -> float:
     return round(total, 1)
 
 
+def role_view(info) -> dict[str, Any]:
+    """Main DPS, Sub-DPS or Support, the tags and why (app/recommend/roles.py)."""
+    return {
+        "role": info.role,
+        "name": info.name,
+        "tags": [{"key": t, "name": TAG_NAME.get(t, t)} for t in info.tags],
+        "reasons": list(info.reasons),
+        "ours": info.source == "ours",
+    }
+
+
 def build_view(check, profile) -> dict[str, Any]:
     return {
         "status": check.status,
@@ -393,6 +405,7 @@ def characters(account: AccountDep, session: SessionDep, catalog: CatalogDep):
                 **character_view(c, catalog),
                 "talent_levels": map_talents(c, names),
                 "build": build_view(check, profile),
+                "role": role_view(catalog.role_for(c["name"], c["element"])),
             }
         )
     fetched = snapshot.fetched_at

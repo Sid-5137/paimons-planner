@@ -221,6 +221,17 @@ export interface Character {
 	stats: Record<string, string>;
 	talent_levels: { normal?: number; skill?: number; burst?: number };
 	build: BuildCheck;
+	role: RoleView;
+}
+
+/** Main DPS, Sub-DPS or Support, with tags (Healer, Buffer…) and the reasons from the kit. */
+export interface RoleView {
+	role: 'dps' | 'sub_dps' | 'support';
+	name: string;
+	tags: { key: string; name: string }[];
+	reasons: string[];
+	/** Set by us (a hand-written profile or override) rather than read from the kit text. */
+	ours: boolean;
 }
 
 export interface BuildCheck {

@@ -21,6 +21,7 @@ import yaml
 from app.pity.config import Track
 from app.pity.engine import Banner
 from app.recommend.build import Profile, derive_profile, profile_from_yaml
+from app.recommend.roles import RoleInfo, classify
 from app.recommend.sets import Wearer
 from app.recommend.sets import suggest as suggest_sets
 
@@ -144,6 +145,8 @@ class Catalog:
     # The Traveler isn't in the generated game data, and their kit depends on the element
     # they use: element → kit facts, hand-written in data/traveler.yaml.
     traveler: dict[str, dict] = field(default_factory=dict)
+    # Roles we set by hand where a kit's text misleads the classifier (data/roles.yaml).
+    role_overrides: dict[str, dict] = field(default_factory=dict)
     endgame: dict = field(default_factory=dict)  # Abyss / Theater / Onslaught schedules
     endgame_rules: dict = field(default_factory=dict)  # hand-maintained (Theater difficulties)
     farming: dict = field(default_factory=dict)  # domain series: region and weekdays
@@ -173,6 +176,12 @@ class Catalog:
         item = self.items.get(name)
         base = self.profiles.get(name) or derive_profile(self.kit_for(name, element))
         profile = base.resolved(element)
+        if name not in self.profiles:  # derived: the role comes from the role classifier
+            kit = self.kit_for(name, element) or {}
+            role = self.role_for(name, element).engine_role(
+                bool(kit.get("heals")), bool(kit.get("shields"))
+            )
+            profile = replace(profile, role=role)
         if not profile.sets and self.artifact_sets:
             kit = self.kit_for(name, element) or {}
             wearer = Wearer(
@@ -189,6 +198,21 @@ class Catalog:
             )
         self._profile_cache[key] = profile
         return profile
+
+    def role_for(self, name: str, element: str | None = None) -> RoleInfo:
+        """Main DPS, Sub-DPS or Support, with tags and reasons (app/recommend/roles.py)."""
+        key = ("role", name, element)
+        cached = self._profile_cache.get(key)
+        if cached is not None:
+            return cached
+        kit = self.kit_for(name, element) or {}
+        curated = self.profiles.get(name)
+        ours = self.role_overrides.get(name) or ({"role": kit["role"]} if kit.get("role") else None)
+        if element is None and (item := self.items.get(name)):
+            element = item.element
+        info = classify(kit, element, curated.role if curated else None, ours)
+        self._profile_cache[key] = info
+        return info
 
     def character_icons(
         self, name: str, char_id: str | None = None
@@ -252,6 +276,7 @@ class Catalog:
         rules = _read_yaml(data_dir / "party_rules.yaml") or {}
         support = rules.pop("support_value", {}) or {}
         traveler = (_read_yaml(data_dir / "traveler.yaml") or {}).get("elements") or {}
+        role_overrides = _read_yaml(data_dir / "roles.yaml") or {}
         return cls(
             standard=standard,
             banners=banners,
@@ -260,6 +285,7 @@ class Catalog:
             party_rules=rules,
             support_value=support,
             traveler=traveler,
+            role_overrides=role_overrides,
             endgame=_read_yaml(gen_dir / "endgame.yaml") or {},
             endgame_rules=_read_yaml(data_dir / "endgame_rules.yaml") or {},
             farming=_read_yaml(gen_dir / "farming.yaml") or {},

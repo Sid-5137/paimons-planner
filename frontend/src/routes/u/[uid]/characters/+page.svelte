@@ -12,6 +12,7 @@
 	let missing = $state(false);
 	let error = $state<string | null>(null);
 	let element = $state<string>('');
+	let role = $state<string>('');
 	let q = $state('');
 	let sort = $state<'level' | 'needs' | 'crit' | 'cons'>('level');
 	let open = $state<string | null>(null);
@@ -48,6 +49,7 @@
 		let list = (roster?.characters ?? []).filter(
 			(c) =>
 				(!element || c.element === element) &&
+				(!role || c.role?.role === role) &&
 				(!q || c.name.toLowerCase().includes(q.trim().toLowerCase()))
 		);
 		if (sort === 'needs') list = [...list].sort((a, b) => rankForWork(a) - rankForWork(b));
@@ -93,13 +95,49 @@
 		medium: 'bg-gold-400',
 		low: 'bg-night-400'
 	};
-	const ROLE: Record<string, string> = {
-		dps: 'Main damage dealer',
-		sub_dps: 'Off-field damage',
-		support: 'Support',
-		healer: 'Healer',
-		shielder: 'Shielder'
+	// Main DPS, Sub-DPS, Support (app/recommend/roles.py on the server).
+	const ROLE_GROUPS = [
+		{ key: 'dps', name: 'Main DPS', hint: 'On the field dealing most of the damage' },
+		{ key: 'sub_dps', name: 'Sub-DPS', hint: 'Damage from off the field or in short bursts' },
+		{ key: 'support', name: 'Support', hint: 'Heal, shield, buff or debuff for the team' }
+	] as const;
+	const TAG_STYLE: Record<string, string> = {
+		healer: 'bg-guaranteed/15 text-guaranteed',
+		shielder: 'bg-geo/15 text-geo',
+		buffer: 'bg-gold-400/15 text-gold-300',
+		debuffer: 'bg-r4/15 text-r4',
+		battery: 'bg-electro/15 text-electro',
+		converter: 'bg-hydro/15 text-hydro',
+		off_field: 'bg-white/[0.06] text-night-300'
 	};
+	const ROLE_STYLE: Record<string, string> = {
+		dps: 'bg-pyro/15 text-pyro ring-1 ring-pyro/30',
+		sub_dps: 'bg-anemo/15 text-anemo ring-1 ring-anemo/30',
+		support: 'bg-hydro/15 text-hydro ring-1 ring-hydro/30'
+	};
+	const byRole = $derived(
+		Object.fromEntries(
+			ROLE_GROUPS.map((g) => [
+				g.key,
+				(roster?.characters ?? [])
+					.filter((c) => c.role?.role === g.key && c.level > 1)
+					.sort((a, b) => b.level - a.level || b.rarity - a.rarity)
+			])
+		) as Record<string, Character[]>
+	);
+	const ROLE_PREVIEW = 5;
+	let rolesOpen = $state<Record<string, boolean>>({});
+	function jumpTo(c: Character) {
+		role = '';
+		element = '';
+		q = '';
+		open = c.id;
+		setTimeout(() =>
+			document
+				.getElementById(`char-${c.id}`)
+				?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+		);
+	}
 	const iconFor = (name: string) => roster?.characters.find((c) => c.name === name);
 
 	function cvTone(cv: number): string {
@@ -184,7 +222,71 @@
 		</section>
 	{/if}
 
+	<section class="mt-6">
+		<h2 class="text-lg">Roles</h2>
+		<p class="text-xs text-night-400">
+			How each character is played, read from their own kit (attack infusions, summons, heals,
+			shields, buffs). Tap one to see why. Characters still at level 1 are left out.
+		</p>
+		<div class="mt-3 grid gap-3 lg:grid-cols-3">
+			{#each ROLE_GROUPS as g (g.key)}
+				<div class="panel p-3">
+					<div class="flex items-baseline justify-between gap-2">
+						<p class="font-display font-semibold text-night-100">
+							<span class="rounded-md px-1.5 py-0.5 text-xs {ROLE_STYLE[g.key]}">{g.name}</span>
+						</p>
+						<span class="text-xs text-night-400 tabular-nums">{byRole[g.key].length}</span>
+					</div>
+					<p class="mt-1 text-[11px] text-night-400">{g.hint}</p>
+					<ul class="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
+						{#each rolesOpen[g.key] ? byRole[g.key] : byRole[g.key].slice(0, ROLE_PREVIEW) as c (c.id)}
+							<li>
+								<button
+									class="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1 text-left hover:bg-white/[0.04]"
+									onclick={() => jumpTo(c)}
+								>
+									<ItemIcon name={c.name} icon={c.icon} rarity={c.rarity} size={32} round />
+									<span class="min-w-0 flex-1">
+										<span class="block truncate text-sm text-night-100">{c.name}</span>
+										<span class="block truncate text-[10px] text-night-400"
+											>{[
+												`Lv ${c.level}`,
+												...c.role.tags.filter((t) => t.key !== 'off_field').map((t) => t.name)
+											].join(' · ')}</span
+										>
+									</span>
+									{#if c.build.grade !== '-'}
+										<span class="text-xs font-semibold text-night-300">{c.build.grade}</span>
+									{/if}
+								</button>
+							</li>
+						{:else}
+							<li class="px-1.5 py-1 text-xs text-night-400">Nobody yet.</li>
+						{/each}
+					</ul>
+					{#if byRole[g.key].length > ROLE_PREVIEW}
+						<button
+							class="mt-1 px-1.5 text-xs text-gold-400 hover:text-gold-300"
+							aria-expanded={!!rolesOpen[g.key]}
+							onclick={() => (rolesOpen[g.key] = !rolesOpen[g.key])}
+						>
+							{rolesOpen[g.key] ? 'Show fewer' : `Show all ${byRole[g.key].length}`}
+						</button>
+					{/if}
+				</div>
+			{/each}
+		</div>
+	</section>
+
 	<div class="mt-6 flex flex-wrap items-center gap-2">
+		<div class="segmented flex-wrap">
+			<button aria-pressed={role === ''} onclick={() => (role = '')}>Any role</button>
+			{#each ROLE_GROUPS as g (g.key)}
+				<button aria-pressed={role === g.key} onclick={() => (role = role === g.key ? '' : g.key)}
+					>{g.name}</button
+				>
+			{/each}
+		</div>
 		<div class="segmented flex-wrap">
 			<button aria-pressed={element === ''} onclick={() => (element = '')}>All</button>
 			{#each elements as el (el)}
@@ -221,7 +323,7 @@
 	<div class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 		{#each shown as c (c.id)}
 			{@const bonus = dmgBonus(c)}
-			<article class="panel flex flex-col overflow-hidden">
+			<article id="char-{c.id}" class="panel flex flex-col overflow-hidden">
 				<button
 					class="flex items-center gap-3 p-4 text-left"
 					onclick={() => (open = open === c.id ? null : c.id)}
@@ -244,6 +346,20 @@
 						<p class="mt-0.5 truncate text-xs text-night-400">
 							{c.weapon.name} · Lv {c.weapon.level} · R{c.weapon.refinement}
 						</p>
+						{#if c.role}
+							<p class="mt-1.5 flex flex-wrap gap-1">
+								<span
+									class="rounded-md px-1.5 py-0.5 text-[10px] font-semibold {ROLE_STYLE[
+										c.role.role
+									]}">{c.role.name}</span
+								>
+								{#each c.role.tags.filter((t) => t.key !== 'off_field') as t (t.key)}
+									<span class="rounded-md px-1.5 py-0.5 text-[10px] {TAG_STYLE[t.key] ?? ''}"
+										>{t.name}</span
+									>
+								{/each}
+							</p>
+						{/if}
 					</div>
 					<div class="flex flex-col items-center">
 						{#if c.build.grade !== '-'}
@@ -297,6 +413,19 @@
 								{/each}
 							</ul>
 						{/if}
+						{#if c.role?.reasons.length}
+							<p class="mb-1.5 font-semibold tracking-wider text-night-400 uppercase">
+								Why {c.role.name}
+							</p>
+							<ul class="mb-3 space-y-1 text-night-200">
+								{#each c.role.reasons as r, i (i)}<li>· {r}</li>{/each}
+								{#if c.role.ours}
+									<li class="text-night-400">
+										· Role set by us (how this character is usually played).
+									</li>
+								{/if}
+							</ul>
+						{/if}
 						{#if c.build.good.length}
 							<ul class="mb-3 space-y-1 text-guaranteed">
 								{#each c.build.good as g, i (i)}<li>✓ {g}</li>{/each}
@@ -304,9 +433,7 @@
 						{/if}
 						<div class="mb-3 rounded-lg bg-white/[0.03] px-3 py-2 text-night-300">
 							<p>
-								<span class="text-gold-200"
-									>{ROLE[c.build.profile.role] ?? c.build.profile.role}</span
-								>
+								<span class="text-gold-200">{c.role?.name ?? c.build.profile.role}</span>
 								· scales on {c.build.profile.scaling.toUpperCase()} · Energy Recharge ~{c.build
 									.profile.energy_recharge}%
 							</p>
