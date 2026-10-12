@@ -357,7 +357,15 @@ def catalog_characters(catalog: CatalogDep):
     chars = [i for i in catalog.items.values() if i.kind == "character"]
     chars.sort(key=lambda i: (-i.rarity, i.name))
     return [
-        {"name": i.name, "element": i.element, "rarity": i.rarity, "icon": i.icon} for i in chars
+        {
+            "name": i.name,
+            "element": i.element,
+            "rarity": i.rarity,
+            "icon": i.icon,
+            "weapon_type": i.weapon_type,
+            "release": i.release,
+        }
+        for i in chars
     ]
 
 

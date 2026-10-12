@@ -59,6 +59,7 @@ class Item:
     side_icon: str | None = None
     kit: dict | None = None  # characters: facts derived from game data (scaling, burst cost…)
     material_series: int | None = None  # weapons: ascension material series (data/farming.yaml)
+    release: str | None = None  # "YYYY-MM-DD" the item came out (characters)
 
 
 def _parse_time(value) -> datetime:
@@ -268,6 +269,7 @@ class Catalog:
                 side_icon=i.get("side_icon"),
                 kit=i.get("kit"),
                 material_series=i.get("material_series"),
+                release=str(i["release"]) if i.get("release") else None,
             )
             for i in items_raw
         }

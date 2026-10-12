@@ -315,7 +315,13 @@ export const api = {
 	wishlist: (uid: string) => request<WishlistItem[]>(`/api/accounts/${uid}/wishlist`),
 	addWish: (
 		uid: string,
-		body: { name: string; copies: number; target_label: string | null; target_date: string | null }
+		body: {
+			name: string;
+			copies: number;
+			target_label: string | null;
+			target_date: string | null;
+			future?: boolean;
+		}
 	) => request<WishlistItem>(`/api/accounts/${uid}/wishlist`, json('POST', body)),
 	removeWish: (uid: string, id: number) =>
 		request<void>(`/api/accounts/${uid}/wishlist/${id}`, { method: 'DELETE' }),

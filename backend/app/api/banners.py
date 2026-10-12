@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timedelta
 
 from fastapi import APIRouter, HTTPException, Request
@@ -72,8 +73,13 @@ def schedule(account: AccountDep, catalog: CatalogDep):
     }
 
 
+# A character that isn't in the game yet (no leak sources: the player types the name).
+FUTURE_NAME = re.compile(r"[A-Za-z][A-Za-z .'-]{1,39}")
+
+
 class WishlistIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+    future: bool = False  # a character that isn't out yet, typed by the player
     copies: int = Field(default=1, ge=1, le=7)
     target_label: str | None = Field(default=None, max_length=80)
     target_date: datetime | None = None
@@ -89,6 +95,7 @@ def _entry_view(e: WishlistEntry, catalog, now: datetime) -> dict:
         "icon": item.icon if item else None,
         "rarity": item.rarity if item else None,
         "element": item.element if item else None,
+        "released": item is not None,
         "target_label": e.target_label,
         "target_date": e.target_date.isoformat(sep=" ") if e.target_date else None,
         "days_left": round((e.target_date - now).total_seconds() / 86400, 1)
@@ -107,17 +114,26 @@ def get_wishlist(account: AccountDep, session: SessionDep, catalog: CatalogDep):
 def add_to_wishlist(
     body: WishlistIn, account: AccountDep, session: SessionDep, catalog: CatalogDep
 ):
-    item = catalog.items.get(body.name)
-    if item is None or item.kind not in ("character", "weapon") or item.rarity < 4:
+    name = " ".join(body.name.split())
+    item = catalog.items.get(name) or next(
+        (i for i in catalog.items.values() if i.name.casefold() == name.casefold()), None
+    )
+    if item is not None:
+        if item.kind not in ("character", "weapon") or item.rarity < 4:
+            raise HTTPException(400, "Pick a 4★ or 5★ character or weapon.")
+        name, kind = item.name, item.kind
+    elif body.future and FUTURE_NAME.fullmatch(name):
+        kind = "character"  # odds as for any featured 5★; icons appear once they're out
+    else:
         raise HTTPException(400, "Pick a 4★ or 5★ character or weapon.")
     target = body.target_date.replace(tzinfo=None) if body.target_date else None
     entry = repo.add_wishlist(
         session,
         WishlistEntry(
             account_id=account.id,
-            name=item.name,
-            kind=item.kind,
-            copies=min(body.copies, 7 if item.kind == "character" else 5),
+            name=name,
+            kind=kind,
+            copies=min(body.copies, 7 if kind == "character" else 5),
             target_label=body.target_label,
             target_date=target,
         ),

@@ -467,10 +467,24 @@ def test_schedule_and_wishlist(linked_client):
     assert r.status_code == 201, r.text
     entry = r.json()
     assert entry["kind"] == "character" and entry["icon"] == "UI_AvatarIcon_Furina"
+    assert entry["released"]
     assert c.post(f"/api/accounts/{UID}/wishlist", json={"name": "Dull Blade"}).status_code == 400
-    assert [e["name"] for e in c.get(f"/api/accounts/{UID}/wishlist").json()] == ["Furina"]
-    assert c.delete(f"/api/accounts/{UID}/wishlist/{entry['id']}").status_code == 204
+    # Names match whatever the case; someone not in the game yet needs `future`.
+    vesna = c.post(f"/api/accounts/{UID}/wishlist", json={"name": "  vesna "}).json()
+    assert vesna["name"] == "Vesna" and vesna["released"]
+    assert c.post(f"/api/accounts/{UID}/wishlist", json={"name": "Someone New"}).status_code == 400
+    soon = c.post(f"/api/accounts/{UID}/wishlist", json={"name": "Someone New", "future": True})
+    assert soon.status_code == 201
+    assert soon.json()["kind"] == "character" and not soon.json()["released"]
+    bad = {"name": "<script>", "future": True}
+    assert c.post(f"/api/accounts/{UID}/wishlist", json=bad).status_code == 400
+    names = [e["name"] for e in c.get(f"/api/accounts/{UID}/wishlist").json()]
+    assert sorted(names) == ["Furina", "Someone New", "Vesna"]
+    for e in c.get(f"/api/accounts/{UID}/wishlist").json():
+        assert c.delete(f"/api/accounts/{UID}/wishlist/{e['id']}").status_code == 204
     assert c.get(f"/api/accounts/{UID}/wishlist").json() == []
+    chars = c.get("/api/catalog/characters").json()
+    assert next(x for x in chars if x["name"] == "Vesna")["release"]
 
 
 def test_balance_endpoint_with_anchor(linked_client, monkeypatch):

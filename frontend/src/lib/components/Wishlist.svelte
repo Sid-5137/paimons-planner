@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, ApiError } from '$lib/api';
 	import { pct, shortDate } from '$lib/format';
+	import CharacterPicker from './CharacterPicker.svelte';
 	import ItemIcon from './ItemIcon.svelte';
 	import type { CatalogCharacter, PlanResult, Schedule, WhatIf, WishlistItem } from '$lib/types';
 
@@ -21,7 +22,7 @@
 
 	$effect(() => {
 		for (const item of items) {
-			if (item.kind !== 'character' || item.name in fit) continue;
+			if (item.kind !== 'character' || !item.released || item.name in fit) continue;
 			fit[item.name] = null;
 			api
 				.whatIf(uid, [item.name])
@@ -40,6 +41,7 @@
 	let error = $state<string | null>(null);
 
 	let name = $state('');
+	let future = $state(false);
 	let copies = $state(0);
 	let target = $state('');
 	let customDate = $state('');
@@ -54,6 +56,13 @@
 			})
 			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load the wishlist.'));
 	});
+
+	const featured = $derived(
+		(schedule?.current ?? [])
+			.filter((b) => b.gacha_type === '301' || b.gacha_type === '400')
+			.flatMap((b) => [...b.featured5, ...b.featured4].map((i) => i.name))
+			.filter((n, i, all) => all.indexOf(n) === i)
+	);
 
 	// Target choices: end of current banners, then projected phases of the next versions.
 	const targets = $derived.by(() => {
@@ -88,13 +97,15 @@
 				name,
 				copies: copies + 1,
 				target_label: label,
-				target_date: date
+				target_date: date,
+				future
 			});
 			items = [...items, entry].sort((a, b) =>
 				(a.target_date ?? '').localeCompare(b.target_date ?? '')
 			);
 			adding = false;
 			name = '';
+			future = false;
 			copies = 0;
 		} catch (e) {
 			error = e instanceof ApiError ? e.message : 'Could not add it.';
@@ -166,17 +177,11 @@
 
 	{#if adding}
 		<div
-			class="mt-4 grid gap-3 rounded-xl bg-white/[0.03] p-4 sm:grid-cols-[1fr_auto_1fr_auto] sm:items-end"
+			class="mt-4 grid gap-3 rounded-xl bg-white/[0.03] p-4 sm:grid-cols-[auto_1fr_auto] sm:items-end"
 		>
-			<label>
-				<span class="label">Character</span>
-				<select class="input" bind:value={name}>
-					<option value="">— choose —</option>
-					{#each catalog as c (c.name)}
-						<option value={c.name}>{c.name} · {c.rarity}★</option>
-					{/each}
-				</select>
-			</label>
+			<div class="sm:col-span-3">
+				<CharacterPicker characters={catalog} {featured} bind:name bind:future />
+			</div>
 			<label>
 				<span class="label">Copies</span>
 				<select class="input" bind:value={copies}>
@@ -212,6 +217,7 @@
 							<span class="text-sm text-night-300">C{item.copies - 1}</span>
 						</p>
 						<p class="text-xs text-night-400">
+							{#if !item.released}<span class="text-gold-300">Not out yet · </span>{/if}
 							{item.target_label ?? 'Any time'}{item.target_date
 								? ` · ${Math.max(0, Math.floor(item.days_left ?? 0))} days away`
 								: ''}

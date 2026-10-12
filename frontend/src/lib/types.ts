@@ -425,6 +425,9 @@ export interface CatalogCharacter {
 	element: string | null;
 	rarity: number;
 	icon: string | null;
+	weapon_type: string | null;
+	/** "YYYY-MM-DD" they came out. */
+	release: string | null;
 }
 
 export interface ProjectedVersion {
@@ -453,6 +456,8 @@ export interface WishlistItem {
 	icon: string | null;
 	rarity: number | null;
 	element: string | null;
+	/** False for a character that isn't in the game yet (typed by the player). */
+	released: boolean;
 	target_label: string | null;
 	target_date: string | null;
 	days_left: number | null;
