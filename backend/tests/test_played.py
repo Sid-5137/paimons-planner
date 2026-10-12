@@ -262,3 +262,32 @@ def test_unlinked_or_unsynced_accounts_say_so(client):
         repo.get_or_create_account(s, "local", UID, None)
     body = client.get(f"/api/accounts/{UID}/teams/played").json()
     assert body == {"linked": False, "available": False}
+
+
+def test_the_team_you_play_now(linked_client, monkeypatch):  # noqa: F811
+    from test_linking import ROSTER
+
+    people = [("10000089", "Furina", "Hydro"), ("10000032", "Bennett", "Pyro")]
+    people += [("10000023", "Xiangling", "Pyro"), ("10000047", "Kaedehara Kazuha", "Anemo")]
+    roster = [{**ROSTER[0], "id": i, "name": n, "element": e} for i, n, e in people]
+
+    async def fetch(cookies, uid):
+        return roster
+
+    monkeypatch.setattr(hoyolab, "fetch_roster", fetch)
+    c = linked_client
+    _link(c)
+    url = f"/api/accounts/{UID}/teams/current"
+    assert c.get(url).json() == {"names": None}
+    names = ["Bennett", "Xiangling", "Kaedehara Kazuha", "Furina"]
+    r = c.put(url, json={"names": names})
+    assert r.status_code == 200, r.text
+    assert r.json()["names"] == names and r.json()["team"]["grade"] in "SABCD"
+    got = c.get(url).json()
+    assert got["names"] == names and [m["name"] for m in got["team"]["members"]] == names
+    # Only characters you own, four different ones.
+    assert c.put(url, json={"names": names[:3] + ["Xingqiu"]}).status_code == 400
+    assert c.put(url, json={"names": names[:3] + ["Bennett"]}).status_code == 400
+    assert c.put(url, json={"names": names[:3]}).status_code == 422
+    assert c.delete(url).status_code == 204
+    assert c.get(url).json() == {"names": None}

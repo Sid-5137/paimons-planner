@@ -15,6 +15,7 @@ import type {
 	WhatIf,
 	LiveStatus,
 	PlayedTeams,
+	CurrentTeam,
 	RatedTeam,
 	AccountMap,
 	MapCatalog,
@@ -256,6 +257,9 @@ export const api = {
 	status: (uid: string) => request<LiveStatus>(`/api/accounts/${uid}/status`),
 	teams: (uid: string) => request<TeamsResponse>(`/api/accounts/${uid}/teams`),
 	playedTeams: (uid: string) => request<PlayedTeams>(`/api/accounts/${uid}/teams/played`),
+	currentTeam: (uid: string) => request<CurrentTeam>(`/api/accounts/${uid}/teams/current`),
+	setCurrentTeam: (uid: string, names: string[]) =>
+		request<CurrentTeam>(`/api/accounts/${uid}/teams/current`, json('PUT', { names })),
 	rateTeam: (uid: string, names: string[]) =>
 		request<RatedTeam>(
 			`/api/accounts/${uid}/teams/rate?${names.map((n) => `names=${encodeURIComponent(n)}`).join('&')}`

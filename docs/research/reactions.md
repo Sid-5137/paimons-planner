@@ -103,8 +103,8 @@ Lunar and Stellar reaction hits aren't bigger per trigger. They win because:
 | Reaction | Weight | Needs | Why |
 |---|---|---|---|
 | Lunar-Charged | 9 | Electro + Hydro + converter | Crits, ignores DEF, contributions add up, the deepest buff pool |
-| Stellar-Conduct | 8 | Cryo + Electro + converter | Polestar Field ×2 coefficient, +40% Cryo/Electro DMG, −40% Physical RES |
-| Stellar Swirl | 7.5 | Anemo + Cryo + converter | Crits, vortex coefficient up to 3, contributions add up; one vortex per 3 s |
+| Stellar-Conduct | 9 | Cryo + Electro + converter | Polestar Field ×2 coefficient, +40% Cryo/Electro DMG, −40% Physical RES; KQM rates its teams above Stellar Swirl's |
+| Stellar Swirl | 8.5 | Anemo + Cryo + converter | Crits, vortex coefficient up to 3, contributions add up; one vortex per 3 s |
 | Lunar-Bloom | 7 | Hydro + Dendro + converter | Carried by talents; capped by Verdant Dew |
 | Lunar-Crystallize | 7 | Geo + Hydro + converter | Coefficient 1.6, no ICD |
 | Vaporize, Melt | 7 | the main damage dealer triggers it | ×2.7–4 on the trigger's hit |
@@ -124,3 +124,18 @@ Lunar and Stellar reaction hits aren't bigger per trigger. They win because:
 - **Swirl** is never the headline reaction when the team makes another one.
 - **Converters replace base reactions**: Lunar-Charged replaces Electro-Charged; Stellar-Conduct replaces Superconduct; Lunar-Bloom replaces Bloom, Hyperbloom and Burgeon.
 - **Exact search**: the search stays exact, because the elements' bound uses full weights and a converter's bound carries its special reaction's points.
+- **Resonance**: when the headline reaction is Lunar or Stellar, Pyro (+25% ATK) and Geo (+15% DMG) resonance count half, since that damage ignores DMG% bonuses and runs on Elemental Mastery. Halving only lowers a score, so the search's bound still holds.
+
+## 7.1 evidence for the Stellar weights (read 2026-10-12)
+
+Stellar-Conduct went from 8 to 9 and Stellar Swirl from 7.5 to 8.5 (Melt and Vaporize stay at 7).
+
+- **Usage:** in the Spiral Abyss cycle from Sep 16 to Oct 16, all of the top 5 first-half teams were Stellar. The second half was led by Lunar-Charged. The first half had a Swirl/Stellar Swirl blessing, which inflates those numbers.
+  - One usage site (n = 1,374) had Odette at 77% and Mizuki at 25%, with Diluc and Xiangling at 0%.
+  - Sources: [genshin-builds](https://genshin-builds.com/en/abyss/teams) and [AZA.GG](https://genshin.aza.gg/spiral-abyss).
+- **KQM** ([Stellar guide](https://keqingmains.com/misc/stellar-reaction-guide/), [Sandrone](https://keqingmains.com/q/sandrone-quickguide/), 7.0–7.1): Stellar-Conduct teams beat Stellar Swirl teams, and Lunar-Charged is a viable alternative.
+- **Cryo Traveler as the only converter** works. Their bonus is +7% at 2000 ATK, against +14% for Odette, Sandrone and Vesna. 5★ converters mostly add the rest of their kits.
+  - Sources: [Game8](https://game8.co/games/Genshin-Impact/archives/613906) (read only) and [allthings.how](https://allthings.how/spiral-abyss-floor-12-first-half-best-mizuki-stellar-swirl-team-7-1/).
+- **Mizuki:** most of her Stellar damage comes from the free Witch's Revelation upgrade (a world quest, Lv70+). HoYoLAB doesn't show whether a player has it, so the engine assumes they do.
+  - Sources: [KQM Mizuki](https://keqingmains.com/q/mizuki-quickguide/) and [Timesaver](https://timesaver.gg/blog/genshin-mizuki-build).
+- **What drives Stellar damage:** EM and crit drive it far more than level (direct Stellar damage has no level multiplier). Only the top two contributors count.

@@ -13,6 +13,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel, Field
 
 from app.api.deps import AccountDep, CatalogDep, SessionDep
 from app.api.views import server_now
@@ -414,21 +415,19 @@ async def teams_played(
     return {"linked": linked, "available": True, **rated}
 
 
-@router.get("/accounts/{uid}/teams/rate")
-def teams_rate(
-    account: AccountDep,
-    session: SessionDep,
-    catalog: CatalogDep,
-    names: Annotated[list[str], Query(max_length=4)],
-):
-    """Any four characters rated (ones you don't own as if built), with the best swaps."""
+def _rate(account, session, catalog: Catalog, names: list[str], owned_only: bool = False):
+    """Four characters rated (ones you don't own as if built, unless `owned_only`), with the
+    best swaps from your characters."""
     _, members, _, _ = _load(session, account, catalog)
     by_name = {m.name: m for m in members}
     if len(names) != 4 or len(set(names)) != 4:
         raise HTTPException(400, "Pick 4 different characters.")
     team = []
     for n in names:
-        m = by_name.get(n) or candidate(catalog, n, account.adventure_rank)
+        m = by_name.get(n)
+        if m is None and owned_only:
+            raise HTTPException(400, f"{n} isn't in your synced characters.")
+        m = m or candidate(catalog, n, account.adventure_rank)
         if m is None:
             raise HTTPException(404, f"Unknown character: {n}")
         team.append(m)
@@ -451,3 +450,46 @@ def teams_rate(
             for s in swaps
         ],
     }
+
+
+@router.get("/accounts/{uid}/teams/rate")
+def teams_rate(
+    account: AccountDep,
+    session: SessionDep,
+    catalog: CatalogDep,
+    names: Annotated[list[str], Query(max_length=4)],
+):
+    """Any four characters rated (ones you don't own as if built), with the best swaps."""
+    return _rate(account, session, catalog, names)
+
+
+# --- The team you play now (HoYoLAB doesn't share the in-game party, so you pick it) -----
+
+
+class CurrentTeamIn(BaseModel):
+    names: list[str] = Field(min_length=4, max_length=4)
+
+
+@router.get("/accounts/{uid}/teams/current")
+def current_team(account: AccountDep, session: SessionDep, catalog: CatalogDep):
+    names = repo.current_team(session, account.id)
+    if not names:
+        return {"names": None}
+    try:
+        return {"names": names, **_rate(account, session, catalog, names)}
+    except HTTPException:  # no roster any more, or a character no longer known
+        return {"names": names}
+
+
+@router.put("/accounts/{uid}/teams/current")
+def set_current_team(
+    body: CurrentTeamIn, account: AccountDep, session: SessionDep, catalog: CatalogDep
+):
+    rated = _rate(account, session, catalog, body.names, owned_only=True)
+    repo.save_current_team(session, account.id, body.names)
+    return {"names": body.names, **rated}
+
+
+@router.delete("/accounts/{uid}/teams/current", status_code=204)
+def clear_current_team(account: AccountDep, session: SessionDep):
+    repo.save_current_team(session, account.id, None)

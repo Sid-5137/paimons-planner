@@ -2,6 +2,7 @@
 	import { page } from '$app/state';
 	import { api, ApiError } from '$lib/api';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import CurrentTeam from '$lib/components/CurrentTeam.svelte';
 	import PlayedTeams from '$lib/components/PlayedTeams.svelte';
 	import RateTeam from '$lib/components/RateTeam.svelte';
 	import ReactionTeams from '$lib/components/ReactionTeams.svelte';
@@ -84,6 +85,7 @@
 		{#each [0, 1, 2, 3] as i (i)}<div class="panel h-56 animate-pulse"></div>{/each}
 	</div>
 {:else}
+	<CurrentTeam {uid} roster={data.roster} />
 	<PlayedTeams {uid} />
 
 	<section class="mt-8">

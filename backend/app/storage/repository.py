@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import secrets
 from collections.abc import Iterable
 from datetime import datetime
@@ -20,6 +21,7 @@ from .models import (
     BalanceAnchor,
     BannerTarget,
     CurrencyLogEntry,
+    CurrentTeam,
     Feedback,
     HoyolabLink,
     ImportRun,
@@ -196,6 +198,7 @@ def delete_account(s: Session, account: Account) -> None:
         AccountStatus,
         AccountProgress,
         PlayedTeams,
+        CurrentTeam,
         MapMark,
         WishlistEntry,
         CurrencyLogEntry,
@@ -500,6 +503,24 @@ def save_played(s: Session, account_id: int, data: str) -> None:
 
 def get_played(s: Session, account_id: int) -> PlayedTeams | None:
     return s.get(PlayedTeams, account_id)
+
+
+def current_team(s: Session, account_id: int) -> list[str] | None:
+    row = s.get(CurrentTeam, account_id)
+    return json.loads(row.members) if row else None
+
+
+def save_current_team(s: Session, account_id: int, names: list[str] | None) -> None:
+    """Saves the player's current party; None forgets it."""
+    row = s.get(CurrentTeam, account_id)
+    if names is None:
+        if row is not None:
+            s.delete(row)
+    else:
+        row = row or CurrentTeam(account_id=account_id, members="[]")
+        row.members, row.updated_at = json.dumps(names), utcnow()
+        s.add(row)
+    s.commit()
 
 
 # --- Map page: spots the player ticked off -----------------------------------------------

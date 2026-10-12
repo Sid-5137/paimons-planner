@@ -63,9 +63,10 @@
 </script>
 
 <section class="mt-6">
-	<h2 class="text-xl">Teams you played</h2>
+	<h2 class="text-xl">Teams from your endgame runs</h2>
 	<p class="text-sm text-night-400">
-		The exact teams you took into each mode, from your Battle Chronicle, rated, with the swap from
+		The teams you took into Spiral Abyss, Imaginarium Theater and Stygian Onslaught, as your Battle
+		Chronicle recorded them (not necessarily the party you have on now), rated, with the swap from
 		your own characters that helps most.
 	</p>
 

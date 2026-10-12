@@ -90,14 +90,14 @@ SPECIAL_REACTIONS = {
         _reaction(
             "Stellar-Conduct",
             ("Cryo", "Electro"),
-            8,
+            9,
             converter=True,
             replaces=("Superconduct",),
         ),
         _reaction(
             "Stellar-Swirl",
             ("Anemo", "Cryo"),
-            7.5,
+            8.5,
             converter=True,
             contributors=True,
             title="Stellar Swirl",
@@ -143,6 +143,9 @@ RESONANCE_POINTS = {
     "Electro": 2,
     "Anemo": 1,
 }
+# Lunar and Stellar damage ignores DMG% bonuses and runs on Elemental Mastery, so when one
+# is a team's headline reaction, ATK and DMG% resonances count half (docs/research/reactions.md).
+SPECIAL_HALF_RESONANCE = frozenset({"Pyro", "Geo"})
 # Points for a met rule that is a real synergy (e.g. an element-only buff turned on).
 RULE_BONUS = {"only_elements": 6, "element_count": 4, "needs_elements": 4, "any": 4}
 
@@ -337,15 +340,15 @@ def _reaction_points(
     carry: _Facts,
     active: dict[str, list[str]],
     notes: _Notes | None,
-) -> float:
+) -> tuple[float, bool]:
     """The team's reactions: the best one in full and a quarter of the next, each scaled by
-    whether it feeds the main damage dealer."""
+    whether it feeds the main damage dealer; and whether the best one is Lunar or Stellar."""
     values = _reaction_values(present, counts, carry, active)
     stellar_swirl = "Stellar-Swirl" in active
     if not values:
         if notes is not None:
             notes.cons.append("Few elemental reactions.")
-        return -4
+        return -4, False
     points = values[0][0] + (SECOND_SHARE * values[1][0] if len(values) > 1 else 0)
     if notes is not None:
         notes.label = values[0][1].shown
@@ -362,7 +365,7 @@ def _reaction_points(
             notes.cons.append(
                 f"{carry.name} (the main damage dealer) doesn't take part in {best.shown}."
             )
-    return POINTS_PER_WEIGHT * points
+    return POINTS_PER_WEIGHT * points, values[0][1].converter
 
 
 class _Notes:
@@ -451,11 +454,13 @@ def _score(
     counts, present, active = _elements(fs)
     if notes is not None:
         notes.label = "Mono " + fs[0].element if len(present) == 1 else "Mixed"
-    score += _reaction_points(fs, present, counts, carry, active, notes)
+    points, special = _reaction_points(fs, present, counts, carry, active, notes)
+    score += points
 
     for element, n in counts.items():
         if n >= 2 and element in RESONANCE:
-            score += RESONANCE_POINTS[element]
+            half = special and element in SPECIAL_HALF_RESONANCE
+            score += RESONANCE_POINTS[element] / (2 if half else 1)
             if pros is not None:
                 pros.append(f"{element} resonance: {RESONANCE[element]}.")
 

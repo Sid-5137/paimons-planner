@@ -360,6 +360,13 @@ export interface RatedTeam {
 	swaps: TeamSwap[];
 }
 
+/** The party the player says they use now (HoYoLAB doesn't share it). */
+export interface CurrentTeam {
+	names: string[] | null;
+	team?: TeamView & { grade: string };
+	swaps?: TeamSwap[];
+}
+
 export interface Addition extends TeamMemberRef {
 	delta: number;
 	replaces: string[];

@@ -156,6 +156,15 @@ class PlayedTeams(SQLModel, table=True):
     data: str
 
 
+class CurrentTeam(SQLModel, table=True):
+    """The party a player says they use now (HoYoLAB doesn't share the in-game party):
+    four character names, JSON."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    updated_at: datetime = Field(default_factory=utcnow)
+    members: str
+
+
 class MapMark(SQLModel, table=True):
     """A spot on the Map page the player ticked off (a chest opened, an oculus collected).
     Spot ids are the HoYoLAB map's."""

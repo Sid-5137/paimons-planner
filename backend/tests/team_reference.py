@@ -105,6 +105,7 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
         feeds = not r.carry or carry.element in r.carry
         options.append((r.weight * (1.0 if feeds else OFF_CARRY), r, feeds))
     options.sort(key=lambda o: (o[1].name == "Swirl", -o[0]))
+    special = bool(options) and options[0][1].converter
     if options:
         top = options[0][0] + (SECOND_SHARE * options[1][0] if len(options) > 1 else 0)
         score += POINTS_PER_WEIGHT * top
@@ -127,7 +128,9 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
 
     for element, n in counts.items():
         if n >= 2 and element in RESONANCE:
-            score += RESONANCE_POINTS[element]
+            # Lunar/Stellar headline: ATK and DMG% resonances count half.
+            half = special and element in ("Pyro", "Geo")
+            score += RESONANCE_POINTS[element] / (2 if half else 1)
             pros.append(f"{element} resonance: {RESONANCE[element]}.")
 
     for m in members:
