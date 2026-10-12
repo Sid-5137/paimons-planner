@@ -163,6 +163,7 @@ class Member:
     level: int = 0  # 0 when unknown (a character you don't own yet)
     constellation: int = 0
     icon: str | None = field(default=None, hash=False, compare=False)
+    also: tuple[str, ...] = ()  # other roles the character can play (recommend/roles.py)
 
 
 @dataclass
@@ -186,6 +187,7 @@ class _Facts:
         "boost",
         "carrier",
         "dps",
+        "can_dps",
         "sustain",
         "enables",
         "wants",
@@ -209,6 +211,7 @@ class _Facts:
         self.boost = m.support / 10 * m.power  # this member's share of the support boost
         self.carrier = m.role in ("dps", "sub_dps")
         self.dps = m.role == "dps"
+        self.can_dps = self.dps or "dps" in m.also
         self.sustain = m.heals or m.shields or m.role in ("healer", "shielder")
         self.enables = team.get("enables", [])
         self.wants = team.get("wants_reactions", [])
@@ -252,19 +255,16 @@ def _base_reactions(present: frozenset[str]) -> tuple[Reaction, ...]:
 
 
 def _carry(fs: tuple[_Facts, ...]) -> tuple[_Facts, bool]:
-    """The main damage dealer: the strongest Main DPS, else the strongest Sub-DPS, else the
-    strongest member; and whether the team has a damage dealer at all."""
+    """The main damage dealer: the strongest Main DPS, else the strongest member who can
+    also play Main DPS (Mizuki), else the strongest Sub-DPS, else the strongest member; and
+    whether the team has a damage dealer at all."""
     carry = None
-    for f in fs:
-        if f.dps and (carry is None or f.power > carry.power):
-            carry = f
-    if carry is not None:
-        return carry, True
-    for f in fs:
-        if f.carrier and (carry is None or f.power > carry.power):
-            carry = f
-    if carry is not None:
-        return carry, True
+    for test in (lambda f: f.dps, lambda f: f.can_dps, lambda f: f.carrier):
+        for f in fs:
+            if test(f) and (carry is None or f.power > carry.power):
+                carry = f
+        if carry is not None:
+            return carry, True
     for f in fs:
         if carry is None or f.power > carry.power:
             carry = f

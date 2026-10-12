@@ -49,7 +49,7 @@
 		let list = (roster?.characters ?? []).filter(
 			(c) =>
 				(!element || c.element === element) &&
-				(!role || c.role?.role === role) &&
+				(!role || c.role?.role === role || !!c.role?.also.some((a) => a.key === role)) &&
 				(!q || c.name.toLowerCase().includes(q.trim().toLowerCase()))
 		);
 		if (sort === 'needs') list = [...list].sort((a, b) => rankForWork(a) - rankForWork(b));
@@ -115,16 +115,23 @@
 		sub_dps: 'bg-anemo/15 text-anemo ring-1 ring-anemo/30',
 		support: 'bg-hydro/15 text-hydro ring-1 ring-hydro/30'
 	};
-	const byRole = $derived(
-		Object.fromEntries(
+	// Each group: the characters whose main role it is, then those who can also play it.
+	const byRole = $derived.by(() => {
+		const built = (roster?.characters ?? [])
+			.filter((c) => c.role && c.level > 1)
+			.sort((a, b) => b.level - a.level || b.rarity - a.rarity);
+		return Object.fromEntries(
 			ROLE_GROUPS.map((g) => [
 				g.key,
-				(roster?.characters ?? [])
-					.filter((c) => c.role?.role === g.key && c.level > 1)
-					.sort((a, b) => b.level - a.level || b.rarity - a.rarity)
+				[
+					...built.filter((c) => c.role.role === g.key).map((c) => ({ c, also: false })),
+					...built
+						.filter((c) => c.role.also.some((a) => a.key === g.key))
+						.map((c) => ({ c, also: true }))
+				]
 			])
-		) as Record<string, Character[]>
-	);
+		) as Record<string, { c: Character; also: boolean }[]>;
+	});
 	const ROLE_PREVIEW = 5;
 	let rolesOpen = $state<Record<string, boolean>>({});
 	function jumpTo(c: Character) {
@@ -239,7 +246,7 @@
 					</div>
 					<p class="mt-1 text-[11px] text-night-400">{g.hint}</p>
 					<ul class="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-1">
-						{#each rolesOpen[g.key] ? byRole[g.key] : byRole[g.key].slice(0, ROLE_PREVIEW) as c (c.id)}
+						{#each rolesOpen[g.key] ? byRole[g.key] : byRole[g.key].slice(0, ROLE_PREVIEW) as { c, also } (c.id)}
 							<li>
 								<button
 									class="flex w-full items-center gap-2.5 rounded-lg px-1.5 py-1 text-left hover:bg-white/[0.04]"
@@ -247,12 +254,17 @@
 								>
 									<ItemIcon name={c.name} icon={c.icon} rarity={c.rarity} size={32} round />
 									<span class="min-w-0 flex-1">
-										<span class="block truncate text-sm text-night-100">{c.name}</span>
+										<span
+											class="block truncate text-sm {also ? 'text-night-300' : 'text-night-100'}"
+											>{c.name}</span
+										>
 										<span class="block truncate text-[10px] text-night-400"
-											>{[
-												`Lv ${c.level}`,
-												...c.role.tags.filter((t) => t.key !== 'off_field').map((t) => t.name)
-											].join(' · ')}</span
+											>{also
+												? `Lv ${c.level} · also, mainly ${c.role.name}`
+												: [
+														`Lv ${c.level}`,
+														...c.role.tags.filter((t) => t.key !== 'off_field').map((t) => t.name)
+													].join(' · ')}</span
 										>
 									</span>
 									{#if c.build.grade !== '-'}
@@ -353,6 +365,12 @@
 										c.role.role
 									]}">{c.role.name}</span
 								>
+								{#each c.role.also as a (a.key)}
+									<span
+										class="rounded-md px-1.5 py-0.5 text-[10px] text-night-300 ring-1 ring-white/10"
+										>also {a.name}</span
+									>
+								{/each}
 								{#each c.role.tags.filter((t) => t.key !== 'off_field') as t (t.key)}
 									<span class="rounded-md px-1.5 py-0.5 text-[10px] {TAG_STYLE[t.key] ?? ''}"
 										>{t.name}</span
@@ -419,6 +437,11 @@
 							</p>
 							<ul class="mb-3 space-y-1 text-night-200">
 								{#each c.role.reasons as r, i (i)}<li>· {r}</li>{/each}
+								{#if c.role.also.length}
+									<li class="text-night-100">
+										· Can also be played as {c.role.also.map((a) => a.name).join(' or ')}.
+									</li>
+								{/if}
 								{#if c.role.ours}
 									<li class="text-night-400">
 										· Role set by us (how this character is usually played).

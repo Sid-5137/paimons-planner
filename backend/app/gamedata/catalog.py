@@ -207,7 +207,9 @@ class Catalog:
             return cached
         kit = self.kit_for(name, element) or {}
         curated = self.profiles.get(name)
-        ours = self.role_overrides.get(name) or ({"role": kit["role"]} if kit.get("role") else None)
+        ours = self.role_overrides.get(name)
+        if ours is None and kit.get("role"):  # the Traveler (data/traveler.yaml)
+            ours = {"role": kit["role"], "also": kit.get("also") or []}
         if element is None and (item := self.items.get(name)):
             element = item.element
         info = classify(kit, element, curated.role if curated else None, ours)

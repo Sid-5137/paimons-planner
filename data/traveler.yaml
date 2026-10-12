@@ -5,6 +5,7 @@
 #   heals, shields
 #   support     0-10: how much they lift a team when built (as support_value in party_rules)
 #   role        dps | sub_dps | support (Characters page and team engine)
+#   also        other roles they can play, e.g. [dps]
 #   team        as items.yaml → kit.team (enables / wants_reactions / works_with_reactions …)
 # Elements left out count as a plain ATK-scaling sub-DPS with no team mechanics.
 elements:
@@ -12,6 +13,7 @@ elements:
     scaling: atk
     support: 5
     role: sub_dps # their Stellar crystals and the conversion matter more than their own attacks
+    also: [dps] # and they can carry a Stellar team from the field themselves
     team:
       # "Illusory Frostmirror": a party's Superconduct and Cryo Swirl become Stellar-Conduct
       # and Stellar Swirl (Base DMG +0.35% per 100 ATK, up to 7%); in Radiance their Skill

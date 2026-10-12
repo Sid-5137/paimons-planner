@@ -58,6 +58,7 @@ def _member(rng: random.Random, name: str, plain: float) -> Member:
         owned=rng.random() < 0.9,
         level=rng.choice([0, 20, 39, 40, 60, 80, 90]),
         constellation=rng.randint(0, 6),
+        also=("dps",) if rng.random() < 0.2 else (),
     )
 
 

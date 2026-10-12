@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field, ValidationError
 from app.api.deps import AccountDep, CatalogDep, ProfileDep, SessionDep
 from app.gamedata.catalog import Catalog
 from app.recommend.build import STAT_LABEL, check_build, map_talents, next_steps
-from app.recommend.roles import TAG_NAME
+from app.recommend.roles import ROLE_NAME, TAG_NAME
 from app.services import linking
 from app.services.helper_codes import CODE_TTL
 from app.settings import REPO_DIR, request_mode
@@ -332,6 +332,7 @@ def role_view(info) -> dict[str, Any]:
         "role": info.role,
         "name": info.name,
         "tags": [{"key": t, "name": TAG_NAME.get(t, t)} for t in info.tags],
+        "also": [{"key": r, "name": ROLE_NAME[r]} for r in info.also],
         "reasons": list(info.reasons),
         "ours": info.source == "ours",
     }

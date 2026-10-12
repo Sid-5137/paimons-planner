@@ -229,6 +229,8 @@ export interface RoleView {
 	role: 'dps' | 'sub_dps' | 'support';
 	name: string;
 	tags: { key: string; name: string }[];
+	/** Other roles their kit supports, e.g. Mizuki: Sub-DPS, also Main DPS. */
+	also: { key: 'dps' | 'sub_dps' | 'support'; name: string }[];
 	reasons: string[];
 	/** Set by us (a hand-written profile or override) rather than read from the kit text. */
 	ours: boolean;

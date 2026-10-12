@@ -37,8 +37,11 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
     counts = Counter(elements)
 
     main = sorted((m for m in members if m.role == "dps"), key=lambda m: -m.power)
-    carriers = main or sorted(
-        (m for m in members if m.role in ("dps", "sub_dps")), key=lambda m: -m.power
+    flex = sorted((m for m in members if "dps" in m.also), key=lambda m: -m.power)
+    carriers = (
+        main
+        or flex
+        or sorted((m for m in members if m.role in ("dps", "sub_dps")), key=lambda m: -m.power)
     )
     carry = carriers[0] if carriers else max(members, key=lambda m: m.power)
     score = 34 * carry.power * (1.0 if carriers else 0.6)

@@ -304,6 +304,7 @@ def test_cookie_link_sync_and_characters(linked_client):
     assert furina["role"]["role"] == "support" and furina["role"]["name"] == "Support"
     assert {"key": "healer", "name": "Healer"} in furina["role"]["tags"]
     assert furina["role"]["reasons"]
+    assert all(a["key"] in ("dps", "sub_dps") for a in furina["role"]["also"])
 
     links = c.get("/api/link").json()
     assert links["secure_storage"] and links["links"][0]["last_sync_at"]

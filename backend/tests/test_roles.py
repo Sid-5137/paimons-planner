@@ -13,7 +13,8 @@ def catalog():
     return Catalog.load(DATA)
 
 
-def kit(heals=False, shields=False, enables=(), **roles):
+def kit(heals=False, shields=False, enables=(), stays=False, **roles):
+    roles["on_field"] = stays
     return {"heals": heals, "shields": shields, "team": {"enables": list(enables)}, "roles": roles}
 
 
@@ -47,6 +48,31 @@ def test_a_main_dps_heal_is_not_a_healer_tag():
     assert "Has healing in their kit (mostly for themselves)." in selfish.reasons
 
 
+def test_other_roles_the_kit_supports():
+    # An on-field state plus an attack signal: a Sub-DPS who can also be the Main DPS.
+    dreamer = classify(kit(stays=True, stance="Dreamdrifter", continuous=True, follows=True))
+    assert dreamer.role == "sub_dps" and dreamer.also == ("dps",)
+    assert dreamer.can("dps") and dreamer.can("sub_dps") and not dreamer.can("support")
+    # The on-field state alone never makes a support a damage dealer (Yaoyao).
+    assert classify(kit(heals=True, stays=True)).also == ()
+    # Off-field damage: a Main DPS who can also be a Sub-DPS.
+    assert classify(kit(infusion=True, attack_focus=4, coordinated=True)).also == ("sub_dps",)
+    # Team help: a Sub-DPS who can also be a Support; a Main DPS needs two kinds (Raiden).
+    assert classify(kit(coordinated=True, buffer=True)).also == ("support",)
+    assert classify(kit(infusion=True, attack_focus=4, buffer=True)).also == ()
+    assert classify(kit(infusion=True, attack_focus=4, buffer=True, battery=True)).also == (
+        "support",
+    )
+    # Ours replaces the kit's guess.
+    assert (
+        classify(
+            kit(stance="Manifest Gale", attack_focus=2), ours={"role": "support", "also": []}
+        ).also
+        == ()
+    )
+    assert classify(kit(), ours={"role": "sub_dps", "also": ["dps"]}).also == ("dps",)
+
+
 def test_converters_are_tagged():
     conv = classify(kit(coordinated=True, enables=["Stellar-Conduct", "Stellar-Swirl"]))
     assert "converter" in conv.tags
@@ -78,6 +104,32 @@ def test_real_characters(catalog):
     assert role("Shikanoin Heizou")[0] == "dps"
     cryo = role("Traveler", "Cryo")
     assert cryo[0] == "sub_dps" and "converter" in cryo[1]
+
+
+def test_real_characters_other_roles(catalog):
+    def also(name, element=None):
+        return catalog.role_for(name, element).also
+
+    assert also("Yumemizuki Mizuki") == ("dps", "support")
+    assert also("Traveler", "Cryo") == ("dps",)
+    assert "dps" in also("Sangonomiya Kokomi")
+    assert also("Raiden Shogun") == ("support",)
+    assert "dps" not in also("Xingqiu") and "dps" not in also("Yaoyao")
+    assert also("Faruzan") == () and also("Xianyun") == ()
+
+
+def test_kit_text_signals(catalog):
+    def sig(name):
+        return catalog.kit_for(name, None)["roles"]
+
+    # "Dreamdrifter will end when Mizuki leaves the field"
+    assert sig("Yumemizuki Mizuki")["on_field"] and sig("Raiden Shogun")["on_field"]
+    assert not sig("Fischl")["on_field"]  # "If Oz is already on the field…"
+    assert sig("Nahida")["keeps_working"]  # "Even if Nahida is not on the field…"
+    # Not self-infusions: a stat swap, a party-wide infusion, an aura on herself.
+    assert not sig("Xingqiu")["infusion"] and not sig("Candace")["infusion"]
+    assert not sig("Xinyan")["infusion"]
+    assert sig("Diluc")["infusion"] and sig("Kamisato Ayaka")["infusion"]
 
 
 def test_every_character_gets_a_role(catalog):

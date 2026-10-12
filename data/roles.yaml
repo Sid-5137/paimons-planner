@@ -3,9 +3,10 @@
 # judgement of how each character is played, like the curated profiles in profiles.yaml
 # (which also set roles and win over the text). Tags add to what the kit text shows.
 #   role: dps | sub_dps | support      tags: healer shielder buffer debuffer battery
-Faruzan: {role: support}
-Xianyun: {role: support}
-Xilonen: {role: support}
+#   also: the other roles they can play (e.g. [dps]); replaces what the kit text suggests
+Faruzan: {role: support, also: []}
+Xianyun: {role: support, also: []}
+Xilonen: {role: support, also: []}
 Candace: {role: support}
 Gorou: {role: support}
 Iansan: {role: support, tags: [buffer]}

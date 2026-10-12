@@ -136,10 +136,18 @@ _PARTY = re.compile(
 _STAT = re.compile(r"ATK|DEF|DMG|CRIT|Elemental Mastery|Energy Recharge|Bonus|Max HP")
 _RAISE = re.compile(r"\b(?:increas\w*|gain\w*|grant\w*|Bonus|elevat\w*)")
 _CARE = re.compile(r"\b(?:heal|restore[sd]? HP|regenerat\w* HP|HP will|shield)\b", re.I)
+_ELEMENT = r"(?:Pyro|Hydro|Anemo|Electro|Dendro|Cryo|Geo)"
+# A character's own attacks turned elemental ("converted to Electro DMG that cannot be
+# overridden", "Geo infusion", "infusing her attacks with Cryo"), not a party-wide one
+# ("Sword, Claymore, and Polearm-wielding characters… obtain a Hydro Infusion": role_facts
+# skips sentences naming characters), a stat swap ("Hydro DMG Bonus… converted to DMG
+# Reduction") or an aura on themselves ("infuses Xinyan with Pyro").
 _INFUSE = re.compile(
-    r"\binfus\w*|\bInfusion\b|cannot be overridden|(?:converted|changed) (?:in)?to \w+ DMG|"
-    r"become[s]? \w+ DMG"
+    rf"cannot be overridden|{_ELEMENT} [Ii]nfusion|infus\w* (?:her |his |their )?(?:attacks?|"
+    rf"blade|weapon)|infused with {_ELEMENT}|(?:converted|changed|converts?) [^.]{{0,40}}?\b"
+    rf"(?:in)?to [^.]{{0,25}}?\b{_ELEMENT} DMG|becomes? {_ELEMENT} DMG"
 )
+_PARTY_INFUSE = re.compile(r"\bcharacters\b", re.I)
 _STANCE = re.compile(
     r"(?:enter(?:s|ing)?|switch(?:es)? (?:it )?to|in|into) (?:the |a |an |her |his )?"
     r"([A-Z][\w'!-]+(?: [A-Z\w'!-]+){0,4}) (?:state|mode)"
@@ -175,6 +183,25 @@ def _sentences(text: str) -> list[str]:
     return [x for x in re.split(r"(?<=[.!?])\s+|\n|·", text) if x.strip()]
 
 
+def _field_patterns(name: str) -> tuple[re.Pattern, re.Pattern]:
+    """ "… ends when <the character> leaves the field" marks an on-field state (Mizuki's
+    Dreamdrifter, Raiden's Musou Isshin); "… even when off-field" marks effects that keep
+    working while they're away (Nahida, Xilonen). Only the character themselves counts:
+    "when Oz / the Kinetic Energy Scale / a party member leaves the field" doesn't."""
+    names = [name, *(t for t in name.split() if len(t) >= 3)]
+    who = r"(?:the\s+)?(?:" + "|".join(re.escape(n) for n in names) + r"|she|he|they)"
+    on = re.compile(
+        rf"\b(?:when|once|if|should)\s+{who}\s+(?:leaves?|leaving)\s+the\s+field|"
+        rf"\b(?:when|once|if)\s+{who}\s+is\s+off-field",
+        re.I,
+    )
+    off = re.compile(
+        rf"\beven\s+(?:if|when)\s+(?:{who}\s+(?:is|are)\s+)?(?:not\s+on\s+the\s+field|off-field)",
+        re.I,
+    )
+    return on, off
+
+
 def role_facts(avatar: dict) -> dict:
     """What the kit text says about how the character is played: on the field (attack
     infusion, a stance that changes their attacks, attacks mentioned again and again) or
@@ -198,8 +225,13 @@ def role_facts(avatar: dict) -> dict:
         for s in _sentences(f"{burst}\n{skill}\n{passives}")
         if _PARTY.search(s) and _RAISE.search(s) and _STAT.search(s) and not _CARE.search(s)
     ]
+    stays_on, keeps_working = _field_patterns(avatar.get("Name", ""))
     return {
-        "infusion": any(_INFUSE.search(s) and "Energy" not in s for s in own),
+        "on_field": bool(stays_on.search(f"{main}\n{passives}")),
+        "keeps_working": bool(keeps_working.search(f"{main}\n{passives}")),
+        "infusion": any(
+            _INFUSE.search(s) and "Energy" not in s and not _PARTY_INFUSE.search(s) for s in own
+        ),
         "stance": stances[0] if stances and _ATTACK.search(f"{na} {skill}") else None,
         "attack_focus": sum(
             1
@@ -721,7 +753,7 @@ UPSTREAM = (
 META_FILE = "snap_meta.json"
 # Bump when the generated files change shape (new fields), so the app regenerates its own
 # copy and prefers a repo copy made by a newer generator.
-GENERATOR_VERSION = 3  # 3: kit.roles (role signals from the kit text)
+GENERATOR_VERSION = 4  # 3: kit.roles (role signals from the kit text); 4: on_field, keeps_working
 GENERATED = (
     "items.yaml",
     "banners.yaml",

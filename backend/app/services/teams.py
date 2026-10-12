@@ -62,6 +62,7 @@ def to_member(
         level=level,
         icon=icon,
         constellation=constellation,
+        also=catalog.role_for(name, element).also,
     )
 
 

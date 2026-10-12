@@ -238,3 +238,16 @@ def test_the_main_dps_is_the_main_damage_dealer():
     # With no Main DPS, the strongest Sub-DPS carries.
     r = score_team((mizuki, KAEYA, BARBARA, XIANGLING), {})
     assert any("Yumemizuki Mizuki (the main damage dealer)" in c for c in r.cons)
+
+
+def test_someone_who_can_also_be_main_dps_carries_before_a_sub_dps():
+    strong_xiangling = m("Xiangling", "Pyro", power=0.95)
+    mizuki = m("Yumemizuki Mizuki", "Anemo", power=0.7, heals=True)
+    r = score_team((mizuki, KAEYA, BARBARA, strong_xiangling), {})
+    assert not any("(the main damage dealer)" in c for c in r.cons)  # Xiangling carries
+    flex = m("Yumemizuki Mizuki", "Anemo", power=0.7, heals=True, also=("dps",))
+    r = score_team((flex, KAEYA, BARBARA, strong_xiangling), {})
+    assert any("Yumemizuki Mizuki (the main damage dealer)" in c for c in r.cons)
+    # A real Main DPS still comes first.
+    r = score_team((DILUC, flex, BARBARA, strong_xiangling), {})
+    assert r.label == "Vaporize" and not any("(the main damage dealer)" in c for c in r.cons)
