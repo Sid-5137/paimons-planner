@@ -17,6 +17,7 @@ import type {
 	PlayedTeams,
 	CurrentTeam,
 	TeamsWith,
+	StellarTeams,
 	RatedTeam,
 	AccountMap,
 	MapCatalog,
@@ -258,6 +259,7 @@ export const api = {
 	status: (uid: string) => request<LiveStatus>(`/api/accounts/${uid}/status`),
 	teams: (uid: string) => request<TeamsResponse>(`/api/accounts/${uid}/teams`),
 	playedTeams: (uid: string) => request<PlayedTeams>(`/api/accounts/${uid}/teams/played`),
+	stellarTeams: (uid: string) => request<StellarTeams>(`/api/accounts/${uid}/teams/stellar`),
 	teamsWith: (uid: string, name: string) =>
 		request<TeamsWith>(`/api/accounts/${uid}/teams/with/${encodeURIComponent(name)}`),
 	currentTeam: (uid: string) => request<CurrentTeam>(`/api/accounts/${uid}/teams/current`),
@@ -271,11 +273,12 @@ export const api = {
 		request<WhatIf>(
 			`/api/accounts/${uid}/teams/whatif?${names.map((n) => `names=${encodeURIComponent(n)}`).join('&')}`
 		),
-	customTeams: (uid: string, names: string[], around: string[]) =>
+	customTeams: (uid: string, names: string[], around: string[], needs: string[] = []) =>
 		request<CustomTeams>(
 			`/api/accounts/${uid}/teams/custom?${[
 				...names.map((n) => `names=${encodeURIComponent(n)}`),
-				...around.map((n) => `around=${encodeURIComponent(n)}`)
+				...around.map((n) => `around=${encodeURIComponent(n)}`),
+				...needs.map((n) => `needs=${encodeURIComponent(n)}`)
 			].join('&')}`
 		),
 	artifacts: (uid: string) => request<ArtifactsView>(`/api/accounts/${uid}/artifacts`),

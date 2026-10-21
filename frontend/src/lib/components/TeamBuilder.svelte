@@ -14,6 +14,14 @@
 	// null = the default pick (everyone built enough to use); an array once the player changes it.
 	let picked = $state<string[] | null>(null);
 	let around = $state('');
+	// Roles the team must have (the server checks each character's role tags).
+	let needs = $state<string[]>([]);
+	const NEEDS = [
+		{ key: 'healer', label: 'Healer' },
+		{ key: 'shielder', label: 'Shielder' },
+		{ key: 'buffer', label: 'Buffer' },
+		{ key: 'battery', label: 'Battery' }
+	];
 	let result = $state<CustomTeams | null>(null);
 	let loading = $state(false);
 	let error = $state<string | null>(null);
@@ -35,7 +43,7 @@
 	$effect(() => {
 		const key = storageKey;
 		const owned = new Set(roster.map((r) => r.name));
-		let saved: { picked?: string[]; around?: string } | null = null;
+		let saved: { picked?: string[]; around?: string; needs?: string[] } | null = null;
 		try {
 			saved = JSON.parse(localStorage.getItem(key) ?? 'null');
 		} catch {
@@ -43,11 +51,12 @@
 		}
 		picked = saved?.picked ? saved.picked.filter((n) => owned.has(n)) : null;
 		around = saved?.around && owned.has(saved.around) ? saved.around : '';
+		needs = (saved?.needs ?? []).filter((n) => NEEDS.some((x) => x.key === n));
 	});
 
 	function remember() {
 		try {
-			localStorage.setItem(storageKey, JSON.stringify({ picked, around }));
+			localStorage.setItem(storageKey, JSON.stringify({ picked, around, needs }));
 		} catch {
 			/* private mode: the pick just isn't remembered */
 		}
@@ -56,6 +65,11 @@
 	function setPick(names: string[]) {
 		picked = [...names];
 		if (around && !names.includes(around)) around = '';
+		remember();
+	}
+
+	function toggleNeed(key: string) {
+		needs = needs.includes(key) ? needs.filter((n) => n !== key) : [...needs, key];
 		remember();
 	}
 
@@ -72,6 +86,7 @@
 	$effect(() => {
 		const names = [...chosen];
 		const center = around;
+		const wanted = [...needs];
 		const account = uid;
 		clearTimeout(timer);
 		error = null;
@@ -83,7 +98,7 @@
 		loading = true;
 		timer = setTimeout(async () => {
 			try {
-				result = await api.customTeams(account, names, center ? [center] : []);
+				result = await api.customTeams(account, names, center ? [center] : [], wanted);
 			} catch (e) {
 				error = e instanceof ApiError ? e.message : 'Could not build teams.';
 			} finally {
@@ -168,6 +183,20 @@
 				{/each}
 			</select>
 		</label>
+		<div>
+			<span class="label">Team must have</span>
+			<div class="flex flex-wrap gap-1.5">
+				{#each NEEDS as n (n.key)}
+					<button
+						class="rounded-full px-3 py-1.5 text-xs ring-1 transition {needs.includes(n.key)
+							? 'bg-gold-400/20 text-gold-200 ring-gold-400/50'
+							: 'text-night-300 ring-night-600 hover:text-night-100'}"
+						aria-pressed={needs.includes(n.key)}
+						onclick={() => toggleNeed(n.key)}>{n.label}</button
+					>
+				{/each}
+			</div>
+		</div>
 		{#if loading}<span class="pb-2 text-xs text-night-400">Building teams…</span>{/if}
 	</div>
 
@@ -194,7 +223,11 @@
 				{/each}
 			</div>
 		{:else}
-			<p class="mt-4 text-sm text-night-300">No team fits those picks.</p>
+			<p class="mt-4 text-sm text-night-300">
+				{needs.length
+					? `None of your picked characters can be the ${needs.join(' and ')} that team needs.`
+					: 'No team fits those picks.'}
+			</p>
 		{/if}
 	{/if}
 </section>

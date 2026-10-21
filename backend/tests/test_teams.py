@@ -1,6 +1,15 @@
 from itertools import combinations
 
-from app.recommend.teams import Member, best_by_reaction, best_teams, score_team, what_if
+from app.recommend.teams import (
+    Member,
+    best_by_reaction,
+    best_teams,
+    focused_teams,
+    score_team,
+    team_jobs,
+    teams_with_roles,
+    what_if,
+)
 
 ENABLERS = {
     "Lunar-Charged": ["Ineffa", "Flins"],
@@ -329,3 +338,35 @@ def test_a_team_does_more_built_around_one_reaction():
     frozen = score_team((mizuki, traveler, BARBARA, KAEYA), {})
     assert frozen.label == "Stellar Swirl" and "compete" not in reasons(frozen)
     assert "Freeze reactions." in frozen.pros
+
+
+def test_teams_with_a_needed_role():
+    shield = m("Shield", "Geo", "shielder", shields=True, power=0.3, tags=("shielder",))
+    buff = m("Buff", "Pyro", "support", power=0.4, tags=("buffer",))
+    roster = [DILUC, KAEYA, XIANGLING, SUCROSE, BARBARA, shield, buff]
+    for needs, test in (
+        (("shielder",), lambda t: "Shield" in t.members),
+        (("buffer",), lambda t: "Buff" in t.members),
+        (("shielder", "buffer"), lambda t: {"Shield", "Buff"} <= set(t.members)),
+    ):
+        teams = teams_with_roles(roster, {}, needs, k=2)
+        assert teams and all(test(t) for t in teams)
+    assert teams_with_roles([DILUC, KAEYA, XIANGLING, SUCROSE], {}, ("shielder",)) == []
+
+
+def test_teams_built_around_one_reaction():
+    stellar = {"enables": ["Stellar-Conduct", "Stellar-Swirl"]}
+    traveler = m("Traveler", "Cryo", also=("dps",), team=stellar)
+    mizuki = m("Yumemizuki Mizuki", "Anemo", power=0.85, heals=True, also=("dps",))
+    electro = m("Electro Friend", "Electro", "dps", power=0.95)
+    shield = m("Shield", "Geo", "shielder", shields=True)
+    roster = [traveler, mizuki, electro, KAEYA, SUCROSE, BARBARA, DILUC, XIANGLING, shield]
+    swirl = focused_teams(roster, {}, "Stellar-Swirl", k=2)
+    assert swirl and all(t.label == "Stellar Swirl" for t in swirl)
+    assert all(not {"Electro Friend", "Diluc", "Xiangling"} & set(t.members) for t in swirl)
+    conduct = focused_teams(roster, {}, "Stellar-Conduct", k=1)
+    assert conduct[0].label == "Stellar-Conduct"
+    assert not {"Yumemizuki Mizuki", "Sucrose", "Barbara"} & set(conduct[0].members)
+    jobs = team_jobs(tuple(m_ for m_ in roster if m_.name in swirl[0].members), "Stellar-Swirl")
+    assert "Turns on Stellar Swirl" in jobs["Traveler"]
+    assert "Swirls the Cryo" in jobs["Yumemizuki Mizuki"]

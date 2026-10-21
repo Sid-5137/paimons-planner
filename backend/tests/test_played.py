@@ -316,3 +316,35 @@ def test_best_teams_with_one_character(linked_client, monkeypatch):  # noqa: F81
     )
     assert all(t["role_here"] for t in teams)
     assert c.get(f"/api/accounts/{UID}/teams/with/Nobody").status_code == 404
+
+
+def test_stellar_section_and_role_needs(linked_client, monkeypatch):  # noqa: F811
+    from test_linking import ROSTER
+
+    people = [("10000089", "Furina", "Hydro"), ("10000032", "Bennett", "Pyro")]
+    people += [("10000023", "Xiangling", "Pyro"), ("10000047", "Kaedehara Kazuha", "Anemo")]
+    people += [("10000025", "Xingqiu", "Hydro")]
+    roster = [{**ROSTER[0], "id": i, "name": n, "element": e} for i, n, e in people]
+
+    async def fetch(cookies, uid):
+        return roster
+
+    monkeypatch.setattr(hoyolab, "fetch_roster", fetch)
+    c = linked_client
+    _link(c)
+    body = c.get(f"/api/accounts/{UID}/teams/stellar").json()
+    shown = [r["shown"] for r in body["reactions"]]
+    assert shown == ["Stellar Swirl", "Stellar-Conduct"]
+    for r in body["reactions"]:
+        assert r["needs"] and "Traveler" in r["converters"]
+        assert r["teams"] == []  # no converter or Cryo in this roster
+        assert r["upgrades"] == [] or all(u["delta"] > 0 for u in r["upgrades"])
+    names = [p[1] for p in people]
+    params = [("names", n) for n in names] + [("needs", "healer")]
+    r = c.get(f"/api/accounts/{UID}/teams/custom", params=params)
+    assert r.status_code == 200, r.text
+    bad = c.get(
+        f"/api/accounts/{UID}/teams/custom",
+        params=[("names", n) for n in names] + [("needs", "dancer")],
+    )
+    assert bad.status_code == 400

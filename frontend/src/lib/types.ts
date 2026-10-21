@@ -316,6 +316,30 @@ export interface TeamView {
 	grade?: string;
 }
 
+/** A team built around one reaction, with what each member does in it. */
+export type FocusedTeam = TeamView & { jobs: Record<string, string[]> };
+
+/** Your best teams built around Stellar Swirl and Stellar-Conduct. */
+export interface StellarTeams {
+	reactions: {
+		reaction: string;
+		shown: string;
+		needs: string[];
+		converters: string[];
+		teams: FocusedTeam[];
+		yours: FocusedTeam | null;
+		upgrades: {
+			name: string;
+			icon: string | null;
+			rarity: number;
+			element: string | null;
+			converter: boolean;
+			delta: number;
+			after: FocusedTeam;
+		}[];
+	}[];
+}
+
 /** Best teams from your characters that include one of them. */
 export interface TeamsWith {
 	name: string;

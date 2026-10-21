@@ -22,13 +22,18 @@ from app.gamedata.regions import utc_offset
 from app.pity.config import Track
 from app.recommend.build import grade_for, level_cap
 from app.recommend.teams import (
+    ROLE_NEEDS,
+    SPECIAL_REACTIONS,
     Member,
     TeamResult,
     best_by_reaction,
     best_swaps,
     best_teams,
+    focused_teams,
     main_damage_dealer,
     score_team,
+    team_jobs,
+    teams_with_roles,
     what_if,
 )
 from app.services import linking
@@ -332,8 +337,13 @@ def teams_custom(
     catalog: CatalogDep,
     names: Annotated[list[str], Query(max_length=200)],
     around: Annotated[list[str], Query(max_length=3)] = [],  # noqa: B006 (FastAPI query default)
+    needs: Annotated[list[str], Query(max_length=4)] = [],  # noqa: B006
 ):
-    """Best teams using only the characters you picked, optionally built around 1-3 of them."""
+    """Best teams using only the characters you picked, optionally built around 1-3 of them
+    and with someone for each role in `needs` (healer, shielder, buffer, battery)."""
+    bad = [n for n in needs if n not in ROLE_NEEDS]
+    if bad:
+        raise HTTPException(400, f"Unknown role: {bad[0]}.")
     _, members, _, _ = _load(session, account, catalog)
     by_name = {m.name: m for m in members}
     unknown = [n for n in [*names, *around] if n not in by_name]
@@ -346,7 +356,14 @@ def teams_custom(
     if len(picked) < 4:
         raise HTTPException(400, "Pick at least 4 characters.")
     must = tuple(m for m in picked if m.name in set(around))
-    top = best_teams(picked, enablers_map(catalog), k=3, must=must, pool_limit=CUSTOM_POOL_LIMIT)
+    if needs:
+        top = teams_with_roles(
+            picked, enablers_map(catalog), tuple(dict.fromkeys(needs)), k=3, must=must
+        )
+    else:
+        top = best_teams(
+            picked, enablers_map(catalog), k=3, must=must, pool_limit=CUSTOM_POOL_LIMIT
+        )
     everyone = {m.name: m for m in picked}
     return {
         "teams": [team_view(t, catalog, everyone) for t in top],
@@ -490,6 +507,101 @@ def teams_with(name: str, account: AccountDep, session: SessionDep, catalog: Cat
             }
         )
     return {"name": name, "teams": out}
+
+
+# --- Teams built around the Stellar reactions ---------------------------------------------
+
+STELLAR = ("Stellar-Swirl", "Stellar-Conduct")
+# What each team needs, in our own words (docs/research/reactions.md).
+STELLAR_NEEDS = {
+    "Stellar-Swirl": [
+        "A converter, so Anemo swirling Cryo becomes Stellar Swirl.",
+        "An Anemo character to swirl, best on the field.",
+        "Cryo on enemies, and Elemental Mastery: Stellar damage runs on EM.",
+        "No Electro or Pyro: they take the Cryo away.",
+    ],
+    "Stellar-Conduct": [
+        "A converter, so Electro meeting Cryo becomes Stellar-Conduct.",
+        "Electro and Cryo applied steadily, ideally from off the field.",
+        "No Anemo, Pyro or Hydro: they take the Cryo or Electro away.",
+    ],
+}
+UPGRADES_SHOWN = 3
+
+
+@router.get("/accounts/{uid}/teams/stellar")
+def teams_stellar(account: AccountDep, session: SessionDep, catalog: CatalogDep, request: Request):
+    """Your best teams built around Stellar Swirl and Stellar-Conduct, what each member does,
+    and who you don't have yet would help most."""
+    snapshot = _snapshot(session, account)
+    current = repo.current_team(session, account.id)
+    cache: dict = request.app.state.__dict__.setdefault("teams_cache", {})
+    key = ("stellar", account.id, str(snapshot.fetched_at), tuple(current or ()))
+    return kept(cache, key, lambda: _stellar(account, snapshot, catalog, current))
+
+
+def _stellar(account, snapshot, catalog: Catalog, current: list[str] | None) -> dict[str, Any]:
+    members, _, _ = _members(snapshot, account, catalog)
+    enablers = enablers_map(catalog)
+    by_name = {m.name: m for m in members}
+    built = {m.name for m in members if m.power > 0}
+    mine = [by_name[n] for n in current or [] if n in by_name]
+    out = []
+    for reaction in STELLAR:
+        r = SPECIAL_REACTIONS[reaction]
+        teams = focused_teams(members, enablers, reaction, k=2)
+
+        def view(t: TeamResult, everyone: dict[str, Member], reaction=reaction):
+            jobs = team_jobs(tuple(everyone[n] for n in t.members), reaction)
+            return {**team_view(t, catalog, everyone), "grade": grade_for(t.score), "jobs": jobs}
+
+        best = teams[0].score if teams else 0
+        # Characters made for this reaction that you don't have built: how much each would
+        # lift your best team built around it (as if pulled and built for your AR).
+        upgrades = []
+        for item in catalog.items.values():
+            kit_team = (item.kit or {}).get("team") or {}
+            made_for = reaction in kit_team.get("enables", []) or reaction in kit_team.get(
+                "wants_reactions", []
+            )
+            if item.kind != "character" or not made_for or item.name in built:
+                continue
+            extra = candidate(catalog, item.name, account.adventure_rank)
+            if extra is None:
+                continue
+            pool = [m for m in members if m.name != item.name] + [extra]
+            after = focused_teams(pool, enablers, reaction, k=1)
+            if after and item.name in after[0].members and after[0].score > best:
+                everyone = {**by_name, extra.name: extra}
+                upgrades.append(
+                    {
+                        "name": item.name,
+                        "icon": item.icon,
+                        "rarity": item.rarity,
+                        "element": item.element,
+                        "converter": reaction in kit_team.get("enables", []),
+                        "delta": after[0].score - best,
+                        "after": view(after[0], everyone),
+                    }
+                )
+        upgrades.sort(key=lambda u: -u["delta"])
+        yours = None
+        if len(mine) == 4:
+            t = score_team(tuple(mine), enablers)
+            if t.label == r.shown:
+                yours = view(t, by_name)
+        out.append(
+            {
+                "reaction": reaction,
+                "shown": r.shown,
+                "needs": STELLAR_NEEDS[reaction],
+                "converters": enablers.get(reaction, []),
+                "teams": [view(t, by_name) for t in teams],
+                "yours": yours,
+                "upgrades": upgrades[:UPGRADES_SHOWN],
+            }
+        )
+    return {"reactions": out}
 
 
 # --- The team you play now (HoYoLAB doesn't share the in-game party, so you pick it) -----

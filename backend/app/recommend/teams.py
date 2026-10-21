@@ -19,6 +19,7 @@ sorting would give (tests compare against that).
 from __future__ import annotations
 
 from collections import OrderedDict
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import cache, lru_cache
 from itertools import combinations
@@ -236,6 +237,7 @@ class Member:
     battery: bool = False  # gives teammates Energy
     off_field: bool = False  # applies their element from off the field (a Sub-DPS or tagged)
     em_buffer: bool = False  # raises teammates' Elemental Mastery
+    tags: tuple[str, ...] = ()  # healer, shielder, buffer, battery... (recommend/roles.py)
 
 
 @dataclass
@@ -1028,6 +1030,135 @@ def best_teams(
             while len(_MEMO) > MEMO_SIZE:
                 _MEMO.popitem(last=False)
     return [replace(r, pros=list(r.pros), cons=list(r.cons)) for r in hit[1][: max(1, k)]]
+
+
+# What a team can be asked to have (the "Team from your characters" builder).
+ROLE_NEEDS: dict[str, Callable[[Member], bool]] = {
+    "healer": lambda m: "healer" in m.tags or m.role == "healer",
+    "shielder": lambda m: "shielder" in m.tags or m.role == "shielder",
+    "buffer": lambda m: "buffer" in m.tags,
+    "battery": lambda m: m.battery or "battery" in m.tags,
+}
+
+
+def best_teams_where(
+    pool: list[Member],
+    enablers: dict[str, list[str]],
+    ok: Callable[[tuple[Member, ...], tuple[_Facts, ...]], bool],
+    k: int = 3,
+    must: tuple[Member, ...] = (),
+) -> list[TeamResult]:
+    """The `k` best varied teams (all of `must` plus members of `pool`) that pass `ok`.
+    Scores every team, so keep `pool` to about 18 (a few thousand teams); variety as in
+    best_teams: each team shares at most 2 members with every team picked before it."""
+    fixed = {m.name for m in must}
+    pool = [m for m in pool if m.name not in fixed]
+    need = 4 - len(must)
+    if need < 0 or len(pool) < need:
+        return []
+    known: dict[int, _Facts] = {}
+    pool_facts, must_facts = _facts(pool, known), tuple(_facts(must, known))
+    scored: list[tuple[int, int, tuple[Member, ...]]] = []
+    for idx in combinations(range(len(pool)), need):
+        team = (*must, *(pool[i] for i in idx))
+        facts = (*must_facts, *(pool_facts[i] for i in idx))
+        if ok(team, facts):
+            scored.append((-_score(facts), len(scored), team))
+    scored.sort(key=lambda x: (x[0], x[1]))
+    picked: list[TeamResult] = []
+    picked_sets: list[set[str]] = []
+    for _, _, team in scored:
+        names = {m.name for m in team}
+        if all(len(names & p) <= 2 for p in picked_sets):
+            picked.append(score_team(team, enablers))
+            picked_sets.append(names)
+            if len(picked) >= k:
+                break
+    return picked
+
+
+def teams_with_roles(
+    members: list[Member],
+    enablers: dict[str, list[str]],
+    needs: tuple[str, ...],
+    k: int = 3,
+    must: tuple[Member, ...] = (),
+    pool_limit: int = 18,
+) -> list[TeamResult]:
+    """The best teams that have someone for every role in `needs` (see ROLE_NEEDS)."""
+    tests = [ROLE_NEEDS[n] for n in needs]
+
+    def ok(team: tuple[Member, ...], facts) -> bool:
+        return all(any(test(m) for m in team) for test in tests)
+
+    # The strongest characters, plus the strongest who fill each needed role, so a role
+    # only weaker characters fill can still be met.
+    usable = [m for m in members if m.power > 0]
+    pool = candidate_pool(usable, pool_limit)
+    for test in tests:
+        for m in sorted((m for m in usable if test(m)), key=lambda m: -m.power)[:3]:
+            if m not in pool:
+                pool.append(m)
+    return best_teams_where(pool, enablers, ok, k=k, must=must)
+
+
+def reaction_by_name(name: str) -> Reaction | None:
+    return SPECIAL_REACTIONS.get(name) or next((r for r in BASE_REACTIONS if r.name == name), None)
+
+
+def focused_teams(
+    members: list[Member], enablers: dict[str, list[str]], reaction: str, k: int = 2
+) -> list[TeamResult]:
+    """The best teams built around one reaction: it's their headline, and nobody brings an
+    element that competes with it (INTERFERES). The reaction's own elements and its
+    converters always make the pool; the strongest of everyone else fill it up."""
+    r = reaction_by_name(reaction)
+    if r is None:
+        return []
+    away = INTERFERES.get(reaction, frozenset())
+    usable = [m for m in members if m.power > 0 and m.element not in away]
+    holders = sorted(
+        (m for m in usable if m.element in r.elements or reaction in m.team.get("enables", [])),
+        key=lambda m: -m.power,
+    )[:10]
+    rest = sorted((m for m in usable if m not in holders), key=lambda m: -m.power)
+    pool = holders + rest[: 18 - len(holders)]
+
+    def ok(team: tuple[Member, ...], facts) -> bool:
+        return main_reaction(facts) == r.shown
+
+    return best_teams_where(pool, enablers, ok, k=k)
+
+
+def team_jobs(members: tuple[Member, ...], reaction: str) -> dict[str, list[str]]:
+    """What each member does in a team built around `reaction`, in plain words."""
+    r = reaction_by_name(reaction)
+    carry = main_damage_dealer(members)
+    out: dict[str, list[str]] = {}
+    for m in members:
+        jobs = []
+        if m.name == carry:
+            jobs.append("Main damage dealer")
+        if reaction in m.team.get("enables", []):
+            jobs.append(f"Turns on {r.shown}" if r else "Converter")
+        elif reaction == "Stellar-Swirl" and m.element == "Anemo":
+            jobs.append("Swirls the Cryo")
+        elif r is not None and m.element in r.elements:
+            jobs.append(f"Brings {m.element}")
+        if reaction in m.team.get("wants_reactions", []):
+            jobs.append(f"Built for {r.shown if r else reaction}")
+        if m.em_buffer:
+            jobs.append("Shares Elemental Mastery")
+        for need, label in (
+            ("healer", "Heals"),
+            ("shielder", "Shields"),
+            ("buffer", "Buffs the team"),
+            ("battery", "Gives Energy"),
+        ):
+            if ROLE_NEEDS[need](m):
+                jobs.append(label)
+        out[m.name] = jobs or ["Adds strength"]
+    return out
 
 
 _SCORES: OrderedDict = OrderedDict()

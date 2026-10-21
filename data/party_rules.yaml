@@ -68,6 +68,15 @@ Xilonen:
 # How much a character raises the team's damage or safety when built, 0–10 (our estimate).
 # Characters not listed get 3.
 support_value:
+  # Stellar (7.x), set 2026-10-21 from public evidence (docs/research/reactions.md): Odette in
+  # 77% of Abyss teams and +30-40% team damage (KQM); Vodyanitsa −35% Anemo RES and +60%
+  # Stellar Swirl Crit DMG; Alyosha +20% Stellar-Conduct DMG. Sandrone and Vesna are main
+  # damage dealers, so their worth is their own damage, not what they add to others.
+  Odette: 9
+  Vodyanitsa: 7
+  Alyosha: 6
+  Sandrone: 4
+  Vesna: 4
   Bennett: 10
   Furina: 10
   Kaedehara Kazuha: 9

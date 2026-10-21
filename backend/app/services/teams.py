@@ -68,6 +68,7 @@ def to_member(
         battery="battery" in role.tags,
         off_field=role.role == "sub_dps" or "off_field" in role.tags,
         em_buffer=bool((kit.get("roles") or {}).get("em_buffer")),
+        tags=role.tags,
     )
 
 

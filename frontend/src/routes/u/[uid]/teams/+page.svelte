@@ -4,6 +4,7 @@
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
 	import CurrentTeam from '$lib/components/CurrentTeam.svelte';
 	import PlayedTeams from '$lib/components/PlayedTeams.svelte';
+	import StellarTeams from '$lib/components/StellarTeams.svelte';
 	import RateTeam from '$lib/components/RateTeam.svelte';
 	import ReactionTeams from '$lib/components/ReactionTeams.svelte';
 	import TeamBuilder from '$lib/components/TeamBuilder.svelte';
@@ -86,6 +87,7 @@
 	</div>
 {:else}
 	<CurrentTeam {uid} roster={data.roster} />
+	<StellarTeams {uid} />
 	<PlayedTeams {uid} />
 
 	<section class="mt-8">
