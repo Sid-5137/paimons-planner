@@ -1,61 +1,90 @@
 @import 'tailwindcss';
 
-/* Design tokens: deep ink surfaces, warm gold accents, element and rarity colours. */
+/* Design tokens ("liquid glass", 2026-10-21): a near-neutral dark ground with two faint
+   lights, clear glass surfaces, one amber accent, element and rarity colours for data. */
 @theme {
-	--font-display: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+	--font-display: 'Sora', ui-sans-serif, system-ui, sans-serif;
 	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
 	/* Surfaces and text, darkest to lightest. */
-	--color-night-950: #06070c;
-	--color-night-900: #0a0c13;
-	--color-night-850: #10131c;
-	--color-night-800: #161a25;
-	--color-night-700: #212635;
-	--color-night-600: #2d3346;
-	--color-night-400: #7b839a;
-	--color-night-300: #a2a9bc;
-	--color-night-200: #cbd0dc;
-	--color-night-100: #eef0f6;
+	--color-night-950: #07080b;
+	--color-night-900: #0a0c10;
+	--color-night-850: #12151c;
+	--color-night-800: #181b24;
+	--color-night-700: #22262f;
+	--color-night-600: #2e333e;
+	--color-night-400: #8c929e;
+	--color-night-300: #aeb3bd;
+	--color-night-200: #d5d8de;
+	--color-night-100: #f5f7fa;
 
-	/* Gold: 200 is warm white for emphasis text; 300 and up are the accent. */
-	--color-gold-200: #f7efe1;
-	--color-gold-300: #f3d58f;
-	--color-gold-400: #e6bc6a;
-	--color-gold-500: #d4a24c;
-	--color-gold-600: #a97f37;
+	/* Amber accent: 200 is warm white for emphasis text; 300 and up are the accent. */
+	--color-gold-200: #fff3dc;
+	--color-gold-300: #ffd27a;
+	--color-gold-400: #f4b740;
+	--color-gold-500: #e09d2b;
+	--color-gold-600: #b07a1e;
 
 	/* Inside highlight cards (.parchment): row fill and text. */
-	--color-parchment-deep: #221f22;
-	--color-ink: #e3dccd;
-	--color-ink-soft: #a39d92;
+	--color-parchment-deep: #1d1c20;
+	--color-ink: #f1ede4;
+	--color-ink-soft: #b9b3a7;
 
-	--color-r5: #d99a4c;
+	--color-r5: #f0a63a;
 	--color-r5-deep: #8f5728;
-	--color-r4: #9b7bd4;
+	--color-r4: #a98bf5;
 	--color-r4-deep: #574188;
-	--color-r3: #5f93cf;
+	--color-r3: #6fa8f0;
 	--color-r3-deep: #335a8e;
 
-	--color-won: #f0cb6e;
-	--color-lost: #f07f74;
-	--color-guaranteed: #5fd3b4;
+	--color-won: #f4c86a;
+	--color-lost: #ff8f80;
+	--color-guaranteed: #6fdcbc;
 
-	--color-pyro: #f4844a;
-	--color-hydro: #4fc3f2;
-	--color-anemo: #6fd1b2;
-	--color-electro: #b892e0;
-	--color-dendro: #a8d14b;
-	--color-cryo: #a3dcea;
-	--color-geo: #f5bd4a;
+	--color-pyro: #ff8a6a;
+	--color-hydro: #5bb8ff;
+	--color-anemo: #5cd6b5;
+	--color-electro: #b48cff;
+	--color-dendro: #9ed65a;
+	--color-cryo: #9fdff0;
+	--color-geo: #f2c14e;
 
-	--radius-card: 1.125rem;
-	--shadow-card: 0 1px 0 0 rgb(255 255 255 / 0.04) inset, 0 12px 32px -18px rgb(0 0 0 / 0.8);
+	--radius-card: 1.5rem;
+	--shadow-card:
+		inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.04),
+		0 18px 40px -18px rgb(0 0 0 / 0.65);
+}
+
+:root {
+	--glass-blur: 22px;
+	--glass-fill: linear-gradient(
+		150deg,
+		rgb(255 255 255 / 0.1),
+		rgb(255 255 255 / 0.035) 45%,
+		rgb(255 255 255 / 0.06)
+	);
+	--glass-fill-strong: linear-gradient(
+		150deg,
+		rgb(255 255 255 / 0.15),
+		rgb(255 255 255 / 0.05) 50%,
+		rgb(255 255 255 / 0.08)
+	);
+	--glass-border: rgb(255 255 255 / 0.12);
+	/* Where glass can't blur (old browsers, "reduce transparency"): a solid surface. */
+	--solid-fill: #14171e;
+}
+@media (max-width: 640px) {
+	:root {
+		--glass-blur: 16px; /* lighter on phones */
+	}
 }
 
 @layer base {
 	html {
 		color-scheme: dark;
 		-webkit-tap-highlight-color: transparent;
+		scrollbar-width: thin;
+		scrollbar-color: rgb(255 255 255 / 0.16) transparent;
 	}
 	body {
 		@apply min-h-screen bg-night-900 font-sans text-night-200 antialiased;
@@ -64,13 +93,30 @@
 	h1,
 	h2,
 	h3 {
-		@apply font-display font-semibold tracking-[-0.005em] text-night-100;
+		@apply font-display font-semibold tracking-[-0.01em] text-night-100;
 	}
 	:focus-visible {
 		@apply outline-2 outline-offset-2 outline-gold-400;
 	}
 	::selection {
 		@apply bg-gold-400/35 text-white;
+	}
+	/* Quiet scrollbars: a thin translucent thumb, no track. */
+	::-webkit-scrollbar {
+		width: 8px;
+		height: 8px;
+	}
+	::-webkit-scrollbar-track {
+		background: transparent;
+	}
+	::-webkit-scrollbar-thumb {
+		background: rgb(255 255 255 / 0.14);
+		border-radius: 999px;
+		border: 2px solid transparent;
+		background-clip: padding-box;
+	}
+	::-webkit-scrollbar-thumb:hover {
+		background-color: rgb(255 255 255 / 0.24);
 	}
 	/* Numbers line up in tables (elsewhere: Tailwind's tabular-nums). */
 	table {
@@ -82,39 +128,68 @@
 }
 
 @layer components {
-	/* The standard card: raised ink surface with a hairline border. */
+	/* The standard card: clear glass with a light-catching top edge. */
 	.panel {
-		@apply rounded-[var(--radius-card)] border border-white/[0.07] bg-night-850 shadow-[var(--shadow-card)];
-		background-image: linear-gradient(180deg, rgb(255 255 255 / 0.025), transparent 120px);
+		border-radius: var(--radius-card);
+		border: 1px solid var(--glass-border);
+		background: var(--glass-fill);
+		backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+		-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+		box-shadow: var(--shadow-card);
 	}
-	/* A highlight card: the same surface with a warm gold tint. */
+	/* A highlight card: the same glass with a warm amber edge. */
 	.parchment {
-		@apply rounded-[var(--radius-card)] border border-gold-400/20 text-ink shadow-[var(--shadow-card)];
-		background-image:
-			radial-gradient(600px 200px at 0% 0%, rgb(230 188 106 / 0.12), transparent 70%),
-			linear-gradient(180deg, #15151b, #111219);
+		@apply text-ink;
+		border-radius: var(--radius-card);
+		border: 1px solid rgb(244 183 64 / 0.28);
+		background:
+			radial-gradient(600px 200px at 0% 0%, rgb(244 183 64 / 0.1), transparent 70%),
+			var(--glass-fill);
+		backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+		-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+		box-shadow: var(--shadow-card);
+	}
+	/* Floating chrome (navigation bars, tab capsules): a little clearer and brighter. */
+	.glass-bar {
+		border: 1px solid rgb(255 255 255 / 0.15);
+		background: var(--glass-fill-strong);
+		backdrop-filter: blur(28px) saturate(200%);
+		-webkit-backdrop-filter: blur(28px) saturate(200%);
+		box-shadow:
+			inset 0 1px 0 rgb(255 255 255 / 0.4),
+			inset 0 -1px 0 rgb(255 255 255 / 0.05),
+			0 16px 36px -12px rgb(0 0 0 / 0.6);
 	}
 	.btn {
-		@apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+		@apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
 	}
 	.btn-gold {
-		@apply bg-linear-to-b from-gold-300 to-gold-500 text-[#17120a] shadow-[0_1px_0_0_rgb(255_255_255/0.35)_inset,0_8px_24px_-10px_rgb(230_188_106/0.55)] hover:brightness-110;
+		@apply bg-gold-400 text-[#1a1305] hover:brightness-105;
+		box-shadow:
+			inset 0 1px 0 rgb(255 255 255 / 0.5),
+			0 8px 24px -10px rgb(244 183 64 / 0.6);
 	}
 	.btn-ghost {
-		@apply border border-white/10 bg-white/[0.03] text-night-100 hover:border-white/20 hover:bg-white/[0.07];
+		@apply border border-white/[0.14] text-night-100 hover:border-white/25;
+		background: var(--glass-fill);
+		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
 	}
 	.chip {
 		@apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold;
 	}
 	.input {
-		@apply w-full rounded-xl border border-white/10 bg-night-950/70 px-3.5 py-2.5 text-night-100 transition placeholder:text-night-400 focus:border-gold-400/60 focus:ring-4 focus:ring-gold-400/10 focus:outline-none;
+		@apply w-full rounded-2xl border border-white/[0.12] bg-white/[0.05] px-4 py-2.5 text-night-100 transition placeholder:text-night-400 focus:border-gold-400/60 focus:ring-4 focus:ring-gold-400/10 focus:outline-none;
+		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+	}
+	.input option {
+		background: #14171e;
 	}
 	.label {
 		@apply mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-night-400 uppercase;
 	}
 	/* Page title block used at the top of every page. */
 	.page-title {
-		@apply font-display text-[1.75rem] leading-tight font-semibold tracking-[-0.01em] text-night-100 sm:text-[2rem];
+		@apply font-display text-[1.75rem] leading-tight font-bold tracking-[-0.02em] text-night-100 sm:text-[2.1rem];
 	}
 	.page-sub {
 		@apply mt-1 text-sm text-night-400;
@@ -122,37 +197,77 @@
 	.eyebrow {
 		@apply text-[11px] font-semibold tracking-[0.14em] text-gold-400 uppercase;
 	}
-	/* Segmented control (tabs inside a page). */
+	/* Segmented control (tabs inside a page): a glass capsule; the chosen one is white. */
 	.segmented {
-		@apply inline-flex gap-1 rounded-xl border border-white/[0.07] bg-night-950/60 p-1;
+		@apply inline-flex gap-0.5 rounded-full p-1;
+		border: 1px solid var(--glass-border);
+		background: var(--glass-fill-strong);
+		backdrop-filter: blur(24px) saturate(200%);
+		-webkit-backdrop-filter: blur(24px) saturate(200%);
+		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32);
 	}
 	.segmented > * {
-		@apply rounded-lg px-3.5 py-1.5 text-sm font-medium text-night-300 transition hover:text-night-100;
+		@apply rounded-full px-4 py-1.5 text-sm font-medium text-night-300 transition hover:text-night-100;
 	}
 	.segmented > [aria-current='page'],
 	.segmented > [aria-selected='true'],
 	.segmented > [aria-pressed='true'] {
-		@apply bg-night-700 text-night-100 shadow-sm;
+		@apply bg-white/90 font-semibold text-night-950 shadow-sm hover:text-night-950;
 	}
 	/* Subtle inset surface inside a card (list rows, stat tiles). */
 	.well {
-		@apply rounded-xl border border-white/[0.05] bg-white/[0.025];
+		@apply rounded-2xl border border-white/[0.08] bg-white/[0.04];
 	}
 	.skeleton {
-		@apply animate-pulse rounded-xl bg-white/[0.05];
+		@apply animate-pulse rounded-2xl bg-white/[0.06];
+	}
+	/* Horizontal scrollers (chip rows) scroll without a visible bar. */
+	.no-scrollbar {
+		scrollbar-width: none;
+	}
+	.no-scrollbar::-webkit-scrollbar {
+		display: none;
 	}
 }
 
-/* A soft glow at the top of the page instead of a flat background. */
-.aurora {
+/* Glass needs backdrop blur; without it (or with "reduce transparency") use solid surfaces. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+	.panel,
+	.parchment,
+	.glass-bar,
+	.segmented {
+		background: var(--solid-fill);
+	}
+}
+@media (prefers-reduced-transparency: reduce) {
+	.panel,
+	.parchment,
+	.glass-bar,
+	.segmented {
+		background: var(--solid-fill);
+		backdrop-filter: none;
+		-webkit-backdrop-filter: none;
+	}
+}
+
+/* The ground behind the glass: two faint lights and a fine grain. */
+.backdrop {
 	position: fixed;
-	inset: 0 0 auto 0;
-	height: 520px;
+	inset: 0;
 	pointer-events: none;
 	z-index: 0;
 	background:
-		radial-gradient(700px 320px at 75% -60px, rgb(230 188 106 / 0.1), transparent 70%),
-		radial-gradient(800px 360px at 15% -120px, rgb(120 110 220 / 0.12), transparent 70%);
+		radial-gradient(900px 700px at 8% -10%, rgb(76 110 245 / 0.2), transparent 60%),
+		radial-gradient(800px 700px at 100% 110%, rgb(217 163 91 / 0.11), transparent 60%), #0a0c10;
+}
+.grain {
+	position: fixed;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+	z-index: 0;
+	opacity: 0.05;
 }
 
 @keyframes rise {

@@ -162,7 +162,7 @@
 {#snippet logo(id: string)}
 	<a href={uid ? `/u/${uid}` : '/'} class="flex items-center gap-2.5">
 		<span
-			class="grid h-9 w-9 place-items-center rounded-xl border border-gold-400/25 bg-linear-to-br from-gold-400/20 to-transparent"
+			class="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
 		>
 			<svg viewBox="0 0 32 32" class="h-5 w-5" aria-hidden="true">
 				<defs>
@@ -175,24 +175,34 @@
 					d="M16 2 L19.5 12.5 L30 16 L19.5 19.5 L16 30 L12.5 19.5 L2 16 L12.5 12.5 Z"
 					fill="url(#{id})"
 				/>
-				<circle cx="16" cy="16" r="3.2" fill="#0a0c13" />
+				<circle cx="16" cy="16" r="3.2" fill="#0a0c10" />
 			</svg>
 		</span>
 		<span class="font-display text-[1.05rem] font-semibold text-night-100">Paimon's Planner</span>
 	</a>
 {/snippet}
 
+{#snippet ground()}
+	<div class="backdrop" aria-hidden="true"></div>
+	<svg class="grain" aria-hidden="true">
+		<filter id="grain-filter">
+			<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" />
+		</filter>
+		<rect width="100%" height="100%" filter="url(#grain-filter)" />
+	</svg>
+{/snippet}
+
 {#snippet accountCard(compact: boolean)}
 	{#if account}
 		<label
-			class="relative flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.03] {compact
+			class="relative flex items-center gap-3 rounded-2xl border border-white/[0.1] bg-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] {compact
 				? 'px-2 py-1.5'
 				: 'px-3 py-2.5'} {session.accounts.length > 1
 				? 'cursor-pointer transition hover:border-white/15'
 				: ''}"
 		>
 			<span
-				class="grid shrink-0 place-items-center rounded-full bg-linear-to-br from-gold-300 to-gold-600 font-display font-semibold text-[#17120a] {compact
+				class="grid shrink-0 place-items-center rounded-full bg-gold-400 font-display font-semibold text-[#1a1305] {compact
 					? 'h-7 w-7 text-xs'
 					: 'h-9 w-9 text-sm'}">{accountName.slice(0, 1).toUpperCase()}</span
 			>
@@ -220,14 +230,14 @@
 {/snippet}
 
 {#if adminConsole}
-	<div class="aurora" aria-hidden="true"></div>
+	{@render ground()}
 	{@render children()}
 {:else}
-	<div class="aurora" aria-hidden="true"></div>
+	{@render ground()}
 
 	<!-- Desktop: sidebar -->
 	<aside
-		class="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col gap-6 border-r border-white/[0.06] bg-night-950/70 px-4 py-5 lg:flex"
+		class="glass-bar no-scrollbar fixed inset-y-3 left-3 z-30 hidden w-60 flex-col gap-5 overflow-y-auto rounded-[28px] px-3 py-4 lg:flex"
 	>
 		<div class="px-1">{@render logo('logo-side')}</div>
 		{@render accountCard(false)}
@@ -236,18 +246,15 @@
 				{@const on = active(l.href)}
 				<a
 					href={l.href}
-					class="group relative flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition {on
-						? 'bg-white/[0.06] text-night-100'
-						: 'text-night-300 hover:bg-white/[0.03] hover:text-night-100'}"
+					class="group relative flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition {on
+						? 'bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+						: 'text-night-300 hover:bg-white/[0.06] hover:text-night-100'}"
 					aria-current={on ? 'page' : undefined}
 				>
-					{#if on}
-						<span class="absolute top-2 bottom-2 left-0 w-0.5 rounded-full bg-gold-400"></span>
-					{/if}
 					<Icon
 						name={l.icon}
 						size={19}
-						class={on ? 'text-gold-300' : 'text-night-400 group-hover:text-night-200'}
+						class={on ? 'text-white' : 'text-night-400 group-hover:text-night-200'}
 					/>
 					{l.label}
 				</a>
@@ -258,25 +265,25 @@
 				{@const on = active(l.href)}
 				<a
 					href={l.href}
-					class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition {on
-						? 'bg-white/[0.06] text-night-100'
-						: 'text-night-300 hover:bg-white/[0.03] hover:text-night-100'}"
+					class="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition {on
+						? 'bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+						: 'text-night-300 hover:bg-white/[0.06] hover:text-night-100'}"
 					aria-current={on ? 'page' : undefined}
 				>
-					<Icon name={l.icon} size={19} class={on ? 'text-gold-300' : 'text-night-400'} />
+					<Icon name={l.icon} size={19} class={on ? 'text-white' : 'text-night-400'} />
 					{l.label}
 				</a>
 			{/each}
 			<a
 				href={feedbackHref}
-				class="flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium text-night-300 transition hover:bg-white/[0.03] hover:text-night-100"
+				class="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-night-300 transition hover:bg-white/[0.06] hover:text-night-100"
 			>
 				<Icon name="message" size={19} class="text-night-400" />
 				Report a problem
 			</a>
 			{#if signedIn}
 				<button
-					class="flex items-center gap-3 rounded-xl px-3 py-2 text-left text-sm font-medium text-night-300 transition hover:bg-white/[0.03] hover:text-night-100"
+					class="flex items-center gap-3 rounded-full px-3.5 py-2 text-left text-sm font-medium text-night-300 transition hover:bg-white/[0.06] hover:text-night-100"
 					onclick={() => (session.askLogout = true)}
 				>
 					<Icon name="logout" size={19} class="text-night-400" />
@@ -291,10 +298,10 @@
 		</div>
 	</aside>
 
-	<div class="relative z-10 flex flex-col lg:pl-64 {fullBleed ? 'h-dvh' : 'min-h-screen'}">
+	<div class="relative z-10 flex flex-col lg:pl-[16.5rem] {fullBleed ? 'h-dvh' : 'min-h-screen'}">
 		<!-- Phones and tablets: top bar -->
 		<header
-			class="sticky top-0 z-20 flex items-center gap-3 border-b border-white/[0.06] bg-night-900/85 px-4 py-2.5 backdrop-blur-md lg:hidden"
+			class="sticky top-0 z-20 flex items-center gap-3 border-b border-white/[0.08] bg-night-900/55 px-4 py-2.5 backdrop-blur-2xl backdrop-saturate-150 lg:hidden"
 		>
 			{@render logo('logo-top')}
 			<div class="ml-auto max-w-[55%]">{@render accountCard(true)}</div>
@@ -303,7 +310,7 @@
 		<main
 			class={fullBleed
 				? 'relative flex min-h-0 w-full flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0'
-				: 'mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12'}
+				: 'mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12'}
 		>
 			{#if session.error}
 				<div class="panel mb-6 border-lost/40 px-5 py-4 text-sm text-lost">{session.error}</div>
@@ -336,33 +343,33 @@
 
 	<!-- Phones: bottom tab bar -->
 	<nav
-		class="fixed inset-x-0 bottom-0 z-30 border-t border-white/[0.07] bg-night-950/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+		class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 lg:hidden"
 		aria-label="Main"
 	>
-		<div class="mx-auto flex max-w-lg">
+		<div class="glass-bar mx-auto flex max-w-lg gap-0.5 rounded-full p-1">
 			{#each tabs as l (l.href)}
 				{@const on = active(l.href)}
 				<a
 					href={l.href}
-					class="flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition {on
-						? 'text-gold-300'
-						: 'text-night-400'}"
+					class="flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition {on
+						? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+						: 'text-night-300'}"
 					aria-current={on ? 'page' : undefined}
 				>
-					<Icon name={l.icon} size={22} stroke={on ? 2 : 1.8} />
-					{l.label.replace(' account', '').replace(' wishes', '')}
+					<Icon name={l.icon} size={21} stroke={on ? 2 : 1.8} />
+					{l.label.replace(' account', '').replace(' wishes', '').replace('Dashboard', 'Home')}
 				</a>
 			{/each}
 			{#if overflow.length}
 				<button
-					class="flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px] font-medium transition {overflowActive ||
+					class="flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition {overflowActive ||
 					moreOpen
-						? 'text-gold-300'
-						: 'text-night-400'}"
+						? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+						: 'text-night-300'}"
 					aria-expanded={moreOpen}
 					onclick={() => (moreOpen = !moreOpen)}
 				>
-					<Icon name="more" size={22} />
+					<Icon name="more" size={21} />
 					More
 				</button>
 			{/if}
@@ -376,7 +383,7 @@
 			onclick={() => (moreOpen = false)}
 		></button>
 		<div
-			class="rise fixed inset-x-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl border border-white/10 bg-night-800 p-2 shadow-2xl lg:hidden"
+			class="glass-bar rise fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 rounded-3xl p-2 lg:hidden"
 		>
 			{#each overflow as l (l.href)}
 				<a
