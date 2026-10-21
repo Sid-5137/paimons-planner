@@ -4,9 +4,8 @@
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
 	import CurrentTeam from '$lib/components/CurrentTeam.svelte';
 	import PlayedTeams from '$lib/components/PlayedTeams.svelte';
-	import StellarTeams from '$lib/components/StellarTeams.svelte';
+	import ReactionFocus from '$lib/components/ReactionFocus.svelte';
 	import RateTeam from '$lib/components/RateTeam.svelte';
-	import ReactionTeams from '$lib/components/ReactionTeams.svelte';
 	import TeamBuilder from '$lib/components/TeamBuilder.svelte';
 	import TeamCard from '$lib/components/TeamCard.svelte';
 	import type { Addition, CatalogCharacter, TeamsResponse, WhatIf } from '$lib/types';
@@ -22,6 +21,15 @@
 	let pick2 = $state('');
 	let trial = $state<WhatIf | null>(null);
 	let trying = $state(false);
+
+	// The page's four parts; the chosen one is in the address (?tab=best) so it can be linked.
+	const TABS = [
+		{ key: 'mine', label: 'My team' },
+		{ key: 'best', label: 'Best' },
+		{ key: 'build', label: 'Build' },
+		{ key: 'pull', label: 'Pull' }
+	] as const;
+	const tab = $derived(TABS.find((t) => t.key === page.url.searchParams.get('tab'))?.key ?? 'mine');
 
 	$effect(() => {
 		const current = uid;
@@ -67,35 +75,47 @@
 
 <svelte:head><title>Teams · Paimon's Planner</title></svelte:head>
 
-<h1 class="page-title">Teams</h1>
-<p class="mt-1 text-sm text-night-400">
-	From your characters' levels, weapons, talents, artifacts and constellations, plus each kit's team
-	rules. An estimate, not a damage simulation.
-</p>
+<div class="flex flex-wrap items-end justify-between gap-4">
+	<div>
+		<h1 class="page-title">Teams</h1>
+		<p class="page-sub">
+			From your characters as they're built today. An estimate, not a simulation.
+		</p>
+	</div>
+	<nav class="segmented w-full sm:w-auto" aria-label="Teams sections">
+		{#each TABS as t (t.key)}
+			<a
+				href="?tab={t.key}"
+				class="flex-1 text-center sm:flex-none"
+				data-sveltekit-noscroll
+				data-sveltekit-replacestate
+				aria-current={tab === t.key ? 'page' : undefined}>{t.label}</a
+			>
+		{/each}
+	</nav>
+</div>
 
 {#if error}
 	<div class="panel mt-6 p-5 text-lost">{error}</div>
 {:else if missing}
 	<div class="panel mt-6 p-8 text-center">
-		<p class="font-display text-2xl text-gold-200">Link your account first</p>
+		<p class="font-display text-2xl text-night-100">Link your account first</p>
 		<p class="mt-2 text-night-300">Teams are built from your synced characters.</p>
 		<a href="/link" class="btn btn-gold mt-5">Link my account</a>
 	</div>
 {:else if !data}
 	<div class="mt-6 grid gap-4 lg:grid-cols-2">
-		{#each [0, 1, 2, 3] as i (i)}<div class="panel h-56 animate-pulse"></div>{/each}
+		{#each [0, 1, 2, 3] as i (i)}<div class="skeleton h-56"></div>{/each}
 	</div>
-{:else}
+{:else if tab === 'mine'}
 	<CurrentTeam {uid} roster={data.roster} />
-	<StellarTeams {uid} />
 	<PlayedTeams {uid} />
-
-	<section class="mt-8">
+{:else if tab === 'best'}
+	<section class="mt-6">
 		<h2 class="text-xl">Your best teams</h2>
-		<p class="text-sm text-night-400">Right now, as your characters are built today.</p>
 		{#if data.teams.length}
 			<div class="mt-3 grid gap-4 lg:grid-cols-2">
-				{#each data.teams as t, i (t.members.map((m) => m.name).join())}
+				{#each data.teams.slice(0, 4) as t, i (t.members.map((m) => m.name).join())}
 					<TeamCard team={t} title={i === 0 ? 'Best right now' : `Option ${i + 1}`} />
 				{/each}
 			</div>
@@ -103,30 +123,31 @@
 			<p class="mt-2 text-night-300">Level at least four characters to 20+ to get team ideas.</p>
 		{/if}
 	</section>
-
-	<ReactionTeams teams={data.by_reaction ?? []} />
+	{#if data.by_reaction?.length}
+		<ReactionFocus {uid} reactions={data.by_reaction} />
+	{/if}
+{:else if tab === 'build'}
+	{#if data.roster.length}<TeamBuilder {uid} roster={data.roster} />{/if}
+	{#if catalog.length}<RateTeam {uid} {catalog} owned={data.roster.map((r) => r.name)} />{/if}
 
 	{#if data.potential.teams.length}
 		{@const pot = data.potential}
 		<section class="mt-8">
 			<h2 class="text-xl">If everyone were built</h2>
 			<p class="text-sm text-night-400">
-				Your best teams if every character you own were levelled to {pot.level_cap}{pot.adventure_rank
-					? ` (the most Adventure Rank ${pot.adventure_rank} allows)`
-					: ''} with a good weapon, talents and 5★ artifacts. It shows who's worth building, not how strong
-				you are today.
+				Every character you own at level {pot.level_cap}{pot.adventure_rank
+					? ` (the most AR ${pot.adventure_rank} allows)`
+					: ''} with a good weapon, talents and artifacts: who's worth building.
 			</p>
 			{#if pot.build_next.length}
 				<div class="panel mt-3 p-4">
-					<p class="text-sm text-night-200">
-						Build these first: they're in these teams and furthest from it.
-					</p>
+					<p class="text-sm text-night-200">Build these first:</p>
 					<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
 						{#each pot.build_next as b (b.name)}
-							<div class="flex items-center gap-2 rounded-xl bg-white/[0.03] px-2 py-2">
+							<div class="well flex items-center gap-2 px-2 py-2">
 								<ItemIcon name={b.name} icon={b.icon} rarity={b.rarity} size={40} />
 								<div class="min-w-0">
-									<p class="truncate text-sm text-gold-200">{b.name}</p>
+									<p class="truncate text-sm text-night-100">{b.name}</p>
 									<p class="text-[11px] text-night-400 tabular-nums">
 										Lv {b.level ?? 1} → {pot.level_cap} · {b.teams}
 										{b.teams === 1 ? 'team' : 'teams'}
@@ -144,12 +165,9 @@
 			</div>
 		</section>
 	{/if}
-
-	{#if data.roster.length}<TeamBuilder {uid} roster={data.roster} />{/if}
-	{#if catalog.length}<RateTeam {uid} {catalog} owned={data.roster.map((r) => r.name)} />{/if}
-
+{:else}
 	{#if data.current_banner.length}
-		<section class="mt-8">
+		<section class="mt-6">
 			<h2 class="text-xl">On the banner now</h2>
 			<p class="text-sm text-night-400">
 				How the characters you can pull right now fit your account.
@@ -160,14 +178,14 @@
 						<div class="flex items-center gap-3">
 							<ItemIcon name={a.name} icon={a.icon} rarity={a.rarity} size={52} />
 							<div class="min-w-0 flex-1">
-								<p class="font-display text-lg text-gold-200">{a.name}</p>
+								<p class="font-display text-lg text-night-100">{a.name}</p>
 								<p class="text-sm {a.delta > 0 ? 'text-guaranteed' : 'text-night-300'}">
 									{verdict(a)}
 								</p>
 							</div>
 							<span
 								class="font-display text-2xl tabular-nums {a.delta > 0
-									? 'text-guaranteed'
+									? 'text-gold-400'
 									: a.delta < 0
 										? 'text-lost'
 										: 'text-night-300'}">{deltaText(a.delta)}</span
@@ -180,9 +198,9 @@
 				{/each}
 			</div>
 			{#if data.banner_pair}
-				<div class="panel mt-4 flex flex-wrap items-center gap-3 border-gold-400/30 p-4">
+				<div class="parchment mt-4 flex flex-wrap items-center gap-3 p-4">
 					<p class="flex-1 text-sm text-night-200">
-						Pulling <b class="text-gold-200">both</b>
+						Pulling <b class="text-night-100">both</b>
 						{data.banner_pair.names.join(' and ')}:
 						<span class="text-night-300"
 							>best team goes {best} → {data.banner_pair.after.score}</span
@@ -190,7 +208,7 @@
 					</p>
 					<span
 						class="font-display text-2xl tabular-nums {data.banner_pair.delta > 0
-							? 'text-guaranteed'
+							? 'text-gold-400'
 							: 'text-lost'}">{deltaText(data.banner_pair.delta)}</span
 					>
 				</div>
@@ -201,23 +219,22 @@
 	{#if data.best_additions.length}
 		<section class="mt-8">
 			<h2 class="text-xl">5★ characters that would help you most</h2>
-			<p class="text-sm text-night-400">
-				If you pulled them and built them to about level 80. Check banners before saving up.
-			</p>
+			<p class="text-sm text-night-400">If you pulled them and built them to about level 80.</p>
 			<div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 				{#each data.best_additions as a (a.name)}
 					<button
-						class="panel flex items-center gap-3 p-3 text-left transition hover:border-gold-400/40"
+						class="panel flex items-center gap-3 p-3 text-left transition hover:border-white/25"
+						aria-expanded={openAdd === a.name}
 						onclick={() => (openAdd = openAdd === a.name ? null : a.name)}
 					>
 						<ItemIcon name={a.name} icon={a.icon} rarity={a.rarity} size={44} />
 						<div class="min-w-0 flex-1">
-							<p class="truncate text-sm font-semibold text-gold-200">{a.name}</p>
+							<p class="truncate text-sm font-semibold text-night-100">{a.name}</p>
 							<p class="truncate text-[11px] text-night-400">
 								{a.replaces.length ? `replaces ${a.replaces.join(', ')}` : 'joins your best team'}
 							</p>
 						</div>
-						<span class="font-display text-xl text-guaranteed tabular-nums">+{a.delta}</span>
+						<span class="font-display text-xl text-gold-400 tabular-nums">+{a.delta}</span>
 					</button>
 				{/each}
 			</div>
@@ -231,9 +248,7 @@
 
 	<section class="panel mt-8 p-5">
 		<h2 class="text-xl">Try any character</h2>
-		<p class="text-sm text-night-400">
-			Pick one or two (for example a pair from the same region) and see your best team with them.
-		</p>
+		<p class="text-sm text-night-400">Pick one or two and see your best team with them.</p>
 		<div class="mt-3 flex flex-wrap items-end gap-3">
 			{#each [0, 1] as i (i)}
 				<label class="min-w-48 flex-1">
@@ -245,7 +260,7 @@
 							i === 0 ? (pick1 = e.currentTarget.value) : (pick2 = e.currentTarget.value)}
 					>
 						<option value="">— choose —</option>
-						{#each catalog as c (c.name)}
+						{#each [...catalog].sort((a, b) => a.name.localeCompare(b.name)) as c (c.name)}
 							<option value={c.name}>{c.name} · {c.rarity}★ {c.element}</option>
 						{/each}
 					</select>

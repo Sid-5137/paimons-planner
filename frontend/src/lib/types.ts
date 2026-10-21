@@ -319,24 +319,22 @@ export interface TeamView {
 /** A team built around one reaction, with what each member does in it. */
 export type FocusedTeam = TeamView & { jobs: Record<string, string[]> };
 
-/** Your best teams built around Stellar Swirl and Stellar-Conduct. */
-export interface StellarTeams {
-	reactions: {
-		reaction: string;
-		shown: string;
-		needs: string[];
-		converters: string[];
-		teams: FocusedTeam[];
-		yours: FocusedTeam | null;
-		upgrades: {
-			name: string;
-			icon: string | null;
-			rarity: number;
-			element: string | null;
-			converter: boolean;
-			delta: number;
-			after: FocusedTeam;
-		}[];
+/** Your best teams built around one reaction, and who would lift them. */
+export interface FocusedReaction {
+	reaction: string;
+	shown: string;
+	needs: string[];
+	converters: string[];
+	teams: FocusedTeam[];
+	yours: FocusedTeam | null;
+	upgrades: {
+		name: string;
+		icon: string | null;
+		rarity: number;
+		element: string | null;
+		converter: boolean;
+		delta: number;
+		after: FocusedTeam;
 	}[];
 }
 
@@ -406,6 +404,8 @@ export interface Addition extends TeamMemberRef {
 
 /** The best team built around one reaction (Teams page, sorted best first). */
 export interface ReactionTeam {
+	/** The reaction's name for the API (e.g. "Stellar-Swirl"); `reaction` is how it's shown. */
+	key: string;
 	reaction: string;
 	weight: number;
 	/** A Lunar or Stellar reaction (needs a converter in the party). */

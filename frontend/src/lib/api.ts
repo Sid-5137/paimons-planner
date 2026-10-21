@@ -17,7 +17,7 @@ import type {
 	PlayedTeams,
 	CurrentTeam,
 	TeamsWith,
-	StellarTeams,
+	FocusedReaction,
 	RatedTeam,
 	AccountMap,
 	MapCatalog,
@@ -259,7 +259,10 @@ export const api = {
 	status: (uid: string) => request<LiveStatus>(`/api/accounts/${uid}/status`),
 	teams: (uid: string) => request<TeamsResponse>(`/api/accounts/${uid}/teams`),
 	playedTeams: (uid: string) => request<PlayedTeams>(`/api/accounts/${uid}/teams/played`),
-	stellarTeams: (uid: string) => request<StellarTeams>(`/api/accounts/${uid}/teams/stellar`),
+	focusTeams: (uid: string, reaction: string) =>
+		request<FocusedReaction>(
+			`/api/accounts/${uid}/teams/focus?reaction=${encodeURIComponent(reaction)}`
+		),
 	teamsWith: (uid: string, name: string) =>
 		request<TeamsWith>(`/api/accounts/${uid}/teams/with/${encodeURIComponent(name)}`),
 	currentTeam: (uid: string) => request<CurrentTeam>(`/api/accounts/${uid}/teams/current`),

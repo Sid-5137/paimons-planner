@@ -332,13 +332,16 @@ def test_stellar_section_and_role_needs(linked_client, monkeypatch):  # noqa: F8
     monkeypatch.setattr(hoyolab, "fetch_roster", fetch)
     c = linked_client
     _link(c)
-    body = c.get(f"/api/accounts/{UID}/teams/stellar").json()
-    shown = [r["shown"] for r in body["reactions"]]
-    assert shown == ["Stellar Swirl", "Stellar-Conduct"]
-    for r in body["reactions"]:
-        assert r["needs"] and "Traveler" in r["converters"]
-        assert r["teams"] == []  # no converter or Cryo in this roster
+    for key, shown in (("Stellar-Swirl", "Stellar Swirl"), ("Melt", "Melt")):
+        r = c.get(f"/api/accounts/{UID}/teams/focus", params={"reaction": key}).json()
+        assert r["shown"] == shown and r["needs"]
         assert r["upgrades"] == [] or all(u["delta"] > 0 for u in r["upgrades"])
+    swirl = c.get(f"/api/accounts/{UID}/teams/focus", params={"reaction": "Stellar-Swirl"}).json()
+    assert "Traveler" in swirl["converters"] and swirl["teams"] == []  # no converter owned
+    melt = c.get(f"/api/accounts/{UID}/teams/focus", params={"reaction": "Melt"}).json()
+    assert any("main damage dealer" in n for n in melt["needs"])
+    bad = c.get(f"/api/accounts/{UID}/teams/focus", params={"reaction": "Swirl"})
+    assert bad.status_code == 400
     names = [p[1] for p in people]
     params = [("names", n) for n in names] + [("needs", "healer")]
     r = c.get(f"/api/accounts/{UID}/teams/custom", params=params)
