@@ -113,6 +113,62 @@ SPECIAL_REACTIONS = {
     )
 }
 SPECIAL_REACTION_ELEMENTS = {name: r.elements for name, r in SPECIAL_REACTIONS.items()}
+# Elements that pull a reaction's aura into a different reaction (elemental gauge theory;
+# docs/research/reactions.md): Pyro melts away the Cryo that Stellar Swirl swirls, Hydro
+# blooms the Dendro that Spread needs. Not interference: Electro with Cryo for Stellar Swirl
+# (a converter turns it into Stellar-Conduct), Hydro for Stellar Swirl (frozen enemies still
+# swirl Cryo), Electro for Bloom (Hyperbloom is its own reaction).
+INTERFERES: dict[str, frozenset[str]] = {
+    name: frozenset(elements)
+    for name, elements in {
+        "Vaporize": ("Cryo", "Electro", "Dendro"),
+        "Melt": ("Hydro", "Electro", "Dendro"),
+        "Freeze": ("Pyro", "Electro", "Dendro"),
+        "Hyperbloom": ("Pyro", "Cryo"),
+        "Bloom": ("Pyro", "Cryo"),
+        "Spread": ("Hydro", "Pyro", "Cryo"),
+        "Aggravate": ("Hydro", "Pyro", "Cryo"),
+        "Overloaded": ("Hydro", "Cryo", "Dendro"),
+        "Electro-Charged": ("Pyro", "Cryo", "Dendro"),
+        "Burgeon": ("Cryo", "Electro"),
+        "Superconduct": ("Pyro", "Hydro"),
+        "Burning": ("Hydro", "Cryo", "Electro"),
+        "Lunar-Charged": ("Pyro", "Cryo", "Dendro"),
+        "Stellar-Conduct": ("Pyro", "Hydro"),
+        "Stellar-Swirl": ("Pyro",),
+        "Lunar-Bloom": ("Pyro", "Cryo"),
+        "Lunar-Crystallize": ("Pyro", "Cryo", "Electro", "Dendro"),
+    }.items()
+}
+INTERFERENCE = 0.15  # a reaction's worth lost per element that gets in its way
+INTERFERENCE_FLOOR = 0.55
+# The main damage dealer is on the field most of the time: when their own element gets in
+# the way (Diluc's Pyro in a Stellar-Conduct team), the reaction barely happens.
+CARRY_INTERFERES = 0.6
+NO_OFF_FIELD_SOURCE = 0.85  # carry-triggered reaction with nobody applying the other element
+HIGH_BURST = 80  # Energy; such a burst needs a battery or a same-element teammate
+# Reactions whose damage runs on Elemental Mastery alone (Lunar, Stellar and transformative
+# ones): a teammate who raises the party's EM (Sucrose, Nahida) is worth more there.
+EM_SCALED = frozenset(
+    {
+        "Lunar-Charged",
+        "Lunar-Bloom",
+        "Lunar-Crystallize",
+        "Stellar-Conduct",
+        "Stellar-Swirl",
+        "Hyperbloom",
+        "Bloom",
+        "Burgeon",
+        "Burning",
+        "Overloaded",
+        "Electro-Charged",
+        "Superconduct",
+        "Swirl",
+    }
+)
+EM_SHARER_POINTS = 2.5
+EM_SHARERS_COUNTED = 2
+SLOW_BURST_PENALTY = 3
 POINTS_PER_WEIGHT = 1.6  # weight 10 ≈ 16 of a team's 100 points
 SECOND_SHARE = 0.25  # a second reaction adds a quarter of its worth
 OFF_CARRY = 0.65  # an amplifying/additive reaction the main damage dealer doesn't trigger
@@ -167,6 +223,10 @@ class Member:
     constellation: int = 0
     icon: str | None = field(default=None, hash=False, compare=False)
     also: tuple[str, ...] = ()  # other roles the character can play (recommend/roles.py)
+    burst_cost: int = 0  # Energy (0 when unknown)
+    battery: bool = False  # gives teammates Energy
+    off_field: bool = False  # applies their element from off the field (a Sub-DPS or tagged)
+    em_buffer: bool = False  # raises teammates' Elemental Mastery
 
 
 @dataclass
@@ -191,6 +251,10 @@ class _Facts:
         "carrier",
         "dps",
         "can_dps",
+        "burst_cost",
+        "battery",
+        "off_field",
+        "em_buffer",
         "sustain",
         "enables",
         "wants",
@@ -215,6 +279,10 @@ class _Facts:
         self.carrier = m.role in ("dps", "sub_dps")
         self.dps = m.role == "dps"
         self.can_dps = self.dps or "dps" in m.also
+        self.burst_cost = m.burst_cost
+        self.battery = m.battery
+        self.off_field = m.off_field or m.role == "sub_dps"
+        self.em_buffer = m.em_buffer
         self.sustain = m.heals or m.shields or m.role in ("healer", "shielder")
         self.enables = team.get("enables", [])
         self.wants = team.get("wants_reactions", [])
@@ -237,6 +305,7 @@ class _Facts:
             + 5 * self.gleam
             + 2.5 * self.natlan
             + 4 * self.wants_hexerei
+            + EM_SHARER_POINTS * self.em_buffer
             + sum(RULE_BONUS.get(r["kind"], 0) for r in m.rules)
         )
         self.boost_most = max(0.0, self.boost)
@@ -289,14 +358,32 @@ def _elements(fs: tuple[_Facts, ...]):
     return counts, present, active
 
 
+def _interference(name: str, present: frozenset[str], carry: _Facts) -> float:
+    in_way = INTERFERES.get(name, frozenset())
+    n = len(in_way & present)
+    if not n:
+        return 1.0
+    factor = max(INTERFERENCE_FLOOR, 1 - INTERFERENCE * n)
+    return factor * CARRY_INTERFERES if carry.element in in_way else factor
+
+
+def _off_field_source(fs: tuple[_Facts, ...], r: Reaction, carry: _Facts) -> bool:
+    """Someone other than the main damage dealer applies the reaction's other element from
+    off the field (Xingqiu's Hydro for a Pyro carry's Vaporize)."""
+    other = r.elements - {carry.element}
+    return not other or any(f is not carry and f.off_field and f.element in other for f in fs)
+
+
 def _reaction_values(
+    fs: tuple[_Facts, ...],
     present: frozenset[str],
     counts: dict[str, int],
     carry: _Facts,
     active: dict[str, list[str]],
 ) -> list[tuple[float, Reaction, bool]]:
     """Every reaction the team makes as (worth, reaction, feeds the main damage dealer),
-    the team's headline reaction first."""
+    the team's headline reaction first. Elements that get in a reaction's way lower its
+    worth, and so does a carry-triggered reaction nobody feeds from off the field."""
     replaced: set[str] = set()
     for name in active:
         replaced |= SPECIAL_REACTIONS[name].replaces
@@ -314,22 +401,30 @@ def _reaction_values(
         w = r.weight * (1.0 if feeds else SPECIAL_OFF_CARRY)
         if r.contributors and sum(counts.get(e, 0) for e in r.elements) >= 3:
             w += CONTRIBUTORS_BONUS
-        values.append((w, r, feeds))
+        values.append((w * _interference(name, present, carry), r, feeds))
     for r in _base_reactions(present):
         if r.name in replaced or (r.name == "Swirl" and stellar_swirl and not others_swirl):
             continue
         feeds = not r.carry or carry.element in r.carry
-        values.append((r.weight * (1.0 if feeds else OFF_CARRY), r, feeds))
+        w = r.weight * (1.0 if feeds else OFF_CARRY) * _interference(r.name, present, carry)
+        if r.carry and feeds and not _off_field_source(fs, r, carry):
+            w *= NO_OFF_FIELD_SOURCE
+        values.append((w, r, feeds))
     # Swirl's worth is support (spreading, shred): never a team's headline reaction when
     # there's another one. Stable sort: equal values keep their order.
     values.sort(key=lambda v: (v[1].name == "Swirl", -v[0]))
     return values
 
 
+def main_damage_dealer(members: tuple[Member, ...]) -> str:
+    """Who the team's main damage dealer is (see _carry)."""
+    return _carry(tuple(_facts(members)))[0].name
+
+
 def main_reaction(fs: tuple[_Facts, ...]) -> str | None:
     """The team's headline reaction as shown (its label when it has one), cheaply."""
     counts, present, active = _elements(fs)
-    values = _reaction_values(present, counts, _carry(fs)[0], active)
+    values = _reaction_values(fs, present, counts, _carry(fs)[0], active)
     return values[0][1].shown if values else None
 
 
@@ -340,15 +435,15 @@ def _reaction_points(
     carry: _Facts,
     active: dict[str, list[str]],
     notes: _Notes | None,
-) -> tuple[float, bool]:
+) -> tuple[float, Reaction | None]:
     """The team's reactions: the best one in full and a quarter of the next, each scaled by
-    whether it feeds the main damage dealer; and whether the best one is Lunar or Stellar."""
-    values = _reaction_values(present, counts, carry, active)
+    whether it feeds the main damage dealer; and the best one (None when there's none)."""
+    values = _reaction_values(fs, present, counts, carry, active)
     stellar_swirl = "Stellar-Swirl" in active
     if not values:
         if notes is not None:
             notes.cons.append("Few elemental reactions.")
-        return -4, False
+        return -4, None
     points = values[0][0] + (SECOND_SHARE * values[1][0] if len(values) > 1 else 0)
     if notes is not None:
         notes.label = values[0][1].shown
@@ -365,7 +460,16 @@ def _reaction_points(
             notes.cons.append(
                 f"{carry.name} (the main damage dealer) doesn't take part in {best.shown}."
             )
-    return POINTS_PER_WEIGHT * points, values[0][1].converter
+        in_way = INTERFERES.get(best.name, frozenset()) & present
+        if in_way:
+            who = ", ".join(f.name for f in fs if f.element in in_way)
+            notes.cons.append(
+                f"{who} ({', '.join(sorted(in_way))}) uses up the elements {best.shown} needs."
+            )
+        if best.carry and feeds and not _off_field_source(fs, best, carry):
+            other = " or ".join(sorted(best.elements - {carry.element}))
+            notes.cons.append(f"Nobody applies {other} from off the field for {carry.name}.")
+    return POINTS_PER_WEIGHT * points, values[0][1]
 
 
 class _Notes:
@@ -450,12 +554,37 @@ def _score(
         if cons is not None:
             cons.append("No healer or shield.")
 
+    # Big bursts need Energy: a battery, or teammates of the same element.
+    for f in fs:
+        if (
+            f.burst_cost >= HIGH_BURST
+            and not f.battery
+            and not any(o is not f and (o.battery or o.element == f.element) for o in fs)
+        ):
+            score -= SLOW_BURST_PENALTY
+            if cons is not None:
+                cons.append(
+                    f"{f.name}'s burst costs {f.burst_cost} Energy, with no battery or "
+                    f"{f.element} teammate to charge it."
+                )
+
     # Reactions, including special ones a teammate turns on (Lunar, Stellar).
     counts, present, active = _elements(fs)
     if notes is not None:
         notes.label = "Mono " + fs[0].element if len(present) == 1 else "Mixed"
-    points, special = _reaction_points(fs, present, counts, carry, active, notes)
+    points, headline = _reaction_points(fs, present, counts, carry, active, notes)
     score += points
+    special = headline is not None and headline.converter
+
+    if headline is not None and headline.name in EM_SCALED:
+        sharers = [f for f in fs if f.em_buffer][:EM_SHARERS_COUNTED]
+        score += EM_SHARER_POINTS * len(sharers)
+        if pros is not None and sharers:
+            names = " and ".join(f.name for f in sharers)
+            verb = "raises" if len(sharers) == 1 else "raise"
+            pros.append(
+                f"{names} {verb} the party's Elemental Mastery, which {headline.shown} runs on."
+            )
 
     for element, n in counts.items():
         if n >= 2 and element in RESONANCE:

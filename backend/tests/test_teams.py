@@ -251,3 +251,56 @@ def test_someone_who_can_also_be_main_dps_carries_before_a_sub_dps():
     # A real Main DPS still comes first.
     r = score_team((DILUC, flex, BARBARA, strong_xiangling), {})
     assert r.label == "Vaporize" and not any("(the main damage dealer)" in c for c in r.cons)
+
+
+def test_elements_that_use_up_the_reaction_lower_it():
+    stellar = {"enables": ["Stellar-Conduct", "Stellar-Swirl"]}
+    traveler = m("Traveler", "Cryo", also=("dps",), team=stellar)
+    mizuki = m("Yumemizuki Mizuki", "Anemo", power=0.85, heals=True, also=("dps",))
+    clean = score_team((mizuki, traveler, KAEYA, SUCROSE), {})
+    assert clean.label == "Stellar Swirl" and "uses up" not in reasons(clean)
+    # Diluc's Pyro melts the Cryo away: Stellar Swirl drops and Melt takes over.
+    pyro = score_team((mizuki, traveler, KAEYA, DILUC), {})
+    assert pyro.label == "Melt"
+    xiangling = score_team((mizuki, traveler, KAEYA, XIANGLING), {})
+    assert xiangling.label == "Stellar Swirl"
+    assert "Xiangling (Pyro) uses up the elements Stellar Swirl needs." in xiangling.cons
+
+
+def test_carry_reactions_need_someone_off_field():
+    on_field_cryo = m("Ganyu", "Cryo", "dps", power=0.5)
+    shield = m("Shield", "Geo", "shielder", shields=True)
+    r = score_team((DILUC, on_field_cryo, shield, SUCROSE), {})
+    assert r.label == "Melt"
+    assert "Nobody applies Cryo from off the field for Diluc." in r.cons
+    assert "Nobody applies" not in reasons(score_team((DILUC, KAEYA, shield, SUCROSE), {}))
+
+
+def test_big_bursts_need_energy():
+    hungry = m("Hungry", "Hydro", "healer", heals=True, burst_cost=80)
+    alone = score_team((DILUC, KAEYA, hungry, SUCROSE), {})
+    assert "Hungry's burst costs 80 Energy, with no battery or Hydro teammate to charge it." in (
+        alone.cons
+    )
+    battery = m("Battery", "Electro", "support", battery=True)
+    fed = score_team((DILUC, KAEYA, hungry, battery), {})
+    assert not any("Energy" in c for c in fed.cons)
+    same = m("Hydro Friend", "Hydro")
+    assert not any("Energy" in c for c in score_team((DILUC, KAEYA, hungry, same), {}).cons)
+
+
+def test_em_sharers_help_reactions_that_run_on_em():
+    stellar = {"enables": ["Stellar-Conduct", "Stellar-Swirl"]}
+    traveler = m("Traveler", "Cryo", also=("dps",), team=stellar)
+    mizuki = m("Yumemizuki Mizuki", "Anemo", power=0.85, heals=True, also=("dps",))
+    plain = m("Anemo Friend", "Anemo", "support")
+    sharer = m("Sucrose", "Anemo", "support", em_buffer=True)
+    without = score_team((mizuki, traveler, KAEYA, plain), {})
+    with_em = score_team((mizuki, traveler, KAEYA, sharer), {})
+    assert with_em.score > without.score
+    assert "Sucrose raises the party's Elemental Mastery, which Stellar Swirl runs on." in (
+        with_em.pros
+    )
+    # Melt also scales on ATK: no EM-sharer bonus there.
+    melt = score_team((DILUC, KAEYA, sharer, BARBARA), {})
+    assert melt.label != "Stellar Swirl" and "Elemental Mastery" not in reasons(melt)

@@ -136,3 +136,12 @@ def test_every_character_gets_a_role(catalog):
     names = [i.name for i in catalog.items.values() if i.kind == "character"]
     roles = {catalog.role_for(n, None).role for n in names}
     assert len(names) > 100 and roles == {"dps", "sub_dps", "support"}
+
+
+def test_party_em_sharers(catalog):
+    def em(name):
+        return catalog.kit_for(name, None)["roles"]["em_buffer"]
+
+    assert em("Sucrose") and em("Nahida") and em("Shikanoin Heizou")
+    # A DMG bonus based on his own EM, a bonus based on hers, her own EM going up.
+    assert not em("Kaedehara Kazuha") and not em("Lauma") and not em("Yumemizuki Mizuki")

@@ -5,6 +5,7 @@
 	import { api, ApiError } from '$lib/api';
 	import { elementColor, timeAgo } from '$lib/format';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import TeamsWith from '$lib/components/TeamsWith.svelte';
 	import type { Character, Roster } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
@@ -431,6 +432,7 @@
 								{/each}
 							</ul>
 						{/if}
+						<TeamsWith {uid} name={c.name} />
 						{#if c.role?.reasons.length}
 							<p class="mb-1.5 font-semibold tracking-wider text-night-400 uppercase">
 								Why {c.role.name}

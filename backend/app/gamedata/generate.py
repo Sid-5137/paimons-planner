@@ -183,6 +183,27 @@ def _sentences(text: str) -> list[str]:
     return [x for x in re.split(r"(?<=[.!?])\s+|\n|·", text) if x.strip()]
 
 
+_EM = re.compile(r"Elemental Mastery")
+# Whose Elemental Mastery a buff sentence names: "her", "his", "Lauma's" (but not "the active
+# character's" or "party members'"), or "...Elemental Mastery he has" (Kazuha's DMG bonus per
+# point of his EM). "their" stays: it's the party members' ("have their EM increased").
+_OWN_EM_BEFORE = re.compile(
+    r"(?:\b(?:her|his|its)|\b(?!character'|member')\w+'s|point of)\s+$", re.I
+)
+_OWN_EM_AFTER = re.compile(r"^\s+(?:he|she|they|it)\b", re.I)
+
+
+def _raises_party_em(sentence: str) -> bool:
+    """A party-buff sentence that raises teammates' Elemental Mastery itself (Sucrose,
+    Nahida), not a bonus that scales on the character's own EM (Kazuha, Lauma)."""
+    for m in _EM.finditer(sentence):
+        if not _OWN_EM_BEFORE.search(sentence[: m.start()]) and not _OWN_EM_AFTER.match(
+            sentence[m.end() :]
+        ):
+            return True
+    return False
+
+
 def _field_patterns(name: str) -> tuple[re.Pattern, re.Pattern]:
     """ "… ends when <the character> leaves the field" marks an on-field state (Mizuki's
     Dreamdrifter, Raiden's Musou Isshin); "… even when off-field" marks effects that keep
@@ -243,6 +264,7 @@ def role_facts(avatar: dict) -> dict:
         "follows": bool(_FOLLOW.search(main)),
         "off_trigger": bool(_OFF_TRIGGER.search(f"{main} {passives}")),
         "buffer": bool(buffs),
+        "em_buffer": any(_raises_party_em(s) for s in buffs),
         "debuff": bool(_DEBUFF.search(f"{main} {passives}")),
         "battery": bool(_BATTERY.search(f"{main} {passives}")),
     }
@@ -753,7 +775,7 @@ UPSTREAM = (
 META_FILE = "snap_meta.json"
 # Bump when the generated files change shape (new fields), so the app regenerates its own
 # copy and prefers a repo copy made by a newer generator.
-GENERATOR_VERSION = 4  # 3: kit.roles (role signals from the kit text); 4: on_field, keeps_working
+GENERATOR_VERSION = 5  # 3: kit.roles; 4: on_field, keeps_working; 5: em_buffer
 GENERATED = (
     "items.yaml",
     "banners.yaml",

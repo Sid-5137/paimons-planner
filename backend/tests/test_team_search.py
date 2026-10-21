@@ -59,6 +59,10 @@ def _member(rng: random.Random, name: str, plain: float) -> Member:
         level=rng.choice([0, 20, 39, 40, 60, 80, 90]),
         constellation=rng.randint(0, 6),
         also=("dps",) if rng.random() < 0.2 else (),
+        burst_cost=rng.choice([0, 40, 60, 80, 90]),
+        battery=rng.random() < 0.15,
+        off_field=rng.random() < 0.4,
+        em_buffer=rng.random() < 0.15,
     )
 
 

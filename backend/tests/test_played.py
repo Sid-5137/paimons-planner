@@ -291,3 +291,28 @@ def test_the_team_you_play_now(linked_client, monkeypatch):  # noqa: F811
     assert c.put(url, json={"names": names[:3]}).status_code == 422
     assert c.delete(url).status_code == 204
     assert c.get(url).json() == {"names": None}
+
+
+def test_best_teams_with_one_character(linked_client, monkeypatch):  # noqa: F811
+    from test_linking import ROSTER
+
+    people = [("10000089", "Furina", "Hydro"), ("10000032", "Bennett", "Pyro")]
+    people += [("10000023", "Xiangling", "Pyro"), ("10000047", "Kaedehara Kazuha", "Anemo")]
+    people += [("10000025", "Xingqiu", "Hydro")]
+    roster = [{**ROSTER[0], "id": i, "name": n, "element": e} for i, n, e in people]
+
+    async def fetch(cookies, uid):
+        return roster
+
+    monkeypatch.setattr(hoyolab, "fetch_roster", fetch)
+    c = linked_client
+    _link(c)
+    r = c.get(f"/api/accounts/{UID}/teams/with/Xiangling")
+    assert r.status_code == 200, r.text
+    teams = r.json()["teams"]
+    assert teams and all("Xiangling" in [m["name"] for m in t["members"]] for t in teams)
+    assert all(
+        t["grade"] in "SABCD" and t["carry"] in [m["name"] for m in t["members"]] for t in teams
+    )
+    assert all(t["role_here"] for t in teams)
+    assert c.get(f"/api/accounts/{UID}/teams/with/Nobody").status_code == 404

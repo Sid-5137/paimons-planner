@@ -316,6 +316,12 @@ export interface TeamView {
 	grade?: string;
 }
 
+/** Best teams from your characters that include one of them. */
+export interface TeamsWith {
+	name: string;
+	teams: (TeamView & { carry: string; role_here: string })[];
+}
+
 export interface TeamSwap {
 	out: string;
 	in: string;

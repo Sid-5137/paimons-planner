@@ -44,6 +44,7 @@ def to_member(
 ) -> Member:
     kit = catalog.kit_for(name, element) or {}
     profile = catalog.profile_for(name, element)
+    role = catalog.role_for(name, element)
     support = catalog.support_value.get(name, DEFAULT_SUPPORT)
     if name == "Traveler":  # their worth to a team changes with the element
         support = kit.get("support", support)
@@ -62,7 +63,11 @@ def to_member(
         level=level,
         icon=icon,
         constellation=constellation,
-        also=catalog.role_for(name, element).also,
+        also=role.also,
+        burst_cost=int(kit.get("burst_cost") or 0),
+        battery="battery" in role.tags,
+        off_field=role.role == "sub_dps" or "off_field" in role.tags,
+        em_buffer=bool((kit.get("roles") or {}).get("em_buffer")),
     )
 
 

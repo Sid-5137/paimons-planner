@@ -27,6 +27,7 @@ from app.recommend.teams import (
     best_by_reaction,
     best_swaps,
     best_teams,
+    main_damage_dealer,
     score_team,
     what_if,
 )
@@ -461,6 +462,34 @@ def teams_rate(
 ):
     """Any four characters rated (ones you don't own as if built), with the best swaps."""
     return _rate(account, session, catalog, names)
+
+
+@router.get("/accounts/{uid}/teams/with/{name}")
+def teams_with(name: str, account: AccountDep, session: SessionDep, catalog: CatalogDep):
+    """The best teams from your characters that include this one, and what they do there."""
+    _, members, _, _ = _load(session, account, catalog)
+    by_name = {m.name: m for m in members}
+    me = by_name.get(name)
+    if me is None:
+        raise HTTPException(404, f"{name} isn't in your synced characters.")
+    if me.power <= 0:
+        me = replace(me, power=UNBUILT_POWER)
+    top = best_teams(members, enablers_map(catalog), k=3, must=(me,), pool_limit=CUSTOM_POOL_LIMIT)
+    everyone = {**by_name, me.name: me}
+    out = []
+    for t in top:
+        team = tuple(everyone[n] for n in t.members)
+        carry = main_damage_dealer(team)
+        role = catalog.role_for(me.name, me.element)
+        out.append(
+            {
+                **team_view(t, catalog, everyone),
+                "grade": grade_for(t.score),
+                "carry": carry,
+                "role_here": "Main damage dealer" if carry == me.name else role.name,
+            }
+        )
+    return {"name": name, "teams": out}
 
 
 # --- The team you play now (HoYoLAB doesn't share the in-game party, so you pick it) -----

@@ -13,13 +13,22 @@ from typing import Any
 from app.recommend.endgame import AbyssPlan, Focus, HalfPlan, fit
 from app.recommend.teams import (
     BASE_REACTIONS,
+    CARRY_INTERFERES,
     CONTRIBUTORS_BONUS,
+    EM_SCALED,
+    EM_SHARER_POINTS,
+    HIGH_BURST,
+    INTERFERENCE,
+    INTERFERENCE_FLOOR,
+    INTERFERES,
+    NO_OFF_FIELD_SOURCE,
     OFF_CARRY,
     POINTS_PER_WEIGHT,
     RESONANCE,
     RESONANCE_POINTS,
     RULE_BONUS,
     SECOND_SHARE,
+    SLOW_BURST_PENALTY,
     SPECIAL_OFF_CARRY,
     SPECIAL_REACTIONS,
     SWIRLABLE,
@@ -73,6 +82,35 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
         score -= 6
         cons.append("No healer or shield.")
 
+    for m in members:
+        if m.burst_cost >= HIGH_BURST and not m.battery:
+            helpers = [o for o in members if o is not m and (o.battery or o.element == m.element)]
+            if not helpers:
+                score -= SLOW_BURST_PENALTY
+                cons.append(
+                    f"{m.name}'s burst costs {m.burst_cost} Energy, with no battery or "
+                    f"{m.element} teammate to charge it."
+                )
+
+    def in_way(name):
+        return INTERFERES.get(name, frozenset()) & present
+
+    def interference(name):
+        n = len(in_way(name))
+        if not n:
+            return 1.0
+        factor = max(INTERFERENCE_FLOOR, 1 - INTERFERENCE * n)
+        if carry.element in INTERFERES.get(name, frozenset()):
+            factor *= CARRY_INTERFERES  # the carry's own element fights the reaction
+        return factor
+
+    def fed_off_field(r):
+        other = r.elements - {carry.element}
+        return not other or any(
+            m is not carry and (m.off_field or m.role == "sub_dps") and m.element in other
+            for m in members
+        )
+
     label = "Mono " + elements[0] if len(present) == 1 else "Mixed"
     active: dict[str, list[str]] = {}
     for m in members:
@@ -94,7 +132,7 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
         value = r.weight * (1.0 if feeds else SPECIAL_OFF_CARRY)
         if r.contributors and sum(1 for e in elements if e in r.elements) >= 3:
             value += CONTRIBUTORS_BONUS
-        options.append((value, r, feeds))
+        options.append((value * interference(reaction), r, feeds))
     for r in BASE_REACTIONS:
         if not r.elements <= present or r.name in replaced:
             continue
@@ -103,7 +141,10 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
         if r.name == "Swirl" and stellar_swirl and not present & SWIRLABLE - {"Cryo"}:
             continue
         feeds = not r.carry or carry.element in r.carry
-        options.append((r.weight * (1.0 if feeds else OFF_CARRY), r, feeds))
+        value = r.weight * (1.0 if feeds else OFF_CARRY) * interference(r.name)
+        if r.carry and feeds and not fed_off_field(r):
+            value *= NO_OFF_FIELD_SOURCE
+        options.append((value, r, feeds))
     options.sort(key=lambda o: (o[1].name == "Swirl", -o[0]))
     special = bool(options) and options[0][1].converter
     if options:
@@ -118,13 +159,32 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
                 pros.append(f"Swirl spreads {', '.join(spread)}.")
             else:
                 pros.append(f"{r.shown} reactions.")
+        best = options[0][1]
         if not options[0][2]:
+            cons.append(f"{carry.name} (the main damage dealer) doesn't take part in {best.shown}.")
+        if in_way(best.name):
+            who = ", ".join(m.name for m in members if m.element in in_way(best.name))
             cons.append(
-                f"{carry.name} (the main damage dealer) doesn't take part in {options[0][1].shown}."
+                f"{who} ({', '.join(sorted(in_way(best.name)))}) uses up the elements "
+                f"{best.shown} needs."
             )
+        if best.carry and options[0][2] and not fed_off_field(best):
+            other = " or ".join(sorted(best.elements - {carry.element}))
+            cons.append(f"Nobody applies {other} from off the field for {carry.name}.")
     else:
         score -= 4
         cons.append("Few elemental reactions.")
+
+    if options and options[0][1].name in EM_SCALED:
+        sharers = [m for m in members if m.em_buffer][:2]
+        score += EM_SHARER_POINTS * len(sharers)
+        if sharers:
+            names = " and ".join(m.name for m in sharers)
+            verb = "raises" if len(sharers) == 1 else "raise"
+            pros.append(
+                f"{names} {verb} the party's Elemental Mastery, which {options[0][1].shown} "
+                "runs on."
+            )
 
     for element, n in counts.items():
         if n >= 2 and element in RESONANCE:

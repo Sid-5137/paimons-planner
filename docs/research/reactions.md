@@ -139,3 +139,27 @@ Stellar-Conduct went from 8 to 9 and Stellar Swirl from 7.5 to 8.5 (Melt and Vap
 - **Mizuki:** most of her Stellar damage comes from the free Witch's Revelation upgrade (a world quest, Lv70+). HoYoLAB doesn't show whether a player has it, so the engine assumes they do.
   - Sources: [KQM Mizuki](https://keqingmains.com/q/mizuki-quickguide/) and [Timesaver](https://timesaver.gg/blog/genshin-mizuki-build).
 - **What drives Stellar damage:** EM and crit drive it far more than level (direct Stellar damage has no level multiplier). Only the top two contributors count.
+
+## Team engine v3 rules (2026-10-21)
+
+Our own rules, from elemental gauge mechanics ([KQM elemental gauge theory](https://library.keqingmains.com/combat-mechanics/elemental-effects/elemental-gauge-theory)). Each one only lowers a score, except the EM-sharer bonus, which is counted in the search's upper bound. So the exact search stays exact.
+
+- **Interference** (`INTERFERES`): each element in the team that pulls a reaction's aura into a different reaction costs that reaction 15% of its worth, down to 55% at most.
+  - Examples: Pyro melts the Cryo that Stellar Swirl swirls, and Hydro blooms the Dendro that Spread needs.
+  - Not interference: Electro for Stellar Swirl (with a converter it becomes Stellar-Conduct), Hydro for Stellar Swirl (frozen enemies still swirl Cryo), and Electro for Bloom (Hyperbloom is its own reaction).
+- **The carry's own element** (`CARRY_INTERFERES` ×0.6): the main damage dealer is on the field most of the time, so a reaction their element fights barely happens. Example: Diluc's Pyro in a Stellar-Conduct team.
+- **Off-field source** (`NO_OFF_FIELD_SOURCE` ×0.85): Vaporize, Melt, Spread, Aggravate and Freeze through the main damage dealer need a teammate who applies the other element from off the field. That means a Sub-DPS or an off-field kit.
+- **Energy** (−3): a burst of 80+ Energy with no battery and no same-element teammate.
+- **EM sharers** (+2.5 each, at most 2):
+  - When the headline reaction runs on Elemental Mastery alone (Lunar, Stellar, transformative), teammates whose kits raise the party's EM add points.
+  - The generator detects those kits as `kit.roles.em_buffer`. Sucrose, Nahida, Heizou and Albedo count. Kazuha doesn't: his bonus is DMG% based on his own EM, and Stellar damage ignores DMG%.
+
+### Checked against guides (read 2026-10-21; nothing copied into data/)
+
+Teams the engine builds from mechanics, compared with the shape guides recommend:
+
+- **Stellar Swirl:** an on-field Anemo driver, a Cryo converter, and an EM-sharing Anemo support or a Cryo healer. With the owner's roster, the engine's pick (Cryo Traveler, Mizuki, Qiqi, Sucrose) is the F2P team KQM lists.
+  - Sources: [Game8 Mizuki](https://game8.co/games/Genshin-Impact/archives/492414), [Game8 Cryo Traveler](https://game8.co/games/Genshin-Impact/archives/613906), [KQM Mizuki](https://keqingmains.com/q/mizuki-quickguide/).
+- **Stellar-Conduct:** a converter, off-field Electro and Cryo, with no Pyro carry. Before the carry rule, the engine put Diluc in one.
+- **Diluc:** Melt or Vaporize with off-field Cryo or Hydro appliers, which is the off-field source rule. Source: [Game8 Diluc](https://game8.co/games/Genshin-Impact/archives/297518).
+
