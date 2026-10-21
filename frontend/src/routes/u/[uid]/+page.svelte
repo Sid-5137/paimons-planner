@@ -7,7 +7,15 @@
 	import TodayCard from '$lib/components/TodayCard.svelte';
 	import ResinPlan from '$lib/components/ResinPlan.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import type { BalanceView, FarmingPlan, LiveStatus, Overview, TrackView } from '$lib/types';
+	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import type {
+		BalanceView,
+		CurrentTeam,
+		FarmingPlan,
+		LiveStatus,
+		Overview,
+		TrackView
+	} from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
 	let data = $state<Overview | null>(null);
@@ -15,6 +23,7 @@
 	let live = $state<LiveStatus | null>(null);
 	let primos = $state<BalanceView | null>(null);
 	let farm = $state<FarmingPlan | null>(null);
+	let team = $state<CurrentTeam | null>(null);
 
 	function loadFarm(current: string) {
 		api
@@ -44,6 +53,11 @@
 			.catch(() => (primos = null));
 		farm = null;
 		loadFarm(current);
+		team = null;
+		api
+			.currentTeam(current)
+			.then((t) => (team = t.team ? t : null))
+			.catch(() => (team = null));
 	});
 
 	let syncing = $state(false);
@@ -146,6 +160,29 @@
 
 	{#if live}
 		<TodayCard status={live} primogems={primos} />
+	{/if}
+	{#if team?.team}
+		<a
+			href="/u/{uid}/teams"
+			class="panel mb-6 flex items-center gap-4 px-5 py-3 transition hover:border-white/25"
+		>
+			<span class="flex -space-x-2">
+				{#each team.team.members as m (m.name)}
+					<span class="rounded-full ring-2 ring-night-900/70">
+						<ItemIcon name={m.name} icon={m.icon} rarity={m.rarity} size={36} round />
+					</span>
+				{/each}
+			</span>
+			<span class="min-w-0 flex-1">
+				<span class="block text-xs text-night-400">Your team</span>
+				<span class="block truncate text-sm font-semibold text-night-100"
+					>{team.team.label}{team.team.grade ? ` · ${team.team.grade}` : ''}</span
+				>
+			</span>
+			<span class="font-display text-2xl font-bold text-gold-400 tabular-nums"
+				>{team.team.score}</span
+			>
+		</a>
 	{/if}
 	{#if farm}
 		<ResinPlan plan={farm} />

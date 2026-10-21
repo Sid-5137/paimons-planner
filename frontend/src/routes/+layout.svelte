@@ -309,7 +309,7 @@
 
 		<main
 			class={fullBleed
-				? 'relative flex min-h-0 w-full flex-1 flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0'
+				? 'relative flex min-h-0 w-full flex-1 flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0'
 				: 'mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12'}
 		>
 			{#if session.error}

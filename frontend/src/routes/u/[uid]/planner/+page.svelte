@@ -271,7 +271,7 @@
 	/>
 </div>
 
-<div class="mt-6 grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
+<div class="mt-6 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
 	<!-- Inputs -->
 	<div class="flex flex-col gap-5">
 		<section class="panel p-5">

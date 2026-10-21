@@ -138,7 +138,7 @@
 	</nav>
 
 	{#if tab === 'build'}
-		<div class="mt-5 grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+		<div class="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
 			<div class="space-y-4">
 				<section class="panel p-5">
 					<div class="flex items-center gap-4">
