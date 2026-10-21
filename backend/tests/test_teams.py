@@ -304,3 +304,28 @@ def test_em_sharers_help_reactions_that_run_on_em():
     # Melt also scales on ATK: no EM-sharer bonus there.
     melt = score_team((DILUC, KAEYA, sharer, BARBARA), {})
     assert melt.label != "Stellar Swirl" and "Elemental Mastery" not in reasons(melt)
+
+
+def test_a_team_does_more_built_around_one_reaction():
+    stellar = {"enables": ["Stellar-Conduct", "Stellar-Swirl"]}
+    traveler = m("Traveler", "Cryo", also=("dps",), team=stellar)
+    mizuki = m("Yumemizuki Mizuki", "Anemo", power=0.85, heals=True, also=("dps",))
+    electro = m("Electro Friend", "Electro", "dps", power=0.85)
+    # Stellar-Conduct and Stellar Swirl split the same Cryo: Anemo gets in Conduct's way.
+    mixed = score_team((traveler, electro, mizuki, KAEYA), {})
+    assert mixed.label == "Stellar-Conduct"
+    assert "Yumemizuki Mizuki (Anemo) uses up the elements Stellar-Conduct needs." in mixed.cons
+    assert "Stellar Swirl is on" not in reasons(mixed)  # no credit for the competing one
+    # A competing second reaction adds nothing and says so.
+    melt = score_team((DILUC, traveler, mizuki, XIANGLING), {})
+    assert melt.label == "Melt"
+    assert (
+        "Melt and Stellar Swirl compete for the same Cryo: a team built around one does more."
+        in melt.cons
+    )
+    # Helping reactions still count: Swirl spreading, Freeze keeping Cryo for Stellar Swirl.
+    vape = score_team((XIANGLING, DILUC, BARBARA, SUCROSE), {})
+    assert any(p.startswith("Swirl spreads") for p in vape.pros)
+    frozen = score_team((mizuki, traveler, BARBARA, KAEYA), {})
+    assert frozen.label == "Stellar Swirl" and "compete" not in reasons(frozen)
+    assert "Freeze reactions." in frozen.pros

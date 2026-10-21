@@ -150,6 +150,10 @@ Our own rules, from elemental gauge mechanics ([KQM elemental gauge theory](http
 - **The carry's own element** (`CARRY_INTERFERES` ×0.6): the main damage dealer is on the field most of the time, so a reaction their element fights barely happens. Example: Diluc's Pyro in a Stellar-Conduct team.
 - **Off-field source** (`NO_OFF_FIELD_SOURCE` ×0.85): Vaporize, Melt, Spread, Aggravate and Freeze through the main damage dealer need a teammate who applies the other element from off the field. That means a Sub-DPS or an off-field kit.
 - **Energy** (−3): a burst of 80+ Energy with no battery and no same-element teammate.
+- **Focus on one reaction** (2026-10-21): the second reaction's quarter only counts when it helps the headline (`_complements`):
+  - **Helpers:** Swirl and Crystallize (support), the Quicken family (Spread, Aggravate, Hyperbloom), and Freeze with Stellar Swirl (frozen enemies keep their Cryo).
+  - **Competitors:** any other reaction that shares an element with the headline splits that element, adds nothing, and gets a con.
+  - **Stellar-Conduct and Stellar Swirl** compete for the same Cryo (Electro takes it for one, Anemo for the other), so each is in the other's `INTERFERES`. That's also why guides list separate teams for the two.
 - **EM sharers** (+2.5 each, at most 2):
   - When the headline reaction runs on Elemental Mastery alone (Lunar, Stellar, transformative), teammates whose kits raise the party's EM add points.
   - The generator detects those kits as `kit.roles.em_buffer`. Sucrose, Nahida, Heizou and Albedo count. Kazuha doesn't: his bonus is DMG% based on his own EM, and Stellar damage ignores DMG%.

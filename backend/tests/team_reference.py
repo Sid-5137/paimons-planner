@@ -17,6 +17,7 @@ from app.recommend.teams import (
     CONTRIBUTORS_BONUS,
     EM_SCALED,
     EM_SHARER_POINTS,
+    HELPING_PAIRS,
     HIGH_BURST,
     INTERFERENCE,
     INTERFERENCE_FLOOR,
@@ -24,6 +25,7 @@ from app.recommend.teams import (
     NO_OFF_FIELD_SOURCE,
     OFF_CARRY,
     POINTS_PER_WEIGHT,
+    QUICKEN_FAMILY,
     RESONANCE,
     RESONANCE_POINTS,
     RULE_BONUS,
@@ -31,6 +33,7 @@ from app.recommend.teams import (
     SLOW_BURST_PENALTY,
     SPECIAL_OFF_CARRY,
     SPECIAL_REACTIONS,
+    SUPPORT_REACTIONS,
     SWIRLABLE,
     UNDERBUILT,
     Member,
@@ -147,11 +150,23 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
         options.append((value, r, feeds))
     options.sort(key=lambda o: (o[1].name == "Swirl", -o[0]))
     special = bool(options) and options[0][1].converter
+
+    def helps(head, other):  # a second reaction that doesn't split the headline's element
+        if head.name in SUPPORT_REACTIONS or other.name in SUPPORT_REACTIONS:
+            return True
+        if head.name in QUICKEN_FAMILY and other.name in QUICKEN_FAMILY:
+            return True
+        if frozenset({head.name, other.name}) in HELPING_PAIRS:
+            return True
+        return not head.elements & other.elements
+
     if options:
-        top = options[0][0] + (SECOND_SHARE * options[1][0] if len(options) > 1 else 0)
+        helpers = [o for o in options[1:] if helps(options[0][1], o[1])]
+        shown = [options[0], *helpers[:1]]
+        top = options[0][0] + (SECOND_SHARE * helpers[0][0] if helpers else 0)
         score += POINTS_PER_WEIGHT * top
         label = options[0][1].shown
-        for _, r, _ in options[:2]:
+        for _, r, _ in shown:
             if r.converter:
                 pros.append(f"{r.shown} is on ({' and '.join(active[r.name])}).")
             elif r.name == "Swirl":
@@ -167,6 +182,13 @@ def score_team(members: tuple[Member, ...], enablers: dict[str, list[str]]) -> T
             cons.append(
                 f"{who} ({', '.join(sorted(in_way(best.name)))}) uses up the elements "
                 f"{best.shown} needs."
+            )
+        elif len(options) > 1 and not helps(best, options[1][1]):
+            rival = options[1][1]
+            shared = " and ".join(sorted(best.elements & rival.elements))
+            cons.append(
+                f"{best.shown} and {rival.shown} compete for the same {shared}: "
+                "a team built around one does more."
             )
         if best.carry and options[0][2] and not fed_off_field(best):
             other = " or ".join(sorted(best.elements - {carry.element}))

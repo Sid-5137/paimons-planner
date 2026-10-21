@@ -115,9 +115,10 @@ SPECIAL_REACTIONS = {
 SPECIAL_REACTION_ELEMENTS = {name: r.elements for name, r in SPECIAL_REACTIONS.items()}
 # Elements that pull a reaction's aura into a different reaction (elemental gauge theory;
 # docs/research/reactions.md): Pyro melts away the Cryo that Stellar Swirl swirls, Hydro
-# blooms the Dendro that Spread needs. Not interference: Electro with Cryo for Stellar Swirl
-# (a converter turns it into Stellar-Conduct), Hydro for Stellar Swirl (frozen enemies still
-# swirl Cryo), Electro for Bloom (Hyperbloom is its own reaction).
+# blooms the Dendro that Spread needs. Stellar-Conduct and Stellar Swirl compete for the same
+# Cryo (Electro takes it for one, Anemo for the other), so each gets in the other's way. Not
+# interference: Hydro for Stellar Swirl (frozen enemies still swirl Cryo), Electro for Bloom
+# (Hyperbloom is its own reaction).
 INTERFERES: dict[str, frozenset[str]] = {
     name: frozenset(elements)
     for name, elements in {
@@ -134,8 +135,8 @@ INTERFERES: dict[str, frozenset[str]] = {
         "Superconduct": ("Pyro", "Hydro"),
         "Burning": ("Hydro", "Cryo", "Electro"),
         "Lunar-Charged": ("Pyro", "Cryo", "Dendro"),
-        "Stellar-Conduct": ("Pyro", "Hydro"),
-        "Stellar-Swirl": ("Pyro",),
+        "Stellar-Conduct": ("Pyro", "Hydro", "Anemo"),
+        "Stellar-Swirl": ("Pyro", "Electro"),
         "Lunar-Bloom": ("Pyro", "Cryo"),
         "Lunar-Crystallize": ("Pyro", "Cryo", "Electro", "Dendro"),
     }.items()
@@ -170,7 +171,15 @@ EM_SHARER_POINTS = 2.5
 EM_SHARERS_COUNTED = 2
 SLOW_BURST_PENALTY = 3
 POINTS_PER_WEIGHT = 1.6  # weight 10 ≈ 16 of a team's 100 points
-SECOND_SHARE = 0.25  # a second reaction adds a quarter of its worth
+SECOND_SHARE = 0.25  # a second reaction that helps the headline adds a quarter of its worth
+# Second reactions that help the headline instead of competing for its element: Swirl and
+# Crystallize spread elements or shield, and the Quicken family (Spread, Aggravate,
+# Hyperbloom) feeds itself. Any other reaction that shares an element with the headline
+# splits that element with it, so it adds nothing: a team does more built around one reaction.
+SUPPORT_REACTIONS = frozenset({"Swirl", "Crystallize"})
+QUICKEN_FAMILY = frozenset({"Hyperbloom", "Spread", "Aggravate"})
+# Frozen enemies keep their Cryo, and Anemo swirls it all the same.
+HELPING_PAIRS = frozenset({frozenset({"Stellar-Swirl", "Freeze"})})
 OFF_CARRY = 0.65  # an amplifying/additive reaction the main damage dealer doesn't trigger
 SPECIAL_OFF_CARRY = 0.8  # a Lunar/Stellar reaction that doesn't feed the main damage dealer
 CONTRIBUTORS_BONUS = 0.5  # 3+ characters adding to a reaction whose hits combine
@@ -428,6 +437,17 @@ def main_reaction(fs: tuple[_Facts, ...]) -> str | None:
     return values[0][1].shown if values else None
 
 
+def _complements(head: Reaction, other: Reaction) -> bool:
+    """Whether a second reaction helps the headline rather than splitting its element."""
+    if head.name in SUPPORT_REACTIONS or other.name in SUPPORT_REACTIONS:
+        return True
+    if head.name in QUICKEN_FAMILY and other.name in QUICKEN_FAMILY:
+        return True
+    if frozenset({head.name, other.name}) in HELPING_PAIRS:
+        return True
+    return not head.elements & other.elements
+
+
 def _reaction_points(
     fs: tuple[_Facts, ...],
     present: frozenset[str],
@@ -436,18 +456,21 @@ def _reaction_points(
     active: dict[str, list[str]],
     notes: _Notes | None,
 ) -> tuple[float, Reaction | None]:
-    """The team's reactions: the best one in full and a quarter of the next, each scaled by
-    whether it feeds the main damage dealer; and the best one (None when there's none)."""
+    """The team's reactions: the best one in full, plus a quarter of the best other one that
+    helps it (see _complements), each scaled by whether it feeds the main damage dealer; and
+    the best one (None when there's none)."""
     values = _reaction_values(fs, present, counts, carry, active)
     stellar_swirl = "Stellar-Swirl" in active
     if not values:
         if notes is not None:
             notes.cons.append("Few elemental reactions.")
         return -4, None
-    points = values[0][0] + (SECOND_SHARE * values[1][0] if len(values) > 1 else 0)
+    head = values[0]
+    second = next((v for v in values[1:] if _complements(head[1], v[1])), None)
+    points = head[0] + (SECOND_SHARE * second[0] if second else 0)
     if notes is not None:
-        notes.label = values[0][1].shown
-        for _, r, _ in values[:2]:
+        notes.label = head[1].shown
+        for _, r, _ in (head, second) if second else (head,):
             if r.converter:
                 notes.pros.append(f"{r.shown} is on ({' and '.join(active[r.name])}).")
             elif r.name == "Swirl":
@@ -465,6 +488,13 @@ def _reaction_points(
             who = ", ".join(f.name for f in fs if f.element in in_way)
             notes.cons.append(
                 f"{who} ({', '.join(sorted(in_way))}) uses up the elements {best.shown} needs."
+            )
+        elif len(values) > 1 and not _complements(best, values[1][1]):
+            rival = values[1][1]
+            shared = " and ".join(sorted(best.elements & rival.elements))
+            notes.cons.append(
+                f"{best.shown} and {rival.shown} compete for the same {shared}: "
+                "a team built around one does more."
             )
         if best.carry and feeds and not _off_field_source(fs, best, carry):
             other = " or ".join(sorted(best.elements - {carry.element}))
