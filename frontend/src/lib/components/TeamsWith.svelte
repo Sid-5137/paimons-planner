@@ -6,12 +6,18 @@
 	interface Props {
 		uid: string;
 		name: string;
+		/** Load straight away instead of waiting for the button. */
+		auto?: boolean;
 	}
-	let { uid, name }: Props = $props();
+	let { uid, name, auto = false }: Props = $props();
 
 	let data = $state<TeamsWith | null>(null);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
+
+	$effect(() => {
+		if (auto && !data && !busy) load();
+	});
 
 	async function load() {
 		busy = true;

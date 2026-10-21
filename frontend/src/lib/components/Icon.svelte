@@ -45,6 +45,7 @@
 		],
 		download: ['M20.5 15v3.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2V15', 'M7 10l5 5 5-5', 'M12 15V3.5'],
 		chevronDown: ['m6 9 6 6 6-6'],
+		chevronLeft: ['m15 6-6 6 6 6'],
 		chevronRight: ['m9 6 6 6-6 6'],
 		check: ['M4.5 12.5l5 5 10-11'],
 		close: ['M6 6l12 12', 'M18 6 6 18'],
