@@ -13,6 +13,14 @@
 
 	onMount(() => {
 		session.refresh();
+		// Liquid-glass refraction needs SVG filters behind an element (backdrop-filter: url()),
+		// which only Chromium draws; elsewhere the glass chrome stays frosted.
+		const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } })
+			.userAgentData?.brands;
+		const chromium = !!brands?.some((b) => /Chromium/.test(b.brand));
+		if (chromium && !matchMedia('(prefers-reduced-transparency: reduce)').matches) {
+			document.documentElement.dataset.refract = '';
+		}
 	});
 
 	type NavLink = { href: string; label: string; icon: IconName };
@@ -190,6 +198,34 @@
 		</filter>
 		<rect width="100%" height="100%" filter="url(#grain-filter)" />
 	</svg>
+	<!-- Refraction for glass chrome (.glass-dock): smooth low-frequency noise pushes the
+	     backdrop sideways and up and down, like light bending through thick glass. -->
+	<svg width="0" height="0" class="absolute" aria-hidden="true">
+		<filter
+			id="lg-refract"
+			x="0"
+			y="0"
+			width="100%"
+			height="100%"
+			color-interpolation-filters="sRGB"
+		>
+			<feTurbulence
+				type="fractalNoise"
+				baseFrequency="0.006 0.012"
+				numOctaves="2"
+				seed="11"
+				result="noise"
+			/>
+			<feGaussianBlur in="noise" stdDeviation="2.5" result="smooth" />
+			<feDisplacementMap
+				in="SourceGraphic"
+				in2="smooth"
+				scale="46"
+				xChannelSelector="R"
+				yChannelSelector="G"
+			/>
+		</filter>
+	</svg>
 {/snippet}
 
 {#snippet accountCard(compact: boolean)}
@@ -237,7 +273,7 @@
 
 	<!-- Desktop: sidebar -->
 	<aside
-		class="glass-bar no-scrollbar fixed inset-y-3 left-3 z-30 hidden w-60 flex-col gap-5 overflow-y-auto rounded-[28px] px-3 py-4 lg:flex"
+		class="glass-dock no-scrollbar fixed inset-y-3 left-3 z-30 hidden w-60 flex-col gap-5 overflow-y-auto rounded-[28px] px-3 py-4 lg:flex"
 	>
 		<div class="px-1">{@render logo('logo-side')}</div>
 		{@render accountCard(false)}
@@ -247,7 +283,7 @@
 				<a
 					href={l.href}
 					class="group relative flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition {on
-						? 'bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+						? 'glass-lens'
 						: 'text-night-300 hover:bg-white/[0.06] hover:text-night-100'}"
 					aria-current={on ? 'page' : undefined}
 				>
@@ -266,7 +302,7 @@
 				<a
 					href={l.href}
 					class="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition {on
-						? 'bg-white/[0.14] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
+						? 'glass-lens'
 						: 'text-night-300 hover:bg-white/[0.06] hover:text-night-100'}"
 					aria-current={on ? 'page' : undefined}
 				>
@@ -301,7 +337,7 @@
 	<div class="relative z-10 flex flex-col lg:pl-[16.5rem] {fullBleed ? 'h-dvh' : 'min-h-screen'}">
 		<!-- Phones and tablets: top bar -->
 		<header
-			class="sticky top-0 z-20 flex items-center gap-3 border-b border-white/[0.08] bg-night-900/55 px-4 py-2.5 backdrop-blur-2xl backdrop-saturate-150 lg:hidden"
+			class="glass-dock sticky top-0 z-20 flex items-center gap-3 rounded-none border-x-0 border-t-0 px-4 py-2.5 lg:hidden"
 		>
 			{@render logo('logo-top')}
 			<div class="ml-auto max-w-[55%]">{@render accountCard(true)}</div>
@@ -341,19 +377,25 @@
 		</footer>
 	</div>
 
+	<!-- Phones: the page fades out under the tab bar (Apple's "scroll edge" effect). -->
+	<div
+		class="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-20 bg-linear-to-t from-night-950/70 via-night-950/25 to-transparent lg:hidden"
+		aria-hidden="true"
+	></div>
+
 	<!-- Phones: bottom tab bar -->
 	<nav
 		class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 lg:hidden"
 		aria-label="Main"
 	>
-		<div class="glass-bar mx-auto flex max-w-lg gap-0.5 rounded-full p-1">
+		<div class="glass-dock mx-auto flex max-w-lg gap-0.5 rounded-full p-1">
 			{#each tabs as l (l.href)}
 				{@const on = active(l.href)}
 				<a
 					href={l.href}
 					class="flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition {on
-						? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
-						: 'text-night-300'}"
+						? 'glass-lens'
+						: 'text-night-200'}"
 					aria-current={on ? 'page' : undefined}
 				>
 					<Icon name={l.icon} size={21} stroke={on ? 2 : 1.8} />
@@ -364,8 +406,8 @@
 				<button
 					class="flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition {overflowActive ||
 					moreOpen
-						? 'bg-white/[0.16] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]'
-						: 'text-night-300'}"
+						? 'glass-lens'
+						: 'text-night-200'}"
 					aria-expanded={moreOpen}
 					onclick={() => (moreOpen = !moreOpen)}
 				>
@@ -383,7 +425,7 @@
 			onclick={() => (moreOpen = false)}
 		></button>
 		<div
-			class="glass-bar rise fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 rounded-3xl p-2 lg:hidden"
+			class="glass-dock rise fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 rounded-3xl p-2 lg:hidden"
 		>
 			{#each overflow as l (l.href)}
 				<a

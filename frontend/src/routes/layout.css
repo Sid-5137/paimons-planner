@@ -149,16 +149,80 @@
 		-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
 		box-shadow: var(--shadow-card);
 	}
-	/* Floating chrome (navigation bars, tab capsules): a little clearer and brighter. */
-	.glass-bar {
-		border: 1px solid rgb(255 255 255 / 0.15);
-		background: var(--glass-fill-strong);
-		backdrop-filter: blur(28px) saturate(200%);
-		-webkit-backdrop-filter: blur(28px) saturate(200%);
+	/* Floating chrome (desktop sidebar; phone tab bar, its menu, top bar): liquid glass. A dark
+	   tint keeps icons legible; a rim light, a top sheen and bottom bounce light are the
+	   reflections; where the browser can (html[data-refract]: Chromium) the backdrop is also
+	   bent through an SVG displacement filter (#lg-refract in +layout.svelte): refraction. */
+	.glass-dock {
+		position: relative;
+		isolation: isolate;
+		border: 1px solid rgb(255 255 255 / 0.08);
+		background:
+			linear-gradient(
+				180deg,
+				rgb(255 255 255 / 0.13),
+				rgb(255 255 255 / 0.03) 55%,
+				rgb(255 255 255 / 0.07)
+			),
+			rgb(18 20 27 / 0.5);
+		backdrop-filter: blur(24px) saturate(190%) brightness(1.04);
+		-webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.04);
 		box-shadow:
-			inset 0 1px 0 rgb(255 255 255 / 0.4),
-			inset 0 -1px 0 rgb(255 255 255 / 0.05),
-			0 16px 36px -12px rgb(0 0 0 / 0.6);
+			inset 0 1px 0.5px rgb(255 255 255 / 0.5),
+			inset 0 -1px 1px rgb(255 255 255 / 0.1),
+			inset 0 0 14px rgb(255 255 255 / 0.05),
+			0 0 0 0.5px rgb(0 0 0 / 0.4),
+			0 14px 34px -10px rgb(0 0 0 / 0.65);
+	}
+	.glass-dock :where(a, button) {
+		text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
+	}
+	/* Rim light: bright where light enters (top left), fading, a faint return bottom right. */
+	.glass-dock::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		border-radius: inherit;
+		padding: 1px;
+		pointer-events: none;
+		background: linear-gradient(
+			135deg,
+			rgb(255 255 255 / 0.65),
+			rgb(255 255 255 / 0.1) 30%,
+			rgb(255 255 255 / 0) 55%,
+			rgb(255 255 255 / 0.25)
+		);
+		-webkit-mask:
+			linear-gradient(#000 0 0) content-box,
+			linear-gradient(#000 0 0);
+		-webkit-mask-composite: xor;
+		mask-composite: exclude;
+	}
+	/* Specular sheen across the upper half. */
+	.glass-dock::after {
+		content: '';
+		position: absolute;
+		inset: 1px 1px 52% 1px;
+		z-index: -1;
+		border-radius: inherit;
+		pointer-events: none;
+		background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0));
+	}
+	/* The chosen item inside glass chrome: a raised lens of brighter glass. */
+	.glass-lens {
+		color: #fff;
+		background: radial-gradient(
+			120% 100% at 50% 0%,
+			rgb(255 255 255 / 0.3),
+			rgb(255 255 255 / 0.1) 65%,
+			rgb(255 255 255 / 0.14)
+		);
+		box-shadow:
+			inset 0 1px 0.5px rgb(255 255 255 / 0.65),
+			inset 0 -1px 1px rgb(0 0 0 / 0.25),
+			0 0 0 0.5px rgb(255 255 255 / 0.18),
+			0 3px 10px -2px rgb(0 0 0 / 0.45);
 	}
 	.btn {
 		@apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
@@ -234,7 +298,7 @@
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
 	.panel,
 	.parchment,
-	.glass-bar,
+	.glass-dock,
 	.segmented {
 		background: var(--solid-fill);
 	}
@@ -242,12 +306,19 @@
 @media (prefers-reduced-transparency: reduce) {
 	.panel,
 	.parchment,
-	.glass-bar,
+	.glass-dock,
 	.segmented {
 		background: var(--solid-fill);
 		backdrop-filter: none;
 		-webkit-backdrop-filter: none;
 	}
+}
+
+/* Refraction on glass chrome (Chromium only; +layout.svelte sets html[data-refract] unless
+   "reduce transparency" is on): the backdrop is bent by #lg-refract, then lightly blurred so
+   the bend stays visible. */
+html[data-refract] .glass-dock {
+	backdrop-filter: url(#lg-refract) blur(7px) saturate(190%) brightness(1.02);
 }
 
 /* The ground behind the glass: two faint lights and a fine grain. */
