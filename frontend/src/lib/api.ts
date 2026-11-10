@@ -29,6 +29,7 @@ import type {
 	Meta,
 	Overview,
 	PlanResult,
+	PullPlan,
 	TrackId,
 	WishRow
 } from './types';
@@ -326,6 +327,8 @@ export const api = {
 	catalogCharacters: () => request<CatalogCharacter[]>('/api/catalog/characters'),
 	schedule: (uid: string) => request<Schedule>(`/api/accounts/${uid}/schedule`),
 	wishlist: (uid: string) => request<WishlistItem[]>(`/api/accounts/${uid}/wishlist`),
+	pullPlan: (uid: string, body: unknown) =>
+		request<PullPlan>(`/api/accounts/${uid}/pull-plan`, json('POST', body)),
 	addWish: (
 		uid: string,
 		body: {

@@ -8,6 +8,7 @@ from app.pity.planner import (
     CharacterStart,
     TargetedStart,
     character_curve,
+    pull_then_save,
     sequential,
     targeted_curve,
 )
@@ -100,6 +101,64 @@ def test_dp_matches_monte_carlo():
     for n in (100, 150, 200, 250):
         assert curve.within(n) == pytest.approx((used <= n).mean(), abs=0.006)
     assert curve.expected == pytest.approx(used.mean(), rel=0.01)
+
+
+def _simulate_featured_times(trials: int, seed: int) -> tuple[np.ndarray, np.ndarray]:
+    """Monte Carlo: the pull on which the first and second featured 5★ arrive."""
+    rng = np.random.default_rng(seed)
+    rad = DEFAULT_RULES.radiance
+    probs = hit_probs(CHAR.five)
+    trigger = np.array([rad.trigger_chance(c) for c in range(rad.max_counter + 1)])
+    pity = np.zeros(trials, dtype=int)
+    guaranteed = np.zeros(trials, dtype=bool)
+    counter = np.zeros(trials, dtype=int)
+    got = np.zeros(trials, dtype=int)
+    times = np.zeros((2, trials), dtype=int)
+    for t in range(1, 361):
+        active = got < 2
+        hit = active & (rng.random(trials) < probs[pity])
+        pity = np.where(hit, 0, np.where(active, pity + 1, pity))
+        fifty = hit & ~guaranteed
+        radiance = fifty & (rng.random(trials) < trigger[counter])
+        natural_win = fifty & ~radiance & (rng.random(trials) < rad.base_win)
+        lost = fifty & ~radiance & ~natural_win
+        counter = np.where(radiance, rad.reset_to, counter)
+        counter = np.where(natural_win, np.maximum(counter - 1, 0), counter)
+        counter = np.where(lost, np.minimum(counter + 1, rad.max_counter), counter)
+        featured = hit & ~lost
+        guaranteed = np.where(featured, False, np.where(lost, True, guaranteed))
+        for k in (0, 1):
+            times[k] = np.where(featured & (got == k), t, times[k])
+        got += featured
+    return times[0], times[1]
+
+
+def test_pull_then_save_edges():
+    start = CharacterStart(pity=40)
+    one, two = character_curve(1, start), character_curve(2, start)
+    # Pulling nothing now leaves the later odds exactly as if saving everything.
+    skip = pull_then_save(0, 200, start)
+    assert skip.now == 0.0 and skip.both == 0.0
+    assert skip.later == pytest.approx(one.within(200))
+    for now, later in ((30, 120), (80, 200), (150, 150)):
+        plan = pull_then_save(now, later, start)
+        assert plan.now == pytest.approx(one.within(now))
+        assert plan.both <= plan.now + 1e-12
+        assert plan.later <= one.within(later) + 1e-12  # pulling now never helps later
+    # With both deadlines the same, getting both is just two featured copies.
+    assert pull_then_save(150, 150, start).both == pytest.approx(two.within(150))
+
+
+def test_pull_then_save_matches_monte_carlo():
+    t1, t2 = _simulate_featured_times(trials=200_000, seed=11)
+    for now, later in ((60, 140), (90, 120), (40, 220)):
+        plan = pull_then_save(now, later)
+        got_now = t1 <= now
+        both = got_now & (t2 <= later)
+        later_only = ~got_now & (t1 <= later)
+        assert plan.now == pytest.approx(got_now.mean(), abs=0.006)
+        assert plan.both == pytest.approx(both.mean(), abs=0.006)
+        assert plan.later == pytest.approx((both | later_only).mean(), abs=0.006)
 
 
 def test_budget_pulls():

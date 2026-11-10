@@ -104,6 +104,66 @@ def character_curve(
     return Curve(np.minimum(cdf, 1.0))
 
 
+@dataclass(frozen=True)
+class PullThenSave:
+    now: float  # P(today's featured 5★ before their banner ends)
+    later: float  # P(a later featured 5★ by their date), after pulling today first
+    both: float
+
+
+def pull_then_save(
+    now_pulls: int,
+    later_pulls: int,
+    start: CharacterStart | None = None,
+    rules: GachaRules = DEFAULT_RULES,
+) -> PullThenSave:
+    """Pull on today's character banner until its featured 5★ comes or `now_pulls` run out,
+    then save for a featured 5★ on a later banner. `later_pulls` counts every pull you'll have
+    had by then, including the ones spent today. Pity, guarantee and Radiance carry over, so
+    a 5★ that misses today's banner can still be the later one."""
+    start = start or CharacterStart()
+    tr = rules.tracks[Track.CHARACTER]
+    rad = rules.radiance
+    n_rad = rad.max_counter + 1 if rad else 1
+    hard = tr.five.hard
+    p_hit = hit_probs(tr.five)[:, None, None]
+    now_pulls = max(0, min(now_pulls, later_pulls))
+
+    # mass[k, pity, guaranteed, radiance], k = 1 once today's 5★ is in hand.
+    mass = np.zeros((2, hard, 2, n_rad))
+    mass[0, start.pity, int(start.guaranteed), min(start.radiance, n_rad - 1)] = 1.0
+    got_now = got_later = got_both = 0.0
+    for t in range(1, max(0, later_pulls) + 1):
+        hits = (mass * p_hit).sum(axis=1)  # [k, g, r]
+        misses = mass * (1.0 - p_hit)
+        mass = np.zeros_like(mass)
+        mass[:, 1:] = misses[:, :-1]
+        for k in (0, 1):
+            for r in range(n_rad):
+                on_guarantee, on_fifty = hits[k, 1, r], hits[k, 0, r]
+                gained = [(on_guarantee, r)]  # guaranteed pulls leave the Radiance counter alone
+                if rad:
+                    for p, won, r_next in rad.transitions(r):
+                        if won:
+                            gained.append((on_fifty * p, r_next))
+                        else:
+                            mass[k, 0, 1, r_next] += on_fifty * p
+                else:
+                    win = tr.featured_five_chance
+                    gained.append((on_fifty * win, 0))
+                    mass[k, 0, 1, 0] += on_fifty * (1.0 - win)
+                for amount, r_next in gained:
+                    if k == 1:
+                        got_later += amount
+                        got_both += amount
+                    elif t <= now_pulls:
+                        got_now += amount
+                        mass[1, 0, 0, r_next] += amount
+                    else:  # today's banner is over: this 5★ is the later one
+                        got_later += amount
+    return PullThenSave(min(got_now, 1.0), min(got_later, 1.0), min(got_both, 1.0))
+
+
 def targeted_curve(
     track: Track,
     copies: int,

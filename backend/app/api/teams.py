@@ -113,13 +113,18 @@ def kept(cache: dict, key, compute: Callable[[], Any]) -> Response:
     return Response(body, media_type="application/json")
 
 
-def _current_banner_names(catalog: Catalog, region: str | None) -> list[str]:
+def _current_banner_names(
+    catalog: Catalog, region: str | None, *, chronicled: bool = True
+) -> list[str]:
+    """Characters featured right now: each character event banner's 5★ and 4★s, and (unless
+    `chronicled` is off) the Chronicled Wish's 5★s."""
     game = catalog.for_region(utc_offset(region))
     now = server_now(region)
     names: list[str] = []
-    for track in (Track.CHARACTER, Track.CHRONICLED):
+    for track in (Track.CHARACTER, Track.CHRONICLED) if chronicled else (Track.CHARACTER,):
         for banner in game.active(track, now):
-            for n in banner.featured5:
+            featured = banner.featured5 + (banner.featured4 if track is Track.CHARACTER else ())
+            for n in featured:
                 item = catalog.items.get(n)
                 if item and item.kind == "character" and n not in names:
                     names.append(n)
@@ -223,9 +228,15 @@ def _potential(members: list[Member], adventure_rank: int | None, enablers, cata
 
 @router.get("/accounts/{uid}/teams")
 def teams(account: AccountDep, session: SessionDep, catalog: CatalogDep, request: Request):
+    return teams_response(account, session, catalog, request)
+
+
+def teams_response(account, session, catalog: Catalog, request: Request) -> Response:
+    """The Teams page's numbers as JSON (404 without a synced roster), kept per roster."""
     snapshot = _snapshot(session, account)
     cache: dict = request.app.state.__dict__.setdefault("teams_cache", {})
-    key = (account.id, str(snapshot.fetched_at))
+    # The banners change with the phase, so they're part of the key.
+    key = (account.id, str(snapshot.fetched_at), *_current_banner_names(catalog, account.region))
     return kept(cache, key, lambda: _teams(account, snapshot, catalog))
 
 
@@ -261,22 +272,29 @@ def _teams(account, snapshot, catalog: Catalog) -> dict[str, Any]:
             }
         )
     additions.sort(key=lambda a: -a["delta"])
-    best = [a for a in additions if a["delta"] > 0][:8]
-    banner = [a for a in additions if a["on_banner"]]
+    best = [a for a in additions if a["delta"] > 0 and a["rarity"] == 5][:8]
+    banner = sorted(
+        (a for a in additions if a["on_banner"]), key=lambda a: (-a["rarity"], -a["delta"])
+    )
+    event_names = _current_banner_names(catalog, account.region, chronicled=False)
+    # Featured characters you have already: another copy is a constellation (not rated).
+    banner_owned = [_member_view(n, catalog, by_name) for n in event_names if n in owned]
 
-    pair = None
-    fresh = [n for n in banner_names if n not in owned]
-    if len(fresh) >= 2:
-        cands = [candidate(catalog, n, account.adventure_rank) for n in fresh[:2]]
-        w = what_if(members, [c for c in cands if c], enablers, before=base)
-        if w["after"] is not None:
-            pair = {
-                "names": fresh[:2],
-                "delta": w["delta"],
-                "replaces": w["replaced"],
-                "after": team_view(
-                    w["after"], catalog, {**by_name, **{c.name: c for c in cands if c}}
-                ),
+    # Everyone new on the character banners at once: the best team from your characters
+    # plus all of them, using whoever fits (pulling for the 5★ brings 4★s along).
+    everyone = None
+    fresh = [n for n in event_names if n not in owned]
+    cands = [c for c in (candidate(catalog, n, account.adventure_rank) for n in fresh) if c]
+    if len(cands) >= 2:
+        found = best_teams(members + cands, enablers, k=1)
+        if found:
+            after = found[0]
+            everyone = {
+                "names": [c.name for c in cands],
+                "used": [n for n in after.members if n in fresh],
+                "delta": after.score - (base.score if base else 0),
+                "replaces": [n for n in (base.members if base else ()) if n not in after.members],
+                "after": team_view(after, catalog, {**by_name, **{c.name: c for c in cands}}),
             }
 
     by_reaction = [
@@ -297,7 +315,8 @@ def _teams(account, snapshot, catalog: Catalog) -> dict[str, Any]:
         "teams": [team_view(t, catalog, by_name) for t in top],
         "best_additions": best,
         "current_banner": banner,
-        "banner_pair": pair,
+        "banner_owned": banner_owned,
+        "banner_all": everyone,
         "roster": _roster_view(catalog, roster, members, checks),
     }
     return result

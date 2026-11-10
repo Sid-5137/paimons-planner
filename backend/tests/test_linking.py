@@ -331,6 +331,30 @@ def test_sync_stores_live_status_and_endpoint_serves_it(linked_client):
     assert status["diary"]["month_primogems"] == 3200
 
 
+def test_sync_refreshes_adventure_rank_and_nickname(linked_client, monkeypatch):
+    c = linked_client
+    cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
+    link = c.post("/api/link/cookies", json={"cookies": cookies}).json()["link"]
+    assert c.get("/api/accounts").json()[0]["adventure_rank"] == 58
+
+    async def levelled_up(cookies):
+        return [{"uid": UID, "nickname": "Aether", "level": 60, "server": "os_asia"}]
+
+    monkeypatch.setattr(hoyolab, "genshin_accounts", levelled_up)
+    run_id = c.post(f"/api/link/{link['id']}/sync").json()["id"]
+    assert c.get(f"/api/imports/{run_id}").json()["status"] == "done"
+    account = c.get("/api/accounts").json()[0]
+    assert account["adventure_rank"] == 60 and account["nickname"] == "Aether"
+
+    async def broken(cookies):
+        raise RuntimeError("HoYoLAB is down")
+
+    monkeypatch.setattr(hoyolab, "genshin_accounts", broken)
+    run_id = c.post(f"/api/link/{link['id']}/sync").json()["id"]
+    assert c.get(f"/api/imports/{run_id}").json()["status"] == "done"  # a bonus, never fatal
+    assert c.get("/api/accounts").json()[0]["adventure_rank"] == 60
+
+
 def test_auto_sync_only_runs_due_links(linked_client):
     from app.services.scheduler import sync_due_links
 
@@ -368,7 +392,7 @@ def test_teams_endpoints_respond(linked_client):
     c.post(f"/api/link/{link['id']}/sync")
     teams = c.get(f"/api/accounts/{UID}/teams").json()
     assert teams["teams"] == []  # one character can't make a team
-    assert set(teams) >= {"teams", "best_additions", "current_banner", "banner_pair"}
+    assert set(teams) >= {"teams", "best_additions", "current_banner", "banner_all"}
     assert teams["potential"]["level_cap"] == 90 and teams["potential"]["teams"] == []
     w = c.get(f"/api/accounts/{UID}/teams/whatif", params={"names": ["Bennett"]}).json()
     assert w["after"] is None

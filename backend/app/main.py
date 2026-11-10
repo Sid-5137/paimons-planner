@@ -20,6 +20,7 @@ from app.api.farming import router as farming_router
 from app.api.gamedata import router as gamedata_router
 from app.api.linking import router as linking_router
 from app.api.map import router as map_router
+from app.api.pulls import router as pulls_router
 from app.api.routes import router
 from app.api.teams import router as teams_router
 from app.gamedata.catalog import Catalog
@@ -33,6 +34,7 @@ from app.services.gamedata import gamedata_refresh_loop
 from app.services.helper_codes import HelperCodes
 from app.services.login_guard import DbLoginGuard
 from app.services.map_data import MapStore, load_config
+from app.services.news import NewsStore
 from app.services.scheduler import auto_sync_loop
 from app.settings import Settings, settings
 from app.sources.gacha_log import GachaLogClient, Throttle
@@ -59,6 +61,7 @@ def create_app(
         app.state.map_store = MapStore(
             client, cfg.db_path.parent / "map", load_config(cfg.data_dir)
         )
+        app.state.news_store = NewsStore(client, cfg.db_path.parent / "news.json")
         app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
         # Email-code limits outlive restarts (a forgotten limit means asking HoYoverse again).
         app.state.login_flows = LoginFlows(
@@ -71,8 +74,9 @@ def create_app(
         tasks = [asyncio.create_task(cleanup_loop())]
         if cfg.auto_sync_hours > 0:
             tasks.append(asyncio.create_task(auto_sync_loop(app, cfg.auto_sync_hours)))
-        if cfg.gamedata_refresh_hours > 0:
+        if cfg.gamedata_refresh_hours > 0:  # off in tests: no background fetching
             tasks.append(asyncio.create_task(gamedata_refresh_loop(app, cfg)))
+            tasks.append(asyncio.create_task(app.state.news_store.warm()))
         try:
             yield
         finally:
@@ -118,6 +122,7 @@ def create_app(
     app.include_router(linking_router)
     app.include_router(teams_router)
     app.include_router(banners_router)
+    app.include_router(pulls_router)
     app.include_router(endgame_router)
     app.include_router(farming_router)
     app.include_router(artifacts_router)

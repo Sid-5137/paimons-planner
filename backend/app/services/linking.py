@@ -182,6 +182,7 @@ async def run_link_sync(
                 _update_run(engine, run_id, stage=f"UID {uid}: reading your primogem log")
                 await sync_currency_logs(engine, profile_id, uid, state["cookies"])
 
+        await _refresh_accounts(engine, profile_id, link_id, state["cookies"])
         with Session(engine) as s:
             link = s.get(HoyolabLink, link_id)
             if link is not None:
@@ -206,6 +207,27 @@ async def run_link_sync(
     finally:
         if busy is not None:
             busy.discard(link_id)
+
+
+async def _refresh_accounts(
+    engine: Engine, profile_id: str, link_id: int, cookies: dict[str, str]
+) -> None:
+    """Adventure Rank and nickname change as the player plays; linking read them only once.
+    One light request per sync (the account list linking uses)."""
+    try:
+        accounts = await hoyolab.genshin_accounts(cookies)
+    except Exception as exc:  # noqa: BLE001  (a bonus; never fail a sync on it)
+        log.warning("Account list fetch failed: %s", type(exc).__name__)
+        return
+    with Session(engine) as s:
+        for a in accounts:
+            account = repo.get_account(s, profile_id, a["uid"])
+            if account is None or account.link_id != link_id:
+                continue
+            account.nickname = a["nickname"] or account.nickname
+            account.adventure_rank = a["level"] or account.adventure_rank
+            s.add(account)
+        s.commit()
 
 
 async def _save_status(engine: Engine, profile_id: str, uid: str, cookies: dict[str, str]) -> None:

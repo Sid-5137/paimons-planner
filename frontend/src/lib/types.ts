@@ -418,10 +418,86 @@ export interface TeamsResponse {
 	fetched_at: string;
 	teams: TeamView[];
 	best_additions: Addition[];
+	/** Featured characters (5★ and 4★) you don't have yet, rated; the 5★ first. */
 	current_banner: Addition[];
-	banner_pair: { names: string[]; delta: number; replaces: string[]; after: TeamView } | null;
+	/** Featured characters you already have: another copy is a constellation (not rated). */
+	banner_owned: TeamMemberRef[];
+	banner_all: BannerHaul | null;
 	roster: RosterEntry[];
 	potential: PotentialTeams;
+}
+
+/** Everyone new on the character banners at once: your best team using whoever fits. */
+export interface BannerHaul {
+	names: string[];
+	used: string[];
+	delta: number;
+	replaces: string[];
+	after: TeamView;
+}
+
+/** What to pull: the banners open now against what's coming (Planner page). */
+export interface PullPlan {
+	server_time: string;
+	verdict: {
+		kind: 'pull' | 'maybe' | 'save' | 'choose' | 'unknown';
+		title: string;
+		lines: string[];
+		about?: string;
+	};
+	now: PullNow[];
+	everyone: BannerHaul | null;
+	coming: PullComing[];
+	best_for_teams: {
+		name: string;
+		icon: string | null;
+		element: string | null;
+		rarity: number;
+		delta: number;
+		replaces: string[];
+		when: string;
+	}[];
+	/** False until characters are synced: odds only, no team ratings. */
+	rated: boolean;
+	notes: string[];
+}
+
+export interface PullNow {
+	name: string;
+	icon: string | null;
+	element: string | null;
+	rarity: number;
+	banner: string | null;
+	ends: string;
+	days_left: number;
+	owned: boolean;
+	/** Points your best team gains (null: owned, or no characters synced). */
+	delta: number | null;
+	replaces: string[];
+	after: { label: string; score: number } | null;
+	/** 5★ only: pulls you'll have by the banner's end, and the chance they're enough. */
+	pulls_by_end?: number;
+	chance?: number;
+}
+
+export interface PullComing {
+	name: string;
+	title: string;
+	element: string | null;
+	icon: string | null;
+	rarity: number | null;
+	/** "banner": announced in the game data; "revealed": HoYoverse's HoYoLAB reveal post;
+	 *  "wishlist": a name you typed. */
+	source: 'banner' | 'revealed' | 'wishlist';
+	url: string | null;
+	revealed_at?: string;
+	date: string;
+	when: string;
+	/** The date is an estimate (the next version's start). */
+	expected: boolean;
+	pulls_by_then: number;
+	if_you_save: number;
+	if_you_pull: { name: string; later: number; both: number }[];
 }
 
 /** Best teams if every owned character were built well up to the Adventure Rank's level cap. */

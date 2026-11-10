@@ -66,7 +66,7 @@
 	}
 
 	function verdict(a: Addition): string {
-		if (a.delta >= 8) return 'Big upgrade for your teams';
+		if (a.delta >= 6) return 'Big upgrade for your teams'; // the pull plan's "worth pulling"
 		if (a.delta > 0) return 'Small upgrade';
 		if (a.delta === 0) return "Doesn't change your best team";
 		return a.after.cons[0] ?? "Doesn't fit your current characters";
@@ -168,9 +168,14 @@
 {:else}
 	{#if data.current_banner.length}
 		<section class="mt-6">
-			<h2 class="text-xl">On the banner now</h2>
+			<div class="flex flex-wrap items-baseline justify-between gap-2">
+				<h2 class="text-xl">On the banner now</h2>
+				<a class="text-sm text-gold-300 hover:text-gold-200" href="/u/{uid}/planner"
+					>Should you pull? See your pull plan →</a
+				>
+			</div>
 			<p class="text-sm text-night-400">
-				How the characters you can pull right now fit your account.
+				How the characters you can pull right now, 5★ and 4★, fit your account.
 			</p>
 			<div class="mt-3 grid gap-4 lg:grid-cols-2">
 				{#each data.current_banner as a (a.name)}
@@ -178,7 +183,13 @@
 						<div class="flex items-center gap-3">
 							<ItemIcon name={a.name} icon={a.icon} rarity={a.rarity} size={52} />
 							<div class="min-w-0 flex-1">
-								<p class="font-display text-lg text-night-100">{a.name}</p>
+								<p class="font-display text-lg text-night-100">
+									{a.name}
+									<span
+										class="text-xs {a.rarity === 5 ? 'text-r5' : 'text-r4'}"
+										aria-label="{a.rarity} stars">{'★'.repeat(a.rarity)}</span
+									>
+								</p>
 								<p class="text-sm {a.delta > 0 ? 'text-guaranteed' : 'text-night-300'}">
 									{verdict(a)}
 								</p>
@@ -197,21 +208,31 @@
 					</div>
 				{/each}
 			</div>
-			{#if data.banner_pair}
+			{#if data.banner_all}
+				{@const all = data.banner_all}
 				<div class="parchment mt-4 flex flex-wrap items-center gap-3 p-4">
 					<p class="flex-1 text-sm text-night-200">
-						Pulling <b class="text-night-100">both</b>
-						{data.banner_pair.names.join(' and ')}:
+						If you got <b class="text-night-100">everyone</b> new on the banners ({all.names.join(
+							', '
+						)}):
 						<span class="text-night-300"
-							>best team goes {best} → {data.banner_pair.after.score}</span
+							>best team goes {best} → {all.after.score}{all.used.length
+								? `, using ${all.used.join(' and ')}`
+								: ''}</span
 						>
 					</p>
 					<span
-						class="font-display text-2xl tabular-nums {data.banner_pair.delta > 0
+						class="font-display text-2xl tabular-nums {all.delta > 0
 							? 'text-gold-400'
-							: 'text-lost'}">{deltaText(data.banner_pair.delta)}</span
+							: 'text-lost'}">{deltaText(all.delta)}</span
 					>
 				</div>
+			{/if}
+			{#if data.banner_owned.length}
+				<p class="mt-3 text-sm text-night-400">
+					You already have {data.banner_owned.map((m) => m.name).join(', ')}: another copy is a
+					constellation.
+				</p>
 			{/if}
 		</section>
 	{/if}
