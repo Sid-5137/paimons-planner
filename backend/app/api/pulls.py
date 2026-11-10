@@ -10,10 +10,10 @@ from __future__ import annotations
 import json
 import math
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from app.api.banners import schedule
 from app.api.deps import AccountDep, CatalogDep, SessionDep
@@ -22,7 +22,16 @@ from app.api.teams import teams_response
 from app.api.views import server_now
 from app.gamedata.regions import utc_offset
 from app.pity.config import Track
-from app.pity.planner import Budget, CharacterStart, character_curve, pull_then_save
+from app.pity.planner import (
+    Budget,
+    CharacterStart,
+    Goal,
+    TargetedStart,
+    character_curve,
+    plan_goals,
+    pull_then_save,
+    targeted_curve,
+)
 from app.storage import repository as repo
 
 router = APIRouter(prefix="/api")
@@ -127,9 +136,10 @@ async def pull_plan(
                     "icon": f.get("icon"),
                     "source": "banner",
                     "url": None,
-                    "date": banner["start"],
-                    "when": f"{banner['name']} · from {banner['start'][:10]}",
+                    "deadline": banner["end"],
+                    "when": f"{banner['name']} · {banner['start'][:10]} to {banner['end'][:10]}",
                     "expected": False,
+                    "phases": [],
                 }
             )
     released = {i.name.casefold() for i in catalog.items.values()}
@@ -146,10 +156,23 @@ async def pull_plan(
                 "source": "revealed",
                 "url": r["url"],
                 "revealed_at": r["revealed_at"],
-                "date": next_version["phase1_start"],
-                "when": f"Expected in {next_version['version']} · "
-                f"~{next_version['phase1_start'][:10]}",
+                # Which phase isn't announced: phase 1 (the earlier deadline) unless the
+                # player picks phase 2. Either way, pulls count until that phase ends.
+                "deadline": next_version["phase2_start"],
+                "when": f"Expected in {next_version['version']}",
                 "expected": True,
+                "phases": [
+                    {
+                        "label": f"{next_version['version']} phase 1",
+                        "start": next_version["phase1_start"],
+                        "end": next_version["phase2_start"],
+                    },
+                    {
+                        "label": f"{next_version['version']} phase 2",
+                        "start": next_version["phase2_start"],
+                        "end": next_version["end"],
+                    },
+                ],
             }
         )
     for w in repo.wishlist(session, account.id):
@@ -163,15 +186,15 @@ async def pull_plan(
                 "icon": None,
                 "source": "wishlist",
                 "url": None,
-                "date": w.target_date.isoformat(sep=" "),
+                "deadline": w.target_date.isoformat(sep=" "),
                 "when": f"{w.target_label or 'Your date'} · {w.target_date:%Y-%m-%d}",
                 "expected": False,
+                "phases": [],
             }
         )
 
     for row in coming:
-        when = _when(row["date"])
-        later = pulls_by(when)
+        later = pulls_by(_when(row["deadline"]))
         row["pulls_by_then"] = later
         row["if_you_save"] = character_curve(1, start).within(later)
         row["if_you_pull"] = []
@@ -221,10 +244,88 @@ async def pull_plan(
         "notes": [
             "Odds use your pity, guarantee and Capturing Radiance, and the pulls you'll have by "
             "each date. Each coming character's odds assume you save for them alone.",
-            "Revealed characters' banners aren't announced yet: the date is the next version's "
-            "start, as HoYoverse usually reveals characters the version before. Their rarity "
-            "isn't announced either, so their odds are those of a featured 5★.",
+            "Revealed characters' banners aren't announced yet: they're counted in the next "
+            "version (HoYoverse usually reveals characters the version before), with pulls until "
+            "its phase 1 ends. Their rarity isn't announced either: odds are a featured 5★'s.",
         ],
+    }
+
+
+class WeaponStartIn(BaseModel):
+    pity: int = Field(default=0, ge=0, le=79)
+    guaranteed: bool = False
+
+
+class GoalIn(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    kind: Literal["character", "weapon"]
+    deadline: datetime  # server-local: the end of the banner it's on
+
+
+class GoalsIn(BaseModel):
+    character_start: CharacterStartIn = CharacterStartIn()
+    weapon_start: WeaponStartIn = WeaponStartIn()
+    budget: BudgetIn = BudgetIn()
+    goals: list[GoalIn] = Field(min_length=1, max_length=10)
+
+
+@router.post("/accounts/{uid}/pull-plan/goals")
+def plan_for_goals(body: GoalsIn, account: AccountDep) -> dict[str, Any]:
+    """Can I get all of these? The goals in deadline order from one budget: the chance of
+    having everything so far after each one, and what skipping any one does for the rest."""
+    now = server_now(account.region)
+    b = body.budget
+
+    def pulls_by(when: datetime) -> int:
+        days = max(0, math.floor((when - now).total_seconds() / 86400))
+        return Budget(b.primogems, b.fates, b.starglitter, b.daily_primogems, days).pulls()
+
+    # By deadline; on the same date a character before their weapon, otherwise as given.
+    goals = sorted(
+        body.goals,
+        key=lambda g: (g.deadline.replace(tzinfo=None), g.kind != "character"),
+    )
+    plan = [Goal(g.kind, pulls_by(g.deadline.replace(tzinfo=None))) for g in goals]
+    cs, ws = body.character_start, body.weapon_start
+    char_start = CharacterStart(cs.pity, cs.guaranteed, cs.radiance)
+    weapon_start = TargetedStart(ws.pity, ws.guaranteed, 0)
+    ladder = plan_goals(plan, char_start, weapon_start)
+
+    # Average pulls: the first goal of each kind from your state, later ones from scratch.
+    expected, seen = 0.0, set()
+    for g in plan:
+        if g.kind == "character":
+            curve = character_curve(1, None if "character" in seen else char_start)
+        else:
+            start = TargetedStart() if "weapon" in seen else weapon_start
+            curve = targeted_curve(Track.WEAPON, 1, start)
+        expected += curve.expected
+        seen.add(g.kind)
+
+    return {
+        "goals": [
+            {
+                "name": g.name,
+                "kind": g.kind,
+                "deadline": g.deadline.replace(tzinfo=None).isoformat(sep=" "),
+                "pulls_by_then": p.pulls,
+                "all_so_far": chance,
+            }
+            for g, p, chance in zip(goals, plan, ladder, strict=True)
+        ],
+        "all": ladder[-1],
+        "skip": [
+            {
+                "name": g.name,
+                "kind": g.kind,
+                "rest": plan_goals(plan[:i] + plan[i + 1 :], char_start, weapon_start)[-1],
+            }
+            for i, g in enumerate(goals)
+        ]
+        if len(goals) > 1
+        else [],
+        "expected_pulls": round(expected),
+        "pulls_available": max(p.pulls for p in plan),
     }
 
 

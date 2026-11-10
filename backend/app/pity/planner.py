@@ -7,7 +7,8 @@ whole probability-vs-pulls curve.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Literal
 
 import numpy as np
 
@@ -162,6 +163,95 @@ def pull_then_save(
                     else:  # today's banner is over: this 5★ is the later one
                         got_later += amount
     return PullThenSave(min(got_now, 1.0), min(got_later, 1.0), min(got_both, 1.0))
+
+
+@dataclass(frozen=True)
+class Goal:
+    kind: Literal["character", "weapon"]  # a featured 5★ character, or a charted 5★ weapon
+    pulls: int  # every pull you'll have had by this goal's deadline
+
+
+def _character_kernel(start: CharacterStart, rules: GachaRules) -> np.ndarray:
+    """kernel[t, r]: P(the next featured 5★ comes on pull t, leaving the Radiance counter r)."""
+    tr = rules.tracks[Track.CHARACTER]
+    rad = rules.radiance
+    n_rad = rad.max_counter + 1 if rad else 1
+    hard = tr.five.hard
+    p_hit = hit_probs(tr.five)[:, None, None]
+    mass = np.zeros((hard, 2, n_rad))
+    mass[start.pity, int(start.guaranteed), min(start.radiance, n_rad - 1)] = 1.0
+    out = np.zeros((2 * hard + 1, n_rad))
+    for t in range(1, 2 * hard + 1):
+        hits = (mass * p_hit).sum(axis=0)  # [g, r]
+        misses = mass * (1.0 - p_hit)
+        mass = np.zeros_like(mass)
+        mass[1:] = misses[:-1]
+        for r in range(n_rad):
+            on_guarantee, on_fifty = hits[1, r], hits[0, r]
+            out[t, r] += on_guarantee  # guaranteed pulls leave the Radiance counter alone
+            if rad:
+                for p, won, r_next in rad.transitions(r):
+                    if won:
+                        out[t, r_next] += on_fifty * p
+                    else:
+                        mass[0, 1, r_next] += on_fifty * p
+            else:
+                win = tr.featured_five_chance
+                out[t, 0] += on_fifty * win
+                mass[0, 1, 0] += on_fifty * (1.0 - win)
+    return out
+
+
+def plan_goals(
+    goals: list[Goal],
+    character_start: CharacterStart | None = None,
+    weapon_start: TargetedStart | None = None,
+    rules: GachaRules = DEFAULT_RULES,
+) -> list[float]:
+    """Several goals from one pull budget, pulled for in order (sort them by deadline).
+
+    After each goal: P(every goal so far is in hand by its own deadline). Characters share
+    the character banners' pity, guarantee and Radiance; weapons share the weapon banner's
+    pity and guarantee. Each weapon goal starts with no fate points (they reset when a
+    banner ends, and after the charted weapon)."""
+    character_start = character_start or CharacterStart()
+    weapon_start = weapon_start or TargetedStart()
+    rad = rules.radiance
+    n_rad = rad.max_counter + 1 if rad else 1
+    top = max((g.pulls for g in goals), default=0)
+
+    # mass[used, r]: every goal so far done with `used` pulls; r = the Radiance counter.
+    # Before the first character goal, the character banners are in the player's own state.
+    mass = np.zeros((max(top, 0) + 1, n_rad))
+    mass[0, min(character_start.radiance, n_rad - 1)] = 1.0
+    first_char = _character_kernel(character_start, rules)
+    fresh_char = [_character_kernel(CharacterStart(0, False, r), rules) for r in range(n_rad)]
+    first_weapon = targeted_curve(Track.WEAPON, 1, replace(weapon_start, fate_points=0), rules).pmf
+    fresh_weapon = targeted_curve(Track.WEAPON, 1, TargetedStart(), rules).pmf
+    char_seen = weapon_seen = False
+
+    ladder = []
+    for goal in goals:
+        limit = max(0, min(goal.pulls, top))
+        new = np.zeros_like(mass)
+        for r in range(n_rad):
+            column = mass[:, r]
+            if not column.any():
+                continue
+            if goal.kind == "character":
+                kernel = fresh_char[r] if char_seen else first_char
+                for r_next in range(n_rad):
+                    new[: limit + 1, r_next] += np.convolve(column, kernel[:, r_next])[: limit + 1]
+            else:
+                pmf = fresh_weapon if weapon_seen else first_weapon
+                new[: limit + 1, r] += np.convolve(column, pmf)[: limit + 1]
+        if goal.kind == "character":
+            char_seen = True
+        else:
+            weapon_seen = True
+        mass = new
+        ladder.append(float(min(mass.sum(), 1.0)))
+    return ladder
 
 
 def targeted_curve(

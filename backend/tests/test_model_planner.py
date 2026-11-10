@@ -6,8 +6,10 @@ from app.pity.model import effective_fifty_fifty_rate, expected_pulls, hit_probs
 from app.pity.planner import (
     Budget,
     CharacterStart,
+    Goal,
     TargetedStart,
     character_curve,
+    plan_goals,
     pull_then_save,
     sequential,
     targeted_curve,
@@ -159,6 +161,41 @@ def test_pull_then_save_matches_monte_carlo():
         assert plan.now == pytest.approx(got_now.mean(), abs=0.006)
         assert plan.both == pytest.approx(both.mean(), abs=0.006)
         assert plan.later == pytest.approx((both | later_only).mean(), abs=0.006)
+
+
+def test_plan_goals_matches_the_single_goal_planners():
+    start = CharacterStart(pity=30, guaranteed=False, radiance=1)
+    weapon = TargetedStart(pity=21, guaranteed=True)
+    char = Goal("character", 0)
+
+    def at(goal, pulls):
+        return Goal(goal.kind, pulls)
+
+    # One character goal is the character curve.
+    assert plan_goals([at(char, 120)], start)[-1] == pytest.approx(
+        character_curve(1, start).within(120)
+    )
+    # Two featured characters by the same date are two copies.
+    assert plan_goals([at(char, 200), at(char, 200)], start)[-1] == pytest.approx(
+        character_curve(2, start).within(200)
+    )
+    # A character then a weapon by the same date is the planner's character + weapon goal.
+    both = sequential(character_curve(1, start), targeted_curve(Track.WEAPON, 1, weapon))
+    ladder = plan_goals([at(char, 220), Goal("weapon", 220)], start, weapon)
+    assert ladder[-1] == pytest.approx(both.within(220))
+    # Two dates: the same as pulling now, then saving.
+    assert plan_goals([at(char, 70), at(char, 190)], start)[-1] == pytest.approx(
+        pull_then_save(70, 190, start).both
+    )
+
+
+def test_plan_goals_ladder_only_goes_down():
+    goals = [Goal("character", 80), Goal("weapon", 80), Goal("character", 260)]
+    goals.append(Goal("weapon", 300))
+    ladder = plan_goals(goals, CharacterStart(pity=56))
+    assert all(a >= b - 1e-12 for a, b in zip(ladder, ladder[1:], strict=False))
+    assert 0 < ladder[-1] < ladder[0] <= 1
+    assert plan_goals([Goal("character", 0)])[-1] == 0.0
 
 
 def test_budget_pulls():

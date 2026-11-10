@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { api, ApiError } from '$lib/api';
 	import { pct, shortDate } from '$lib/format';
+	import AllOfThese from './AllOfThese.svelte';
 	import ItemIcon from './ItemIcon.svelte';
 	import type { PullPlan } from '$lib/types';
 
@@ -8,9 +9,10 @@
 		uid: string;
 		budget: { primogems: number; fates: number; starglitter: number; daily: number };
 		characterStart: { pity: number; guaranteed: boolean; radiance: number };
+		weaponStart: { pity: number; guaranteed: boolean };
 	}
 
-	let { uid, budget, characterStart }: Props = $props();
+	let { uid, budget, characterStart, weaponStart }: Props = $props();
 
 	let plan = $state<PullPlan | null>(null);
 	let error = $state<string | null>(null);
@@ -72,6 +74,10 @@
 			<ul class="mt-3 space-y-1.5 text-sm text-night-200">
 				{#each v.lines as line (line)}<li>{line}</li>{/each}
 			</ul>
+			<p class="mt-3 text-xs text-night-400">
+				Assuming {budget.daily} primogems a day{budget.daily === 90 ? ' (free-to-play)' : ''} on top of
+				what you have now. Change it under "What you have".
+			</p>
 			{#if !plan.rated}
 				<p class="mt-3 text-xs text-night-400">
 					Link your HoYoverse account or look up your UID to see how each character fits your teams.
@@ -153,7 +159,8 @@
 									</p>
 									{#if c.title}<p class="truncate text-xs text-night-300">{c.title}</p>{/if}
 									<p class="text-xs text-night-400">
-										{c.when}{#if c.url}
+										{c.when}{#if c.expected}
+											· pulls until ~{shortDate(c.deadline)} (phase 1 ends){/if}{#if c.url}
 											· <a
 												class="text-gold-300 hover:text-gold-200"
 												href={c.url}
@@ -190,6 +197,8 @@
 				{/if}
 			</div>
 		</div>
+
+		<AllOfThese {uid} {plan} {budget} {characterStart} {weaponStart} />
 
 		{#if plan.best_for_teams.length}
 			<div class="panel p-5">

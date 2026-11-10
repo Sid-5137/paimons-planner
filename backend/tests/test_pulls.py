@@ -107,6 +107,9 @@ def test_pull_plan_weighs_the_banner_against_what_is_coming(at_skirk):
     assert "Skirk" not in coming  # released: it's in the game data
     testa = coming["Testa"]
     assert testa["source"] == "revealed" and testa["expected"] and testa["url"].endswith("/3")
+    # Pulls count until the end of the expected phase (phase 1 unless the player picks 2).
+    assert [ph["label"][-7:] for ph in testa["phases"]] == ["phase 1", "phase 2"]
+    assert testa["deadline"] == testa["phases"][0]["end"]
     assert testa["if_you_pull"][0]["name"] == "Skirk"
     assert testa["if_you_pull"][0]["later"] <= testa["if_you_save"]
     assert coming["Futura"]["source"] == "wishlist"
@@ -139,3 +142,42 @@ def test_pull_plan_without_characters_gives_odds_only(at_skirk):
     plan = c.post(f"/api/accounts/{UID}/pull-plan", json={}).json()
     assert not plan["rated"] and plan["verdict"]["kind"] == "unknown"
     assert plan["now"][0]["name"] == "Skirk" and plan["now"][0]["delta"] is None
+
+
+def test_can_i_get_all_of_these(at_skirk):
+    c = at_skirk
+    _link(c, sync=False)
+    goals = [
+        {"name": "Testa", "kind": "weapon", "deadline": "2026-12-08 17:59:00"},
+        {"name": "Skirk", "kind": "character", "deadline": "2026-11-03 14:59:00"},
+        {"name": "Testa", "kind": "character", "deadline": "2026-12-08 17:59:00"},
+    ]
+    body = {
+        "character_start": {"pity": 56},
+        "weapon_start": {"pity": 21},
+        "budget": {"primogems": 16000, "daily_primogems": 160},
+        "goals": goals,
+    }
+    r = c.post(f"/api/accounts/{UID}/pull-plan/goals", json=body)
+    assert r.status_code == 200, r.text
+    plan = r.json()
+    # In deadline order, a character before their weapon on the same date.
+    assert [(g["name"], g["kind"]) for g in plan["goals"]] == [
+        ("Skirk", "character"),
+        ("Testa", "character"),
+        ("Testa", "weapon"),
+    ]
+    assert plan["goals"][0]["pulls_by_then"] == 100 + 14  # 14 days of 160 a day
+    ladder = [g["all_so_far"] for g in plan["goals"]]
+    assert ladder == sorted(ladder, reverse=True) and plan["all"] == ladder[-1]
+    first = character_curve(1, CharacterStart(pity=56)).within(114)
+    assert ladder[0] == pytest.approx(first)
+    skip = {(s["name"], s["kind"]): s["rest"] for s in plan["skip"]}
+    assert skip[("Skirk", "character")] >= plan["all"]  # skipping one never hurts the rest
+    assert (
+        plan["expected_pulls"] > 100
+        and plan["pulls_available"] == plan["goals"][-1]["pulls_by_then"]
+    )
+
+    too_many = {**body, "goals": goals * 4}
+    assert c.post(f"/api/accounts/{UID}/pull-plan/goals", json=too_many).status_code == 422

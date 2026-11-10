@@ -180,8 +180,8 @@
 				prefill(o);
 				diary = st?.diary ?? null;
 				myAvg = dailyIncome(st?.diary);
-				// A first month is full of one-off rewards; only default to it with a full past month.
-				if (myAvg && (st?.diary?.last_month_primogems ?? 0) > 0) income = 'mine';
+				// Odds assume free-to-play income unless the player picks another: an average from
+				// recent months is inflated by events (the owner's choice, 2026-11-10).
 				restoreBalance(current);
 				balances = bal;
 				// The transaction log beats anything remembered in this browser.
@@ -269,6 +269,7 @@
 			daily: Math.max(0, daily || 0)
 		}}
 		characterStart={{ pity: charPity, guaranteed: charGuaranteed, radiance }}
+		weaponStart={{ pity: weaponPity, guaranteed: weaponGuaranteed }}
 	/>
 </div>
 

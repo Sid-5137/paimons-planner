@@ -30,6 +30,7 @@ import type {
 	Overview,
 	PlanResult,
 	PullPlan,
+	GoalsResult,
 	TrackId,
 	WishRow
 } from './types';
@@ -329,6 +330,8 @@ export const api = {
 	wishlist: (uid: string) => request<WishlistItem[]>(`/api/accounts/${uid}/wishlist`),
 	pullPlan: (uid: string, body: unknown) =>
 		request<PullPlan>(`/api/accounts/${uid}/pull-plan`, json('POST', body)),
+	pullGoals: (uid: string, body: unknown) =>
+		request<GoalsResult>(`/api/accounts/${uid}/pull-plan/goals`, json('POST', body)),
 	addWish: (
 		uid: string,
 		body: {

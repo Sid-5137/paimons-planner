@@ -491,10 +491,12 @@ export interface PullComing {
 	source: 'banner' | 'revealed' | 'wishlist';
 	url: string | null;
 	revealed_at?: string;
-	date: string;
+	/** Server-local: the end of the banner they're on (pulls count until then). */
+	deadline: string;
 	when: string;
-	/** The date is an estimate (the next version's start). */
+	/** Not announced: counted in the next version, phase 1 unless the player picks phase 2. */
 	expected: boolean;
+	phases: { label: string; start: string; end: string }[];
 	pulls_by_then: number;
 	if_you_save: number;
 	if_you_pull: { name: string; later: number; both: number }[];
@@ -875,4 +877,21 @@ export interface AccountMap {
 	/** What the Battle Chronicle proves is done: fully explored areas of one map, and kinds
 	 * (oculi) with every spot found. */
 	left: { map: number; areas: number[]; names: string[]; all_found: number[] };
+}
+
+/** "Can I get all of these?": goals in deadline order from one budget (Planner page). */
+export interface GoalsResult {
+	/** In the order they're pulled for; `all_so_far`: the chance of everything up to here. */
+	goals: {
+		name: string;
+		kind: 'character' | 'weapon';
+		deadline: string;
+		pulls_by_then: number;
+		all_so_far: number;
+	}[];
+	all: number;
+	/** The chance of all the other goals if you skip this one. */
+	skip: { name: string; kind: 'character' | 'weapon'; rest: number }[];
+	expected_pulls: number;
+	pulls_available: number;
 }
