@@ -189,6 +189,48 @@ def test_plan_goals_matches_the_single_goal_planners():
     )
 
 
+def _simulate_both_weapons(trials: int, seed: int, pity: int, guaranteed: bool) -> np.ndarray:
+    """Monte Carlo: pulls until both weapons of one banner are in hand, charting A first, then
+    B. A 5★ that isn't the charted one gives a fate point, and the next one is."""
+    rng = np.random.default_rng(seed)
+    probs = hit_probs(WEAPON.five)
+    used = np.zeros(trials, dtype=int)
+    for i in range(trials):
+        p, g, fate, got, want = pity, guaranteed, 0, set(), "A"
+        while len(got) < 2:
+            used[i] += 1
+            if rng.random() >= probs[p]:
+                p += 1
+                continue
+            p = 0
+            if fate:
+                hit, g, fate = want, False, 0
+            elif g or rng.random() < WEAPON.featured_five_chance:
+                hit, g = ("A", "B")[int(rng.random() < 0.5)], False
+                fate = 0 if hit == want else 1
+            else:
+                hit, g, fate = "standard", True, 1
+            got.add(hit) if hit != "standard" else None
+            if want in got:
+                want, fate = "B", 0
+    return used
+
+
+@pytest.mark.parametrize("guaranteed", [False, True])
+def test_both_weapons_of_one_banner_match_monte_carlo(guaranteed):
+    """Missing the one you charted often means getting the other, which you wanted anyway."""
+    start = TargetedStart(pity=21, guaranteed=guaranteed)
+    used = _simulate_both_weapons(20_000, 5, 21, guaranteed)
+    for n in (90, 130, 180):
+        ladder = plan_goals([Goal("weapon", n, "x"), Goal("weapon", n, "x")], weapon_start=start)
+        assert ladder[-1] == pytest.approx((used <= n).mean(), abs=0.012)
+        # The first is no different from charting it alone.
+        assert ladder[0] == pytest.approx(targeted_curve(Track.WEAPON, 1, start).within(n))
+    # On two banners (two dates) there's no such luck.
+    apart = plan_goals([Goal("weapon", 130, "x"), Goal("weapon", 130, "y")], weapon_start=start)
+    assert apart[-1] < (used <= 130).mean() - 0.02
+
+
 def test_plan_goals_ladder_only_goes_down():
     goals = [Goal("character", 80), Goal("weapon", 80), Goal("character", 260)]
     goals.append(Goal("weapon", 300))

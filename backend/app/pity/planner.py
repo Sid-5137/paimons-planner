@@ -8,12 +8,13 @@ whole probability-vs-pulls curve.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from typing import Literal
 
 import numpy as np
 
 from .config import DEFAULT_RULES, GachaRules, Track
-from .model import hit_probs
+from .model import hit_probs, pulls_pmf
 
 
 @dataclass(frozen=True)
@@ -169,6 +170,9 @@ def pull_then_save(
 class Goal:
     kind: Literal["character", "weapon"]  # a featured 5★ character, or a charted 5★ weapon
     pulls: int  # every pull you'll have had by this goal's deadline
+    # Two weapons with the same `banner` are on one banner: missing the charted one often
+    # means getting the other.
+    banner: str | None = None
 
 
 def _character_kernel(start: CharacterStart, rules: GachaRules) -> np.ndarray:
@@ -202,6 +206,20 @@ def _character_kernel(start: CharacterStart, rules: GachaRules) -> np.ndarray:
     return out
 
 
+def _either_weapon(start: TargetedStart, rules: GachaRules) -> tuple[np.ndarray, np.ndarray]:
+    """Charting one of a banner's two 5★ weapons when you want both, with no fate point:
+    P(it comes on pull t), split by whether the other came first. (The Epitomized Path gives
+    it at the second 5★ at the latest.)"""
+    tr = rules.tracks[Track.WEAPON]
+    first, second = pulls_pmf(tr.five, start.pity), pulls_pmf(tr.five)
+    later = np.convolve(first, second)
+    featured = 1.0 if start.guaranteed else tr.featured_five_chance
+    charted = featured * tr.target_share_of_featured
+    alone = later * (1.0 - featured)  # a standard 5★ first
+    alone[: len(first)] += first * charted  # it's the first 5★
+    return alone, later * (featured - charted)
+
+
 def plan_goals(
     goals: list[Goal],
     character_start: CharacterStart | None = None,
@@ -215,7 +233,7 @@ def plan_goals(
     pity and guarantee. Each weapon goal starts with no fate points (they reset when a
     banner ends, and after the charted weapon)."""
     character_start = character_start or CharacterStart()
-    weapon_start = weapon_start or TargetedStart()
+    weapon_start = replace(weapon_start or TargetedStart(), fate_points=0)
     rad = rules.radiance
     n_rad = rad.max_counter + 1 if rad else 1
     top = max((g.pulls for g in goals), default=0)
@@ -224,34 +242,61 @@ def plan_goals(
     # Before the first character goal, the character banners are in the player's own state.
     mass = np.zeros((max(top, 0) + 1, n_rad))
     mass[0, min(character_start.radiance, n_rad - 1)] = 1.0
-    first_char = _character_kernel(character_start, rules)
-    fresh_char = [_character_kernel(CharacterStart(0, False, r), rules) for r in range(n_rad)]
-    first_weapon = targeted_curve(Track.WEAPON, 1, replace(weapon_start, fate_points=0), rules).pmf
-    fresh_weapon = targeted_curve(Track.WEAPON, 1, TargetedStart(), rules).pmf
-    char_seen = weapon_seen = False
+    spare = np.zeros_like(mass)  # the same, with this weapon banner's other 5★ as well
+    char_kernels = [_kernel(CharacterStart(0, False, r), rules) for r in range(n_rad)]
+    first_char = _kernel(character_start, rules)
+    char_seen = False
 
-    ladder = []
-    for goal in goals:
+    def after(goal: Goal, pmf: np.ndarray) -> np.ndarray:
+        """`mass` once something taking pmf[t] pulls is done too, if by the deadline."""
         limit = max(0, min(goal.pulls, top))
         new = np.zeros_like(mass)
         for r in range(n_rad):
-            column = mass[:, r]
-            if not column.any():
-                continue
-            if goal.kind == "character":
-                kernel = fresh_char[r] if char_seen else first_char
-                for r_next in range(n_rad):
-                    new[: limit + 1, r_next] += np.convolve(column, kernel[:, r_next])[: limit + 1]
-            else:
-                pmf = fresh_weapon if weapon_seen else first_weapon
-                new[: limit + 1, r] += np.convolve(column, pmf)[: limit + 1]
+            if mass[:, r].any():
+                new[: limit + 1, r] = np.convolve(mass[:, r], pmf)[: limit + 1]
+        return new
+
+    ladder = []
+    for i, goal in enumerate(goals):
         if goal.kind == "character":
-            char_seen = True
+            limit = max(0, min(goal.pulls, top))
+            new = np.zeros_like(mass)
+            for r in range(n_rad):
+                if not mass[:, r].any():
+                    continue
+                kernel = char_kernels[r] if char_seen else first_char
+                for r_next in range(n_rad):
+                    got = np.convolve(mass[:, r], kernel[:, r_next])
+                    new[: limit + 1, r_next] += got[: limit + 1]
+            mass, char_seen = new, True
         else:
-            weapon_seen = True
-        mass = new
-        ladder.append(float(min(mass.sum(), 1.0)))
+            alone, with_other = _either_weapon(weapon_start, rules)
+            partner = goals[i + 1] if i + 1 < len(goals) else None
+            if (
+                partner is not None
+                and partner.kind == "weapon"
+                and goal.banner is not None
+                and partner.banner == goal.banner
+            ):
+                mass, spare = after(goal, alone), after(goal, with_other)
+            else:
+                # (Any spare from the goal before is this one, already in hand.)
+                both = alone + with_other
+                mass = after(goal, both) + spare
+                spare = np.zeros_like(mass)
+            weapon_start = TargetedStart()
+        ladder.append(float(min(mass.sum() + spare.sum(), 1.0)))
     return ladder
+
+
+@lru_cache(maxsize=256)
+def _default_kernel(start: CharacterStart) -> np.ndarray:
+    return _character_kernel(start, DEFAULT_RULES)
+
+
+def _kernel(start: CharacterStart, rules: GachaRules) -> np.ndarray:
+    """`_character_kernel`, kept for the rules everyone uses (read it only)."""
+    return _default_kernel(start) if rules is DEFAULT_RULES else _character_kernel(start, rules)
 
 
 def targeted_curve(

@@ -314,7 +314,11 @@ def plan_for_goals(body: GoalsIn, account: AccountDep) -> dict[str, Any]:
         body.goals,
         key=lambda g: (g.deadline.replace(tzinfo=None), g.kind != "character"),
     )
-    plan = [Goal(g.kind, pulls_by(g.deadline.replace(tzinfo=None))) for g in goals]
+    plan = [
+        # One weapon banner is open at a time: weapons with the same deadline are on it.
+        Goal(g.kind, pulls_by(g.deadline.replace(tzinfo=None)), str(g.deadline.date()))
+        for g in goals
+    ]
     cs, ws = body.character_start, body.weapon_start
     char_start = CharacterStart(cs.pity, cs.guaranteed, cs.radiance)
     weapon_start = TargetedStart(ws.pity, ws.guaranteed, 0)
