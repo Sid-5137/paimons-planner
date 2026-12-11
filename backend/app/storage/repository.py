@@ -491,6 +491,18 @@ def get_status(s: Session, account_id: int) -> AccountStatus | None:
     return s.get(AccountStatus, account_id)
 
 
+def close_interrupted_runs(s: Session) -> int:
+    """At startup: imports a restart cut off would otherwise stay "running" for ever."""
+    rows = s.exec(select(ImportRun).where(ImportRun.status == "running")).all()
+    for run in rows:
+        run.status, run.finished_at = "error", utcnow()
+        run.error_code = "interrupted"
+        run.error_message = "The planner restarted during this. Please try again."
+        s.add(run)
+    s.commit()
+    return len(rows)
+
+
 def save_progress(s: Session, account_id: int, data: str) -> None:
     row = s.get(AccountProgress, account_id) or AccountProgress(account_id=account_id, data=data)
     row.data, row.fetched_at = data, utcnow()

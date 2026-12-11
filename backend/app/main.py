@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from sqlmodel import Session
 
 from app.api.admin import router as admin_router
 from app.api.artifacts import router as artifacts_router
@@ -38,7 +39,8 @@ from app.services.scheduler import auto_sync_loop
 from app.settings import Settings, settings
 from app.sources.gacha_log import GachaLogClient, Throttle
 from app.sources.hoyolab import LoginFlows
-from app.storage.db import init_engine
+from app.storage.db import get_engine, init_engine
+from app.storage.repository import close_interrupted_runs
 
 USER_AGENT = "PaimonsPlanner/0.1 (personal wish tracker)"
 
@@ -52,6 +54,8 @@ def create_app(
     async def lifespan(app: FastAPI):
         install_log_redaction()
         init_engine(cfg.db_path)
+        with Session(get_engine()) as s:
+            close_interrupted_runs(s)
         app.state.settings = cfg
         client = http or httpx.AsyncClient(headers={"User-Agent": USER_AGENT})
         app.state.http = client
@@ -100,7 +104,7 @@ def create_app(
     )
     install_protection(app, cfg)
     # JSON and the site's scripts shrink ~4x; it matters on phones over the tunnel.
-    app.add_middleware(GZipMiddleware, minimum_size=1000)
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=5)
 
     @app.exception_handler(Exception)
     async def unexpected_error(request: Request, exc: Exception) -> JSONResponse:
@@ -152,7 +156,7 @@ def _mount_frontend(app: FastAPI, build_dir: Path) -> None:
         return
     app.mount("/_app", BuildAssets(directory=build_dir / "_app"), name="assets")
 
-    @app.get("/{path:path}", include_in_schema=False)
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"], include_in_schema=False)
     def spa(path: str):
         if path == "api" or path.startswith("api/"):
             raise HTTPException(404, "Not found")

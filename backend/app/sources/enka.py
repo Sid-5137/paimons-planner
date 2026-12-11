@@ -80,15 +80,22 @@ SLOT_NAME = {
     4: "Goblet of Eonothem",
     5: "Circlet of Logos",
 }
-# The Traveler's element, by skill depot.
+# The Traveler's element, by the end of their skill depot: 5xx for Aether, 7xx for Lumine.
 TRAVELER_DEPOTS = {
-    502: "Pyro",
-    503: "Hydro",
-    504: "Anemo",
-    506: "Geo",
-    507: "Electro",
-    508: "Dendro",
+    2: "Pyro",
+    3: "Hydro",
+    4: "Anemo",
+    5: "Cryo",
+    6: "Geo",
+    7: "Electro",
+    8: "Dendro",
 }
+
+
+def traveler_element(depot: int) -> str:
+    return TRAVELER_DEPOTS.get(depot % 100, "Anemo")
+
+
 TRAVELERS = {"10000005", "10000007"}
 
 
@@ -164,7 +171,7 @@ def _character(a: dict[str, Any], catalog: Catalog, set_by_icon: dict[str, str])
     avatar_id = str(a.get("avatarId"))
     if avatar_id in TRAVELERS:
         name, rarity = "Traveler", 5
-        element = TRAVELER_DEPOTS.get(int(a.get("skillDepotId", 0)), "Anemo")
+        element = traveler_element(int(a.get("skillDepotId", 0)))
         kit: dict[str, Any] = {}
     else:
         item = catalog.by_id.get(avatar_id)

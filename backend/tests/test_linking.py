@@ -472,7 +472,7 @@ def test_custom_teams_use_only_the_picked_characters(linked_client, monkeypatch)
 def test_schedule_and_wishlist(linked_client):
     from app.pity.schedule import next_version_name
 
-    assert next_version_name("7.1") == "7.2" and next_version_name("6.9") == "6.10"
+    assert next_version_name("7.1") == "7.2" and next_version_name("6.8") == "7.0"
     c = linked_client
     cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
     c.post("/api/link/cookies", json={"cookies": cookies})

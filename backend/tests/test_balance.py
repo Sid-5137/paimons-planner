@@ -35,5 +35,5 @@ def test_anchor_reports_the_complete_log_total_too():
 
 
 def test_complete_but_empty_log_means_zero():
-    b = compute_balance([], None, first_wish_at=T0, full_history=True)
+    b = compute_balance([], None, first_wish_at=T0, full_history=True, log_read=True)
     assert b.value == 0 and b.source == "log"

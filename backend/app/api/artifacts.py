@@ -27,6 +27,7 @@ from app.services.teams import enablers_map
 from app.sources.common import SourceError
 from app.sources.good import Inventory, parse_good
 from app.storage import repository as repo
+from app.storage.models import utc_iso
 
 router = APIRouter(prefix="/api")
 
@@ -84,10 +85,10 @@ def _order(members, checks, enablers) -> list[str]:
 
 
 @router.post("/accounts/{uid}/good")
-async def import_good(
+def import_good(  # not async: a big inventory takes a moment, off the event loop
     account: AccountDep, session: SessionDep, catalog: CatalogDep, file: UploadFile
 ):
-    raw = await file.read()
+    raw = file.file.read()
     names = lambda kind: [i.name for i in catalog.items.values() if i.kind == kind]  # noqa: E731
     try:
         inv = parse_good(
@@ -223,7 +224,7 @@ def _artifacts(session, account, snapshot, catalog) -> dict[str, Any]:
     return {
         "source": "good" if inv else "hoyolab",
         "good": {
-            "imported_at": imported_at.isoformat() if imported_at else None,
+            "imported_at": utc_iso(imported_at),
             "source": inv.source,
             "artifacts": len(inv.artifacts),
             "unknown": inv.unknown,

@@ -20,6 +20,10 @@ def make_engine(path: Path | str) -> Engine:
         from sqlalchemy.pool import StaticPool
 
         kwargs["poolclass"] = StaticPool
+    else:
+        # A connection is cheap here, and a request waiting on HoYoverse holds one: never make
+        # the rest of the site queue behind those.
+        kwargs["max_overflow"] = -1
     engine = create_engine(url, **kwargs)
 
     @event.listens_for(engine, "connect")
@@ -27,6 +31,7 @@ def make_engine(path: Path | str) -> Engine:
         cur = conn.cursor()
         cur.execute("PRAGMA foreign_keys=ON")
         cur.execute("PRAGMA journal_mode=WAL")
+        cur.execute("PRAGMA synchronous=NORMAL")  # safe with WAL, and far fewer disk syncs
         cur.close()
 
     SQLModel.metadata.create_all(engine)

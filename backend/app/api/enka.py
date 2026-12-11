@@ -26,9 +26,9 @@ async def lookup_showcase(
 ):
     if not uid.isdigit() or not 9 <= len(uid) <= 10:
         raise HTTPException(400, "A UID is 9 or 10 digits.")
-    account = repo.get_or_create_account(session, profile.id, uid, region_for_uid(uid))
-    cached = repo.get_roster(session, account.id, "enka")
-    if cached is not None:
+    account = repo.get_account(session, profile.id, uid)
+    cached = repo.get_roster(session, account.id, "enka") if account else None
+    if account is not None and cached is not None:
         fetched = as_utc(cached.fetched_at)
         if utcnow() - fetched < MIN_INTERVAL:
             return {
@@ -43,6 +43,8 @@ async def lookup_showcase(
         showcase = await fetch_showcase(request.app.state.http, uid, catalog)
     except SourceError as exc:
         return JSONResponse({"code": exc.code, "message": exc.message}, status_code=400)
+    # Only now: a mistyped UID mustn't leave an account behind.
+    account = repo.get_or_create_account(session, profile.id, uid, region_for_uid(uid))
     if showcase.nickname:
         account.nickname = showcase.nickname
     if showcase.adventure_rank:

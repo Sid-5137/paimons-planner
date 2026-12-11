@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 from datetime import datetime, timedelta
 
@@ -14,8 +15,8 @@ from app.gamedata.regions import utc_offset
 from app.pity.config import Track
 from app.pity.engine import history_looks_complete
 from app.pity.schedule import project_versions
+from app.services import linking
 from app.services.balance import compute_balance
-from app.services.linking import sync_currency_logs
 from app.storage import repository as repo
 from app.storage.db import get_engine
 from app.storage.models import HoyolabLink, WishlistEntry
@@ -182,9 +183,12 @@ async def balance(
         if link is not None:
             try:
                 cookies = box.open(link.cookies_encrypted)
-                await sync_currency_logs(get_engine(), account.profile_id, account.uid, cookies)
+                async with asyncio.timeout(linking.ON_DEMAND_SECONDS):
+                    await linking.sync_currency_logs(
+                        get_engine(), account.profile_id, account.uid, cookies
+                    )
                 _LOG_REFRESHED[account.id] = _time.monotonic()
-            except ValueError:
+            except (ValueError, TimeoutError):  # unreadable login, or HoYoLAB is slow
                 pass
         session.expire_all()
 
@@ -194,6 +198,8 @@ async def balance(
     first_wish_utc = (
         first_wish - timedelta(hours=utc_offset(account.region)) if first_wish else None
     )
+    # Every account has primogem entries, so some mean the logs have been read.
+    log_read = bool(repo.currency_changes(session, account.id, "primogem"))
     out = {"linked": account.link_id is not None}
     for kind, key in (("primogem", "primogems"), ("crystal", "crystals")):
         entries = repo.currency_changes(session, account.id, kind)
@@ -203,6 +209,7 @@ async def balance(
             (anchor.balance, anchor.at) if anchor else None,
             first_wish_utc,
             full_history=full,
+            log_read=log_read,
         )
         out[key] = _balance_view(bal)
     return out

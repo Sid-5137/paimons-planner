@@ -21,8 +21,13 @@ class ProjectedVersion:
     end: datetime
 
 
+LAST_MINOR = 8  # most major versions ended at .8 (only names depend on this, not dates)
+
+
 def next_version_name(version: str) -> str:
     major, _, minor = version.partition(".")
+    if int(minor or 0) >= LAST_MINOR:
+        return f"{int(major) + 1}.0"
     return f"{major}.{int(minor or 0) + 1}"
 
 

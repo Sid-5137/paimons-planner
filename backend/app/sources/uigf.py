@@ -46,6 +46,7 @@ def parse_uigf(raw: bytes, catalog: Catalog) -> list[UigfAccount]:
         return [
             _account(str(b.get("uid", "")), b.get("timezone"), b.get("list") or [], catalog)
             for b in blocks
+            if isinstance(b, dict)
         ]
     if info.get("uigf_version"):
         return [
@@ -65,7 +66,7 @@ def _account(uid: str, timezone, records: list, catalog: Catalog) -> UigfAccount
     wishes: list[ImportedWish] = []
     skipped = 0
     for r in records:
-        wish = _record(uid, r, catalog)
+        wish = _record(uid, r, catalog) if isinstance(r, dict) else None
         if wish is None:
             skipped += 1
         else:
@@ -85,12 +86,13 @@ def _record(uid: str, r: dict, catalog: Catalog) -> ImportedWish | None:
         return None
     item_id = str(r.get("item_id") or "") or None
     item = catalog.by_id.get(item_id) if item_id else None
-    name = r.get("name") or (item.name if item else None)
-    if item is None and name:
-        item = catalog.items.get(name)
-    item_type = r.get("item_type") or (item.kind.title() if item else None)
-    rank = r.get("rank_type") or (item.rarity if item else None)
-    if not name or not item_type or rank is None:
+    if item is None and r.get("name"):
+        item = catalog.items.get(str(r["name"]))
+    # Files come in any language; our own (English) names say who's a standard 5★.
+    name = item.name if item else r.get("name")
+    item_type = item.kind.title() if item else r.get("item_type")
+    rank = str(r.get("rank_type") or (item.rarity if item else ""))
+    if not name or not item_type or not rank.isdigit():
         return None
     return ImportedWish(
         id=wish_id,

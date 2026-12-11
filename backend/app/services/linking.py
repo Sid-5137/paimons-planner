@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+from collections.abc import Coroutine
 from typing import Any
 
 from sqlalchemy import Engine
@@ -19,6 +21,9 @@ from app.storage import repository as repo
 from app.storage.models import HoyolabLink, utc_iso, utcnow
 
 log = logging.getLogger(__name__)
+
+SYNC_SECONDS = 15 * 60  # one login's whole sync (a first one reads a year of wishes)
+ON_DEMAND_SECONDS = 20  # while someone waits for a page
 
 
 def require_box(box: SecretBox | None) -> SecretBox:
@@ -105,7 +110,11 @@ async def run_link_sync(
     link_id: int,
     busy: set[int] | None = None,
 ) -> None:
-    async def job() -> None:
+    problems: list[SourceError] = []
+    done_anything = False
+
+    async def steps() -> None:
+        nonlocal done_anything
         with Session(engine) as s:
             link = repo.get_link(s, profile_id, link_id)
             if link is None:
@@ -123,8 +132,6 @@ async def run_link_sync(
             with Session(engine) as s:
                 repo.update_link_cookies(s, link_id, box.seal(state["cookies"]))
 
-        problems: list[SourceError] = []
-        done_anything = False
         for uid, region in targets:
             if hoyolab.can_fetch_wishes(state["cookies"]):
                 _update_run(engine, run_id, stage=f"UID {uid}: getting wish access")
@@ -159,6 +166,8 @@ async def run_link_sync(
                         problems.append(exc)
                     if exc.code == "link_expired":
                         break
+                except Exception as exc:  # noqa: BLE001  (the other steps can still work)
+                    problems.append(_unexpected("Wish sync", exc))
 
             if hoyolab.can_fetch_roster(state["cookies"]):
                 _update_run(engine, run_id, stage=f"UID {uid}: reading your characters")
@@ -171,6 +180,8 @@ async def run_link_sync(
                     done_anything = True
                 except SourceError as exc:
                     problems.append(exc)
+                except Exception as exc:  # noqa: BLE001  (the other steps can still work)
+                    problems.append(_unexpected("Character sync", exc))
 
             if hoyolab.can_fetch_roster(state["cookies"]):
                 _update_run(engine, run_id, stage=f"UID {uid}: reading resin and income")
@@ -184,6 +195,16 @@ async def run_link_sync(
                 await sync_currency_logs(engine, profile_id, uid, state["cookies"])
 
         await _refresh_accounts(engine, profile_id, link_id, state["cookies"])
+
+    async def job() -> None:
+        try:
+            async with asyncio.timeout(SYNC_SECONDS):
+                await steps()
+        except SourceError as exc:
+            problems.append(exc)
+        except Exception as exc:  # noqa: BLE001
+            problems.append(_unexpected("Sync", exc))
+        # Whatever happened, it's this link's turn again in a few hours, not at once.
         with Session(engine) as s:
             link = s.get(HoyolabLink, link_id)
             if link is not None:
@@ -210,6 +231,13 @@ async def run_link_sync(
             busy.discard(link_id)
 
 
+def _unexpected(what: str, exc: Exception) -> SourceError:
+    log.warning("%s failed: %s", what, type(exc).__name__)
+    return SourceError(
+        "sync_failed", "HoYoLAB didn't answer as expected. We'll try again in a few hours."
+    )
+
+
 async def _refresh_accounts(
     engine: Engine, profile_id: str, link_id: int, cookies: dict[str, str]
 ) -> None:
@@ -231,6 +259,15 @@ async def _refresh_accounts(
         s.commit()
 
 
+async def _in_time(what: str, fetch: Coroutine[Any, Any, None]) -> None:
+    """Someone's page is waiting for this: if HoYoLAB is slow, they get the saved copy."""
+    try:
+        async with asyncio.timeout(ON_DEMAND_SECONDS):
+            await fetch
+    except TimeoutError:
+        log.warning("%s refresh took too long", what)
+
+
 async def _save_status(engine: Engine, profile_id: str, uid: str, cookies: dict[str, str]) -> None:
     try:
         status = await hoyolab.fetch_status(cookies, uid)
@@ -247,18 +284,23 @@ async def _save_progress(
     engine: Engine, profile_id: str, uid: str, cookies: dict[str, str]
 ) -> None:
     """Exploration for the Map page. A hidden Battle Chronicle is saved as its message, so the
-    page can say what to switch on instead of asking HoYoLAB again on every visit."""
+    page can say what to switch on instead of asking HoYoLAB again on every visit. Any other
+    failure keeps what we had."""
+    keep = False
     try:
         progress = await hoyolab.fetch_progress(cookies, uid)
     except SourceError as exc:
         progress = {"fetched_at": utc_iso(utcnow()), "error": exc.message}
+        keep = exc.code != "hidden"
     except Exception as exc:  # noqa: BLE001  (a bonus; never fail a sync on it)
         log.warning("Exploration fetch failed: %s", type(exc).__name__)
         return
     with Session(engine) as s:
         account = repo.get_account(s, profile_id, uid)
-        if account is not None:
-            repo.save_progress(s, account.id, json.dumps(progress))
+        if account is None:
+            return
+        old = repo.get_progress(s, account.id) if keep else None
+        repo.save_progress(s, account.id, old.data if old else json.dumps(progress))
 
 
 async def refresh_progress(engine: Engine, box: SecretBox, profile_id: str, uid: str) -> None:
@@ -272,7 +314,7 @@ async def refresh_progress(engine: Engine, box: SecretBox, profile_id: str, uid:
             cookies = box.open(link.cookies_encrypted)
         except ValueError:
             return
-    await _save_progress(engine, profile_id, uid, cookies)
+    await _in_time("Exploration", _save_progress(engine, profile_id, uid, cookies))
 
 
 async def _save_played(engine: Engine, profile_id: str, uid: str, cookies: dict[str, str]) -> None:
@@ -284,8 +326,16 @@ async def _save_played(engine: Engine, profile_id: str, uid: str, cookies: dict[
         return
     with Session(engine) as s:
         account = repo.get_account(s, profile_id, uid)
-        if account is not None:
-            repo.save_played(s, account.id, json.dumps(played))
+        if account is None:
+            return
+        # A mode that couldn't be read this time keeps its last answer.
+        old = repo.get_played(s, account.id)
+        for mode, value in (json.loads(old.data) if old else {}).items():
+            error = played.get(f"{mode}_error")
+            if value and error and error != hoyolab.TEAMS_HIDDEN:
+                played[mode] = value
+                del played[f"{mode}_error"]
+        repo.save_played(s, account.id, json.dumps(played))
 
 
 async def refresh_played(engine: Engine, box: SecretBox, profile_id: str, uid: str) -> None:
@@ -299,7 +349,7 @@ async def refresh_played(engine: Engine, box: SecretBox, profile_id: str, uid: s
             cookies = box.open(link.cookies_encrypted)
         except ValueError:
             return
-    await _save_played(engine, profile_id, uid, cookies)
+    await _in_time("Endgame teams", _save_played(engine, profile_id, uid, cookies))
 
 
 async def sync_currency_logs(
@@ -335,7 +385,7 @@ async def refresh_status(engine: Engine, box: SecretBox, profile_id: str, uid: s
             cookies = box.open(link.cookies_encrypted)
         except ValueError:
             return
-    await _save_status(engine, profile_id, uid, cookies)
+    await _in_time("Status", _save_status(engine, profile_id, uid, cookies))
 
 
 async def _roster_with_refresh(cookies: dict[str, str], uid: str, save) -> list[dict[str, Any]]:

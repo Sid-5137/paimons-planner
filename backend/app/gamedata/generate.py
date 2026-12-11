@@ -809,7 +809,11 @@ def generate(
 
     meta = upstream_meta(client)
     log.info("Fetching UIGF dictionary…")
-    uigf = get_json(client, UIGF_DICT)
+    try:
+        uigf = get_json(client, UIGF_DICT)
+    except Exception as exc:  # noqa: BLE001  (only a cross-check: never worth failing for)
+        log.info("  skipped: %s", type(exc).__name__)
+        uigf = {}
     log.info("Fetching characters and weapons…")
     items, materials = fetch_items(client)
     name_by_id = {int(i["id"]): i["name"] for i in items}

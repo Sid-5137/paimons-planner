@@ -179,8 +179,13 @@ def track_view(
         }
     if uses_target:
         out["fate_points"] = st.fate_points if st else None
+        # Fate points go when a banner ends, whether or not there's been a pull since.
+        last = game.banner(st.banner_id) if st and st.banner_id else None
+        if tr.fate_points_reset_at_banner_end and last is not None and now > last.end:
+            out["fate_points"] = 0
     if st:
         out["five_stars"] = [row_view(r, catalog) for r in reversed(st.five_stars)]
+    if st and st.total_pulls:
         stats = track_stats(st)
         out["stats"] = {
             "five_count": stats.five_count,

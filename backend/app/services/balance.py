@@ -33,7 +33,10 @@ def compute_balance(
     anchor: tuple[int, datetime] | None,
     first_wish_at: datetime | None,
     full_history: bool,
+    log_read: bool = False,
 ) -> Balance:
+    """`log_read`: the transaction logs have been read, so no entries means there are none
+    (otherwise an empty log only means nobody has looked)."""
     entries = [(as_utc(t), a) for t, a in entries]
     earliest = min((t for t, _ in entries), default=None)
     latest = max((t for t, _ in entries), default=None)
@@ -42,7 +45,7 @@ def compute_balance(
         and first_wish_at is not None
         and earliest <= as_utc(first_wish_at) + MAX_LOG_START_GAP
     )
-    complete = full_history and (starts_early or not entries)
+    complete = full_history and (starts_early or (log_read and not entries))
     total = sum(a for _, a in entries)
     log_total = total if complete and total >= 0 else None
     if anchor is not None:

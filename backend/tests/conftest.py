@@ -14,6 +14,14 @@ from app.secret_box import SecretBox
 from app.settings import settings
 
 
+@pytest.fixture(autouse=True)
+def owner_host(monkeypatch):
+    """The test client calls itself "testserver", which the owner's address would refuse."""
+    from app import hosting
+
+    monkeypatch.setattr(hosting, "OWNER_HOSTS", hosting.OWNER_HOSTS | {"testserver"})
+
+
 @pytest.fixture
 def fake():
     start = datetime(2026, 9, 1)

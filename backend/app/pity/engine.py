@@ -160,6 +160,10 @@ def compute_states(
     grouped: dict[Track, list[Wish]] = {}
     for w in dedupe_sorted(wishes):
         grouped.setdefault(pity_track(w, rules), []).append(w)
+    # What the player told us about a track counts before their first wish on it, too.
+    for t in inputs.overrides:
+        if t is not Track.BEGINNER:
+            grouped.setdefault(t, [])
     return {t: _run_track(t, ws, game, inputs, rules) for t, ws in grouped.items()}
 
 

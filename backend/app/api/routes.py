@@ -203,10 +203,10 @@ def import_status(run_id: str, session: SessionDep, profile: ProfileDep):
 
 
 @router.post("/imports/uigf")
-async def import_uigf(
+def import_uigf(  # not async: thousands of wishes take a moment, off the event loop
     file: UploadFile, session: SessionDep, profile: ProfileDep, catalog: CatalogDep
 ):
-    raw = await file.read()
+    raw = file.file.read()
     try:
         results = import_uigf_file(session, profile.id, raw, catalog)
     except SourceError as exc:

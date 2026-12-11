@@ -13,6 +13,7 @@ import re
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -56,6 +57,12 @@ SECURITY_HEADERS = {
 }
 
 
+# The only names the owner's address answers to: it needs no key, so another site's page
+# mustn't reach it through a name of its own.
+OWNER_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
+VISITORS_KEPT = 50_000
+
+
 class RateLimiter:
     """Sliding-window counts per (rule, visitor), in memory (one server process)."""
 
@@ -88,8 +95,9 @@ class RateLimiter:
                 return int(lim.seconds - (now - window[0])) + 1
         for lim in matched:
             self.hits[(lim.name, visitor)].append(now)
-        if len(self.hits) > 50_000:  # forget idle visitors so memory stays small
-            for key in [k for k, v in self.hits.items() if not v]:
+        if len(self.hits) > VISITORS_KEPT:  # forget idle visitors so memory stays small
+            longest = max(lim.seconds for lim in self.limits)
+            for key in [k for k, v in self.hits.items() if not v or now - v[-1] >= longest]:
                 del self.hits[key]
         return None
 
@@ -100,6 +108,28 @@ def visitor(request: Request, cfg: Settings) -> str:
         if forwarded:
             return forwarded.split(",")[0].strip()
     return request.client.host if request.client else "unknown"
+
+
+def _hostname(url: str) -> str | None:
+    try:
+        return urlsplit(url).hostname
+    except ValueError:
+        return None
+
+
+def from_this_computer(request: Request, cfg: Settings) -> bool:
+    """Whether a request to the owner's address really is the owner's: asked for by one of
+    this computer's own names, and not sent by another site's page."""
+    if _hostname("//" + request.headers.get("host", "")) not in OWNER_HOSTS:
+        return False
+    origin = request.headers.get("origin")
+    if origin is None or request.method in ("GET", "HEAD", "OPTIONS"):
+        return True
+    return (
+        request.url.path == HELPER_PATH  # the browser helper: it brings a one-time code
+        or origin in cfg.cors_origins
+        or _hostname(origin) in OWNER_HOSTS
+    )
 
 
 def install(app: FastAPI, cfg: Settings) -> None:
@@ -120,6 +150,18 @@ def install(app: FastAPI, cfg: Settings) -> None:
             )
         who = visitor(request, cfg)
         hosted = request_mode(request.scope, cfg) == "hosted"
+        if not hosted and not from_this_computer(request, cfg):
+            return JSONResponse(
+                {"code": "wrong_address", "message": "Open the planner at http://localhost:8000."},
+                status_code=403,
+            )
+        if hosted and length is None and "transfer-encoding" in request.headers:
+            # Its size can't be checked before it's all in memory. Browsers always say.
+            return JSONResponse(
+                {"code": "length_required", "message": "That upload didn't say how big it is."},
+                status_code=411,
+                headers=cors,
+            )
         counted = hosted
         if counted:
             wait = limiter.check(request.method, request.url.path, who)
