@@ -494,6 +494,8 @@ export interface PullComing {
 	/** Server-local: the end of the banner they're on (pulls count until then). */
 	deadline: string;
 	when: string;
+	/** When the banner opens, if HoYoverse has said (server-local). */
+	opens?: string | null;
 	/** Not announced: counted in the next version, phase 1 unless the player picks phase 2. */
 	expected: boolean;
 	phases: { label: string; start: string; end: string }[];

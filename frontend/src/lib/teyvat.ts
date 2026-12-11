@@ -127,9 +127,12 @@ export function createMap(
 		const topLeft = map.containerPointToLayerPoint([-size.x * PAD, -size.y * PAD]).round();
 		const w = Math.round(size.x * (1 + 2 * PAD));
 		const h = Math.round(size.y * (1 + 2 * PAD));
-		if (canvas.width !== w * dpr || canvas.height !== h * dpr) {
-			canvas.width = w * dpr;
-			canvas.height = h * dpr;
+		// (Whole pixels, as the canvas will have: at 125% scaling it was rebuilt on every draw.)
+		const pw = Math.round(w * dpr);
+		const ph = Math.round(h * dpr);
+		if (canvas.width !== pw || canvas.height !== ph) {
+			canvas.width = pw;
+			canvas.height = ph;
 			canvas.style.width = `${w}px`;
 			canvas.style.height = `${h}px`;
 		}

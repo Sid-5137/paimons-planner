@@ -61,33 +61,31 @@ let meta: Promise<Meta> | null = null;
 // kept in localStorage, and in memory too for browsers that block storage.
 let memoryKey: string | null = null;
 let creating: Promise<string> | null = null;
-let checkedLink = false;
 
-/** A private link (`/#key=…`) opened on another device: adopt its key, then tidy the URL. */
-function adoptKeyFromLink(): void {
-	if (checkedLink) return;
-	checkedLink = true;
+/** Use another key for this browser (logging in brought back an earlier planner). */
+export function adoptProfileKey(key: string): void {
+	memoryKey = key;
 	try {
-		const m = /[#&]key=([A-Za-z0-9_-]{16,})/.exec(window.location.hash);
-		if (!m) return;
-		memoryKey = m[1];
-		storage()?.setItem(KEY_STORAGE, m[1]);
-		history.replaceState(null, '', window.location.pathname + window.location.search);
+		storage()?.setItem(KEY_STORAGE, key);
 	} catch {
-		/* not in a browser */
+		/* storage is full or blocked: kept for this visit */
 	}
+}
+
+/** A private link (`/#key=…`) opened on another device: adopt its key, then tidy the URL.
+ *  True if there was one. */
+export function adoptKeyFromLink(): boolean {
+	const m = /[#&]key=([A-Za-z0-9_-]{16,})/.exec(globalThis.location?.hash ?? '');
+	if (!m) return false;
+	adoptProfileKey(m[1]);
+	history.replaceState(null, '', window.location.pathname + window.location.search);
+	return true;
 }
 
 /** Log out: this browser forgets its profile (the data stays on the server). */
 export function forgetProfileKey(): void {
 	memoryKey = null;
 	storage()?.removeItem(KEY_STORAGE);
-}
-
-/** Use another key for this browser (logging in brought back an earlier planner). */
-export function adoptProfileKey(key: string): void {
-	memoryKey = key;
-	storage()?.setItem(KEY_STORAGE, key);
 }
 
 // An admin's console session on the public site (after the passcode), for this tab only.
@@ -168,8 +166,14 @@ async function request<T>(path: string, init: RequestInit = {}, retry = true): P
 			res.status >= 500
 				? 'Something went wrong on our side. Please try again in a moment; if it keeps happening, use "Report a problem" at the bottom of the page.'
 				: `Request failed (${res.status})`;
-		const message = body.message ?? body.detail ?? fallback;
-		throw new ApiError(res.status, body.code ?? 'error', String(message));
+		// (FastAPI's own "that isn't a valid value" answer has a list here, not a sentence.)
+		const detail = typeof body.detail === 'string' ? body.detail : null;
+		const invalid = res.status === 422 ? "Something you typed isn't valid. Check it?" : null;
+		throw new ApiError(
+			res.status,
+			body.code ?? 'error',
+			String(body.message ?? detail ?? invalid ?? fallback)
+		);
 	}
 	return body as T;
 }
@@ -184,9 +188,12 @@ function json(method: string, data: unknown): RequestInit {
 
 export function getMeta(): Promise<Meta> {
 	meta ??= fetch('/api/meta')
-		.then((r) => r.json() as Promise<Meta>)
-		.catch((e) => {
-			meta = null;
+		.then((r) => {
+			if (!r.ok) throw new ApiError(r.status, 'error', `Request failed (${r.status})`);
+			return r.json() as Promise<Meta>;
+		})
+		.catch(() => {
+			meta = null; // ask again next time
 			throw new ApiError(0, 'offline', "Can't reach the Paimon's Planner server. Is it running?");
 		});
 	return meta;
@@ -258,7 +265,9 @@ export const api = {
 	syncLink: (id: number) => request<{ id: string }>(`/api/link/${id}/sync`, { method: 'POST' }),
 	unlink: (id: number) => request<void>(`/api/link/${id}`, { method: 'DELETE' }),
 	characters: (uid: string) => request<Roster>(`/api/accounts/${uid}/characters`),
-	status: (uid: string) => request<LiveStatus>(`/api/accounts/${uid}/status`),
+	/** `refresh: false`: the saved copy, at once (a fresh one may have to ask HoYoLAB). */
+	status: (uid: string, refresh = true) =>
+		request<LiveStatus>(`/api/accounts/${uid}/status?refresh=${refresh}`),
 	teams: (uid: string) => request<TeamsResponse>(`/api/accounts/${uid}/teams`),
 	playedTeams: (uid: string) => request<PlayedTeams>(`/api/accounts/${uid}/teams/played`),
 	focusTeams: (uid: string, reaction: string) =>
@@ -373,10 +382,19 @@ export async function waitForRun(
 	id: string,
 	onUpdate: (s: ImportStatus) => void
 ): Promise<ImportStatus> {
+	let failures = 0;
 	for (;;) {
-		const s = await api.importStatus(id);
-		onUpdate(s);
-		if (s.status !== 'running') return s;
-		await new Promise((r) => setTimeout(r, 800));
+		try {
+			const s = await api.importStatus(id);
+			failures = 0;
+			onUpdate(s);
+			if (s.status !== 'running') return s;
+		} catch (e) {
+			// A locked phone or a weak signal misses a poll; the import carries on regardless.
+			const brief =
+				e instanceof ApiError && (e.status === 0 || e.status === 429 || e.status >= 500);
+			if (!brief || ++failures >= 5) throw e;
+		}
+		await new Promise((r) => setTimeout(r, 800 * (1 + failures)));
 	}
 }

@@ -20,6 +20,8 @@
 	const uid = $derived(page.params.uid ?? '');
 	let data = $state<Overview | null>(null);
 	let error = $state<string | null>(null);
+	/** Something that went wrong while the dashboard itself is fine. */
+	let notice = $state<string | null>(null);
 	let live = $state<LiveStatus | null>(null);
 	let primos = $state<BalanceView | null>(null);
 	let farm = $state<FarmingPlan | null>(null);
@@ -28,36 +30,61 @@
 	function loadFarm(current: string) {
 		api
 			.farming(current)
-			.then((f) => (farm = f))
-			.catch(() => (farm = null)); // no synced characters yet
+			.then((f) => {
+				if (current === uid) farm = f;
+			})
+			.catch(() => {
+				if (current === uid) farm = null; // no synced characters yet
+			});
 	}
 
 	$effect(() => {
 		const current = uid;
 		session.select(current);
 		data = null;
-		error = null;
+		error = notice = null;
+		// Answers for an account that's no longer on screen are dropped.
+		const here =
+			<T,>(show: (value: T) => void) =>
+			(value: T) => {
+				if (current === uid) show(value);
+			};
 		api
 			.overview(current)
-			.then((o) => (data = o))
-			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load your data.'));
+			.then(here((o) => (data = o)))
+			.catch(
+				here((e) => (error = e instanceof ApiError ? e.message : 'Could not load your data.'))
+			);
 		live = null;
-		api
-			.status(current)
-			.then((st) => (live = st.available ? st : null))
-			.catch(() => (live = null));
 		primos = null;
-		api
-			.balance(current)
-			.then((b) => (primos = b.primogems))
-			.catch(() => (primos = null));
+		// The saved copies at once, then HoYoLAB's latest.
+		for (const refresh of [false, true]) {
+			api
+				.status(current, refresh)
+				.then(
+					here((st) => {
+						if (!refresh && live) return;
+						live = st.available ? st : null;
+						if (refresh) loadFarm(current); // again: the resin may have just changed
+					})
+				)
+				.catch(() => {});
+			api
+				.balance(current, refresh)
+				.then(
+					here((b) => {
+						if (refresh || !primos) primos = b.primogems;
+					})
+				)
+				.catch(() => {});
+		}
 		farm = null;
 		loadFarm(current);
 		team = null;
 		api
 			.currentTeam(current)
-			.then((t) => (team = t.team ? t : null))
-			.catch(() => (team = null));
+			.then(here((t) => (team = t.team ? t : null)))
+			.catch(() => {});
 	});
 
 	let syncing = $state(false);
@@ -66,11 +93,11 @@
 	async function syncNow() {
 		if (!data?.link_id) return;
 		syncing = true;
-		error = null;
+		notice = null;
 		try {
 			const { id } = await api.syncLink(data.link_id);
 			const final = await waitForRun(id, (s) => (syncStage = s.stage));
-			if (final.status === 'error') error = final.error?.message ?? 'Sync failed.';
+			if (final.status === 'error') notice = final.error?.message ?? 'Sync failed.';
 			data = await api.overview(uid);
 			api.status(uid).then((st) => (live = st.available ? st : null));
 			// The sync just read the primogem log; show the new balance.
@@ -79,7 +106,8 @@
 			await session.refresh();
 			syncStage = final.error && final.status === 'done' ? final.error.message : null;
 		} catch (e) {
-			error = e instanceof ApiError ? e.message : 'Sync failed.';
+			notice = e instanceof ApiError ? e.message : 'Sync failed.';
+			syncStage = null;
 		} finally {
 			syncing = false;
 		}
@@ -89,7 +117,7 @@
 		try {
 			data = await fn();
 		} catch (e) {
-			error = e instanceof ApiError ? e.message : 'Could not save.';
+			notice = e instanceof ApiError ? e.message : 'Could not save.';
 		}
 	}
 
@@ -126,6 +154,16 @@
 		{/each}
 	</div>
 {:else}
+	{#if notice}
+		<div class="panel mb-5 flex items-start gap-3 p-4 text-sm text-lost" role="alert">
+			<p class="flex-1">{notice}</p>
+			<button
+				class="-m-2 grid h-11 w-11 place-items-center text-night-400 hover:text-night-100"
+				aria-label="Dismiss"
+				onclick={() => (notice = null)}>✕</button
+			>
+		</div>
+	{/if}
 	<section class="mb-8 flex flex-wrap items-end justify-between gap-4">
 		<div class="min-w-0">
 			<p class="eyebrow">{data.region_label} · UID {data.uid}</p>

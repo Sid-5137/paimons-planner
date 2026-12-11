@@ -80,6 +80,7 @@
 	let result = $state<GoalsResult | null>(null);
 	let error = $state<string | null>(null);
 	let debounce: ReturnType<typeof setTimeout>;
+	let latest = 0; // only the newest question's answer counts
 	$effect(() => {
 		const body = {
 			character_start: { ...characterStart },
@@ -95,15 +96,19 @@
 		const current = uid;
 		clearTimeout(debounce);
 		if (!body.goals.length) {
+			latest++;
 			result = null;
 			return;
 		}
 		debounce = setTimeout(async () => {
+			const mine = ++latest;
 			try {
-				result = await api.pullGoals(current, body);
+				const answer = await api.pullGoals(current, body);
+				if (mine !== latest) return;
+				result = answer;
 				error = null;
 			} catch (e) {
-				error = e instanceof ApiError ? e.message : 'Could not work it out.';
+				if (mine === latest) error = e instanceof ApiError ? e.message : 'Could not work it out.';
 			}
 		}, 300);
 		return () => clearTimeout(debounce);

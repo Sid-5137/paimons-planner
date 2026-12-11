@@ -3,8 +3,8 @@
 /* Design tokens ("liquid glass", 2026-10-21): a near-neutral dark ground with two faint
    lights, clear glass surfaces, one amber accent, element and rarity colours for data. */
 @theme {
-	--font-display: 'Sora', ui-sans-serif, system-ui, sans-serif;
-	--font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+	--font-display: 'Sora Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
 
 	/* Surfaces and text, darkest to lightest. */
 	--color-night-950: #07080b;
@@ -247,6 +247,12 @@
 	}
 	.input option {
 		background: #14171e;
+	}
+	/* iPhones zoom the whole page in when a field with smaller text is tapped. */
+	@media (max-width: 1023px) {
+		.input {
+			font-size: 16px !important;
+		}
 	}
 	.label {
 		@apply mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-night-400 uppercase;

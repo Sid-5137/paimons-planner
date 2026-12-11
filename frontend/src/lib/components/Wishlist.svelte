@@ -50,6 +50,7 @@
 		const current = uid;
 		Promise.all([api.wishlist(current), api.schedule(current), api.catalogCharacters()])
 			.then(([w, s, c]) => {
+				if (current !== uid) return;
 				items = w;
 				schedule = s;
 				catalog = c.filter((ch) => ch.rarity >= 4);
@@ -112,9 +113,24 @@
 		}
 	}
 
+	// Removing takes two taps: there's no undo.
+	let removing = $state<number | null>(null);
+	let removingTimer: ReturnType<typeof setTimeout>;
 	async function remove(id: number) {
-		await api.removeWish(uid, id);
-		items = items.filter((i) => i.id !== id);
+		clearTimeout(removingTimer);
+		if (removing !== id) {
+			removing = id;
+			removingTimer = setTimeout(() => (removing = null), 4000);
+			return;
+		}
+		removing = null;
+		error = null;
+		try {
+			await api.removeWish(uid, id);
+			items = items.filter((i) => i.id !== id);
+		} catch (e) {
+			error = e instanceof ApiError ? e.message : 'Could not remove it. Try again.';
+		}
 	}
 
 	// Odds for every entry, with the planner's current budget. Recomputed when inputs change.
@@ -209,46 +225,53 @@
 		<ul class="mt-4 space-y-3">
 			{#each items as item (item.id)}
 				{@const r = odds[item.id]}
-				<li class="flex flex-wrap items-center gap-3 rounded-xl bg-white/[0.03] px-4 py-3">
-					<ItemIcon name={item.name} icon={item.icon} rarity={item.rarity ?? 5} size={44} />
-					<div class="min-w-0 flex-1">
-						<p class="font-display text-lg text-gold-200">
-							{item.name}
-							<span class="text-sm text-night-300">C{item.copies - 1}</span>
-						</p>
-						<p class="text-xs text-night-400">
-							{#if !item.released}<span class="text-gold-300">Not out yet · </span>{/if}
-							{item.target_label ?? 'Any time'}{item.target_date
-								? ` · ${Math.max(0, Math.floor(item.days_left ?? 0))} days away`
-								: ''}
-						</p>
-						{#if fit[item.name]?.after}
-							{@const w = fit[item.name]!}
-							<p class="mt-1 text-xs {w.delta > 0 ? 'text-guaranteed' : 'text-night-400'}">
-								{fitText(w)}
+				<li class="rounded-xl bg-white/[0.03] px-4 py-3">
+					<div class="flex items-center gap-3">
+						<ItemIcon name={item.name} icon={item.icon} rarity={item.rarity ?? 5} size={44} />
+						<div class="min-w-0 flex-1">
+							<p class="font-display text-lg leading-snug text-gold-200">
+								{item.name}
+								<span class="text-sm text-night-300">C{item.copies - 1}</span>
 							</p>
-						{/if}
-						{#if r}<p class="mt-1 text-xs text-night-300">{advice(r, item)}</p>{/if}
-					</div>
-					{#if r}
-						<div class="text-right">
-							<p
-								class="font-display text-3xl leading-none tabular-nums {r.probability >= 0.75
-									? 'text-guaranteed'
-									: r.probability >= 0.4
-										? 'text-gold-200'
-										: 'text-lost'}"
-							>
-								{pct(r.probability)}
+							<p class="text-xs text-night-400">
+								{#if !item.released}<span class="text-gold-300">Not out yet · </span>{/if}
+								{item.target_label ?? 'Any time'}{item.target_date
+									? ` · ${Math.max(0, Math.floor(item.days_left ?? 0))} days away`
+									: ''}
 							</p>
-							<p class="text-[10px] text-night-400">{r.available_pulls} pulls by then</p>
 						</div>
+						{#if r}
+							<div class="shrink-0 text-right">
+								<p
+									class="font-display text-3xl leading-none tabular-nums {r.probability >= 0.75
+										? 'text-guaranteed'
+										: r.probability >= 0.4
+											? 'text-gold-200'
+											: 'text-lost'}"
+								>
+									{pct(r.probability)}
+								</p>
+								<p class="text-[10px] text-night-400">{r.available_pulls} pulls by then</p>
+							</div>
+						{/if}
+						<button
+							class="-mr-2 grid h-11 min-w-9 shrink-0 place-items-center text-xs {removing ===
+							item.id
+								? 'font-semibold text-lost'
+								: 'text-night-400 hover:text-lost'}"
+							aria-label={removing === item.id
+								? `Tap again to remove ${item.name}`
+								: `Remove ${item.name}`}
+							onclick={() => remove(item.id)}>{removing === item.id ? 'Remove?' : '✕'}</button
+						>
+					</div>
+					{#if fit[item.name]?.after}
+						{@const w = fit[item.name]!}
+						<p class="mt-2 text-xs {w.delta > 0 ? 'text-guaranteed' : 'text-night-400'}">
+							{fitText(w)}
+						</p>
 					{/if}
-					<button
-						class="text-night-400 hover:text-lost"
-						aria-label="Remove"
-						onclick={() => remove(item.id)}>✕</button
-					>
+					{#if r}<p class="mt-1 text-xs text-night-300">{advice(r, item)}</p>{/if}
 				</li>
 			{/each}
 		</ul>

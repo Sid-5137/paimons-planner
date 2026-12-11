@@ -18,8 +18,11 @@
 	function load(current: string) {
 		api
 			.artifacts(current)
-			.then((r) => (data = r))
+			.then((r) => {
+				if (current === uid) data = r;
+			})
 			.catch((e) => {
+				if (current !== uid) return;
 				if (e instanceof ApiError && e.status === 404) missing = true;
 				else error = e instanceof ApiError ? e.message : 'Could not load artifacts.';
 			});
@@ -54,7 +57,12 @@
 	}
 
 	async function forget() {
-		await api.forgetGood(uid);
+		try {
+			await api.forgetGood(uid);
+		} catch (err) {
+			error = err instanceof ApiError ? err.message : 'Could not forget it. Try again.';
+			return;
+		}
 		note = 'Forgot the GOOD file; back to the pieces your characters wear.';
 		load(uid);
 	}
@@ -96,7 +104,7 @@
 	{/if}
 {:else}
 	<section class="panel mt-6 flex flex-wrap items-center gap-3 p-4">
-		<div class="min-w-0 flex-1 text-sm">
+		<div class="min-w-0 flex-1 basis-full text-sm sm:basis-0">
 			{#if data.good}
 				<p class="text-night-200">
 					Using your whole inventory from <b class="text-gold-200">{data.good.source}</b>

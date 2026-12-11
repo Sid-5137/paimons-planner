@@ -8,12 +8,8 @@
 		<!-- HoYoverse's captcha expects no referrer (as in genshin.py's login page). -->
 		<meta name="referrer" content="no-referrer" />
 		<meta name="description" content="Track your Genshin Impact wishes, pity and odds." />
-		<link rel="preconnect" href="https://fonts.googleapis.com" />
-		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
-		<link
-			href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap"
-			rel="stylesheet"
-		/>
+		<!-- Every page starts by asking this, so ask while the scripts still load. -->
+		<link rel="preload" href="/api/meta" as="fetch" crossorigin="anonymous" />
 		<title>Paimon's Planner</title>
 		%sveltekit.head%
 	</head>

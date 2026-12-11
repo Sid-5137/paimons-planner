@@ -59,8 +59,12 @@
 		}
 	}
 	async function cancelDeletion() {
-		session.profile = await api.cancelDeletion();
-		message = 'Deletion cancelled. Your account stays.';
+		try {
+			session.profile = await api.cancelDeletion();
+			message = 'Deletion cancelled. Your account stays.';
+		} catch (err) {
+			message = err instanceof ApiError ? err.message : 'Could not cancel it. Try again.';
+		}
 	}
 	const deleteOn = $derived(
 		session.profile?.delete_after

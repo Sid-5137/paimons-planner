@@ -5,6 +5,7 @@
 	import { api, ApiError } from '$lib/api';
 	import { elementColor, timeAgo } from '$lib/format';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import { keptRoster, readRoster } from '$lib/roster';
 	import type { Character, Roster } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
@@ -15,13 +16,19 @@
 	let role = $state<string>('');
 	let q = $state('');
 	let sort = $state<'level' | 'needs' | 'crit' | 'cons'>('level');
+	// Back from a character's page: the same filters (SvelteKit keeps the scroll).
+	export const snapshot = {
+		capture: () => ({ element, role, q, sort }),
+		restore: (kept: { element: string; role: string; q: string; sort: typeof sort }) =>
+			({ element, role, q, sort } = kept)
+	};
 	let refreshing = $state(false);
 
 	async function refreshShowcase() {
 		refreshing = true;
 		try {
 			await api.lookupUid(uid);
-			roster = await api.characters(uid);
+			roster = await readRoster(uid);
 		} catch (e) {
 			error = e instanceof ApiError ? e.message : 'Could not refresh the showcase.';
 		} finally {
@@ -31,13 +38,15 @@
 
 	$effect(() => {
 		const current = uid;
-		roster = null;
+		roster = keptRoster(current);
 		missing = false;
 		error = null;
-		api
-			.characters(current)
-			.then((r) => (roster = r))
+		readRoster(current)
+			.then((r) => {
+				if (current === uid) roster = r;
+			})
 			.catch((e) => {
+				if (current !== uid || roster) return; // (what we have is better than an error)
 				if (e instanceof ApiError && e.status === 404) missing = true;
 				else error = e instanceof ApiError ? e.message : 'Could not load characters.';
 			});

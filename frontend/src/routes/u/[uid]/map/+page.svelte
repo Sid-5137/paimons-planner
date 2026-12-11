@@ -79,6 +79,7 @@
 	let zoom = $state(-4);
 	let bulkAsk = $state(false);
 	let undo = $state<{ ids: number[]; mapId: number } | null>(null);
+	let bulkError = $state<string | null>(null);
 	let undoTimer: ReturnType<typeof setTimeout> | undefined;
 	let el: HTMLDivElement;
 	let panelEl = $state<HTMLElement | null>(null);
@@ -320,7 +321,8 @@
 			clearTimeout(undoTimer);
 			undoTimer = setTimeout(() => (undo = null), 8000);
 		} catch (e) {
-			error = e instanceof ApiError ? e.message : 'Could not save that. Try again.';
+			bulkError = e instanceof ApiError ? e.message : 'Could not save that. Try again.';
+			setTimeout(() => (bulkError = null), 8000);
 		}
 	}
 
@@ -830,6 +832,14 @@
 				</button>
 			{/if}
 		</div>
+	{/if}
+	{#if bulkError}
+		<p
+			class="rise absolute bottom-20 left-1/2 z-10 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl border border-white/10 bg-night-900/95 px-4 py-2 text-sm text-lost shadow-lg"
+			role="alert"
+		>
+			{bulkError}
+		</p>
 	{/if}
 	{#if undo}
 		<div

@@ -13,7 +13,7 @@
 	let q = $state('');
 	let rows = $state<WishRow[]>([]);
 	let total = $state(0);
-	let loading = $state(false);
+	let loading = $state(true);
 	let error = $state<string | null>(null);
 
 	const tracks: { id: TrackId | ''; label: string }[] = [
@@ -32,7 +32,10 @@
 		beginner: "Beginners'"
 	};
 
+	let latest = 0; // only the newest request's answer counts
+
 	async function load(reset: boolean) {
+		const mine = ++latest;
 		loading = true;
 		error = null;
 		try {
@@ -43,12 +46,13 @@
 				limit: PAGE,
 				offset: reset ? 0 : rows.length
 			});
+			if (mine !== latest) return;
 			rows = reset ? res.items : [...rows, ...res.items];
 			total = res.total;
 		} catch (e) {
-			error = e instanceof ApiError ? e.message : 'Could not load wishes.';
+			if (mine === latest) error = e instanceof ApiError ? e.message : 'Could not load wishes.';
 		} finally {
-			loading = false;
+			if (mine === latest) loading = false;
 		}
 	}
 

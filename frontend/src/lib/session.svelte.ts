@@ -1,4 +1,5 @@
 import { adoptProfileKey, api, ApiError, forgetProfileKey, getMeta } from './api';
+import { forgetRosters } from './roster';
 import type { AccountSummary, Meta, ProfileInfo } from './types';
 
 const UID_STORAGE = 'pp.uid';
@@ -48,8 +49,7 @@ class Session {
 				this.error = null;
 				return;
 			}
-			this.accounts = await api.accounts();
-			this.profile = await api.profile();
+			[this.accounts, this.profile] = await Promise.all([api.accounts(), api.profile()]);
 			if (!this.accounts.some((a) => a.uid === this.uid)) {
 				this.uid = this.accounts[0]?.uid ?? null;
 			}
@@ -64,6 +64,7 @@ class Session {
 	/** Log out: forget this browser's profile and clear everything shown. */
 	async logout(): Promise<void> {
 		this.askLogout = false;
+		forgetRosters();
 		if (this.meta?.mode === 'local') {
 			this.signedOut = true; // the owner's address: hide everything until "Log in"
 			remember(SIGNED_OUT, '1');
@@ -87,6 +88,7 @@ class Session {
 	/** Logging in brought back an earlier planner: switch this browser to it. */
 	async signIn(key: string): Promise<void> {
 		adoptProfileKey(key);
+		forgetRosters();
 		await this.refresh();
 	}
 

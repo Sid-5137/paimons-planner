@@ -1,11 +1,12 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { api, ApiError } from '$lib/api';
+	import { ApiError } from '$lib/api';
 	import { elementColor } from '$lib/format';
 	import Icon from '$lib/components/Icon.svelte';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
 	import TeamsWith from '$lib/components/TeamsWith.svelte';
-	import type { Character } from '$lib/types';
+	import { keptRoster, readRoster } from '$lib/roster';
+	import type { Character, Roster } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
 	const name = $derived(decodeURIComponent(page.params.name ?? ''));
@@ -25,16 +26,18 @@
 	$effect(() => {
 		const account = uid;
 		const wanted = name;
-		character = null;
+		const find = (r: Roster | null) => r?.characters.find((c) => c.name === wanted) ?? null;
+		character = find(keptRoster(account));
 		missing = false;
 		error = null;
-		api
-			.characters(account)
+		readRoster(account)
 			.then((r) => {
-				character = r.characters.find((c) => c.name === wanted) ?? null;
+				if (account !== uid || wanted !== name) return;
+				character = find(r);
 				missing = !character;
 			})
 			.catch((e) => {
+				if (account !== uid || wanted !== name || character) return;
 				if (e instanceof ApiError && e.status === 404) missing = true;
 				else error = e instanceof ApiError ? e.message : 'Could not load this character.';
 			});

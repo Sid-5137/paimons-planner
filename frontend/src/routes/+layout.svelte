@@ -1,11 +1,13 @@
 <script lang="ts">
+	import '@fontsource-variable/inter';
+	import '@fontsource-variable/sora';
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { session } from '$lib/session.svelte';
-	import { api, ApiError } from '$lib/api';
+	import { adoptKeyFromLink, api, ApiError } from '$lib/api';
 	import Icon, { type IconName } from '$lib/components/Icon.svelte';
 
 	let { children } = $props();
@@ -21,6 +23,19 @@
 		if (chromium && !matchMedia('(prefers-reduced-transparency: reduce)').matches) {
 			document.documentElement.dataset.refract = '';
 		}
+		// A private link pasted into a tab that's already here only changes the address's end.
+		const onHash = () => {
+			if (session.meta?.mode === 'hosted' && adoptKeyFromLink()) location.reload();
+		};
+		window.addEventListener('hashchange', onHash);
+		return () => window.removeEventListener('hashchange', onHash);
+	});
+
+	// The page's own account is the one shown in the menu, however it was opened.
+	$effect(() => {
+		const here = page.params.uid;
+		if (here && here !== session.uid && session.accounts.some((a) => a.uid === here))
+			session.select(here);
 	});
 
 	type NavLink = { href: string; label: string; icon: IconName };
@@ -104,7 +119,8 @@
 	// Logged out: no account pages (an old link goes back to the start), and on the owner's
 	// address nothing but the start page until "Log in".
 	$effect(() => {
-		if (!session.loaded || !session.meta) return;
+		// (If the account list couldn't be read, nothing is known: stay put.)
+		if (!session.loaded || !session.meta || session.error) return;
 		const path = page.url.pathname;
 		const open = path === '/' || path === '/helper-privacy' || path.startsWith('/feedback');
 		const account = /^\/u\/(\d+)/.exec(path);
@@ -127,7 +143,11 @@
 			: null
 	);
 	async function cancelDeletion() {
-		session.profile = await api.cancelDeletion();
+		try {
+			session.profile = await api.cancelDeletion();
+		} catch {
+			goto('/settings'); // it can be cancelled there too, with what went wrong
+		}
 	}
 
 	// The admin console has its own screen, without the planner's navigation.

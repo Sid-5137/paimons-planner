@@ -19,6 +19,7 @@
 
 	// Recomputed when the budget or starting state changes (debounced, like the planner).
 	let debounce: ReturnType<typeof setTimeout>;
+	let latest = 0; // only the newest question's answer counts
 	$effect(() => {
 		const body = {
 			character_start: { ...characterStart },
@@ -32,11 +33,15 @@
 		const current = uid;
 		clearTimeout(debounce);
 		debounce = setTimeout(async () => {
+			const mine = ++latest;
 			try {
-				plan = await api.pullPlan(current, body);
+				const answer = await api.pullPlan(current, body);
+				if (mine !== latest) return;
+				plan = answer;
 				error = null;
 			} catch (e) {
-				error = e instanceof ApiError ? e.message : 'Could not work out a pull plan.';
+				if (mine === latest)
+					error = e instanceof ApiError ? e.message : 'Could not work out a pull plan.';
 			}
 		}, 300);
 		return () => clearTimeout(debounce);
@@ -159,8 +164,9 @@
 									</p>
 									{#if c.title}<p class="truncate text-xs text-night-300">{c.title}</p>{/if}
 									<p class="text-xs text-night-400">
-										{c.when}{#if c.expected}
-											· pulls until ~{shortDate(c.deadline)} (phase 1 ends){/if}{#if c.url}
+										{c.when}{#if c.opens}
+											· opens {shortDate(c.opens)}{/if}{#if c.source === 'revealed'}
+											· pulls until {c.expected ? '~' : ''}{shortDate(c.deadline)}{/if}{#if c.url}
 											· <a
 												class="text-gold-300 hover:text-gold-200"
 												href={c.url}

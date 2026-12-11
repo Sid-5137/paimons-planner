@@ -42,8 +42,11 @@
 		error = null;
 		api
 			.endgame(current)
-			.then((r) => (data = r))
+			.then((r) => {
+				if (current === uid) data = r;
+			})
 			.catch((e) => {
+				if (current !== uid) return;
 				if (e instanceof ApiError && e.status === 404) missing = true;
 				else error = e instanceof ApiError ? e.message : 'Could not load endgame plans.';
 			});

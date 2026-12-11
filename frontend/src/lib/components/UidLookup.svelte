@@ -23,11 +23,11 @@
 		hidden = false;
 		try {
 			const r = await api.lookupUid(uid.trim());
-			await session.refresh();
 			if (r.characters === 0) {
-				hidden = true;
+				hidden = true; // (before refreshing: the home page would move on to the dashboard)
 				return;
 			}
+			await session.refresh();
 			await goto(`/u/${r.uid}/characters`);
 		} catch (err) {
 			error = err instanceof ApiError ? err.message : 'Could not look that up.';

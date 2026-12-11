@@ -16,7 +16,7 @@
 	let error = $state<string | null>(null);
 
 	$effect(() => {
-		if (auto && !data && !busy) load();
+		if (auto && !data && !busy && !error) load();
 	});
 
 	async function load() {
