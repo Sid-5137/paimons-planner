@@ -21,6 +21,7 @@ Hand-maintained corrections live in data/banner_patches.yaml and are applied las
 
 from __future__ import annotations
 
+import itertools
 import json
 import logging
 import re
@@ -684,6 +685,7 @@ def fetch_endgame(client: httpx.Client, name_by_id: dict[int, str]) -> dict:
             }
         )
 
+    _close_abyss_gaps(abyss)
     onslaught = [
         {
             "id": r["Id"],
@@ -724,6 +726,22 @@ def _header(stamp: str, *lines: str) -> str:
 
 
 SOURCE_NOTE = "Source: Snap.Metadata community fork (MIT). Game data © HoYoverse."
+
+
+def _close_abyss_gaps(periods: list[dict]) -> None:
+    """Spiral Abyss periods follow each other without a break, and Snap numbers them in order,
+    but its dates are sometimes a month out (December 2026's said January): a period numbered
+    straight after another starts when that one ends."""
+    stamp = "%Y-%m-%d %H:%M:%S"
+    periods.sort(key=lambda p: p["id"])
+    for before, after in itertools.pairwise(periods):
+        start = datetime.strptime(before["end"], stamp) + timedelta(seconds=1)
+        late = datetime.strptime(after["start"], stamp) - start
+        if after["id"] == before["id"] + 1 and late > timedelta(days=1):
+            log.info("  fixed Abyss %s: %s -> %s", after["id"], after["start"], start)
+            end = (start.replace(day=1) + timedelta(days=32)).replace(day=start.day)
+            after["start"] = start.strftime(stamp)
+            after["end"] = (end - timedelta(seconds=1)).strftime(stamp)
 
 
 def update_endgame(
@@ -775,7 +793,7 @@ UPSTREAM = (
 META_FILE = "snap_meta.json"
 # Bump when the generated files change shape (new fields), so the app regenerates its own
 # copy and prefers a repo copy made by a newer generator.
-GENERATOR_VERSION = 5  # 3: kit.roles; 4: on_field, keeps_working; 5: em_buffer
+GENERATOR_VERSION = 6  # 3: kit.roles; 4: on_field, keeps_working; 5: em_buffer; 6: abyss dates
 GENERATED = (
     "items.yaml",
     "banners.yaml",

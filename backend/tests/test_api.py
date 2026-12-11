@@ -15,7 +15,8 @@ def _import(client) -> dict:
 def test_meta(client):
     meta = client.get("/api/meta").json()
     assert meta["mode"] == "local"
-    assert meta["game_version"] == "7.1"
+    major, minor = meta["game_version"].split(".")  # whichever the repo's data is for
+    assert (int(major), int(minor)) >= (7, 2)
     assert meta["items"] > 300
 
 

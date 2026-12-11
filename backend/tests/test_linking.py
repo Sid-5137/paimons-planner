@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from dataclasses import replace
 
 import genshin
 import pytest
@@ -469,6 +470,16 @@ def test_custom_teams_use_only_the_picked_characters(linked_client, monkeypatch)
     assert out["teams"] and all("Kaeya" in {m["name"] for m in t["members"]} for t in out["teams"])
 
 
+def data_until(catalog, version):
+    """The catalog as it was before `version`, so tests don't change with each game update."""
+
+    def number(v):
+        return tuple(int(n) for n in v.split("."))
+
+    banners = [b for b in catalog.banners if number(b.version) < number(version)]
+    return replace(catalog, banners=banners, _profile_cache={}, _regions={}, _memo={})
+
+
 def test_schedule_and_wishlist(linked_client):
     from app.pity.schedule import next_version_name
 
@@ -476,6 +487,7 @@ def test_schedule_and_wishlist(linked_client):
     c = linked_client
     cookies = "ltoken_v2=v2_A; ltuid_v2=1; cookie_token_v2=v2_B; account_id_v2=1; account_mid_v2=m"
     c.post("/api/link/cookies", json={"cookies": cookies})
+    c.app.state.catalog = data_until(c.app.state.catalog, "7.2")
     sched = c.get(f"/api/accounts/{UID}/schedule").json()
     assert sched["projected"][0]["version"] == "7.2"
     assert sched["projected"][0]["phase1_start"].startswith("2026-11-04")

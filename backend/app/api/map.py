@@ -53,15 +53,17 @@ async def maps(store: StoreDep):
 
 
 @router.get("/map/{map_id}")
-async def map_spots(map_id: int, store: StoreDep, response: Response):
+async def map_spots(map_id: int, store: StoreDep, request: Request):
     """Every spot on one map, by category (the same for everyone, so browsers may keep it)."""
     try:
         await _known_map(store, map_id)
-        snapshot = await store.snapshot(map_id)
+        body, tag = await store.encoded(map_id)
     except SourceError as exc:
         return _error(exc)
-    response.headers["Cache-Control"] = "public, max-age=3600"
-    return snapshot
+    headers = {"Cache-Control": "public, max-age=3600", "ETag": tag}
+    if request.headers.get("if-none-match") == tag:
+        return Response(status_code=304, headers=headers)
+    return Response(body, media_type="application/json", headers=headers)
 
 
 @router.get("/map/{map_id}/spots/{point_id}")

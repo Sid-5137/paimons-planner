@@ -112,3 +112,26 @@ def test_disjoint_teams_share_nobody():
     teams = disjoint_teams(ROSTER, {}, 3)
     assert len(teams) == 2  # ten characters make two full teams
     assert not set(teams[0].members) & set(teams[1].members)
+
+
+def test_an_abyss_period_dated_a_month_late_is_put_right():
+    from app.gamedata.generate import _close_abyss_gaps
+
+    def period(id, start, end):
+        return {"id": id, "start": f"{start} 04:00:00", "end": f"{end} 03:59:59"}
+
+    periods = [
+        period(126, "2027-01-16", "2027-02-16"),  # really December's
+        period(125, "2026-11-16", "2026-12-16"),
+        period(124, "2026-10-16", "2026-11-16"),
+    ]
+    _close_abyss_gaps(periods)
+    assert [(p["id"], p["start"], p["end"]) for p in periods] == [
+        (124, "2026-10-16 04:00:00", "2026-11-16 03:59:59"),
+        (125, "2026-11-16 04:00:00", "2026-12-16 03:59:59"),
+        (126, "2026-12-16 04:00:00", "2027-01-16 03:59:59"),
+    ]
+    # A real hole (a number is missing) is left alone: we don't know what was in it.
+    hole = [period(125, "2026-11-16", "2026-12-16"), period(127, "2027-01-16", "2027-02-16")]
+    _close_abyss_gaps(hole)
+    assert hole[1]["start"] == "2027-01-16 04:00:00"

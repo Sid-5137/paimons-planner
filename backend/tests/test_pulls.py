@@ -1,11 +1,10 @@
 """What to pull: the banner's 5★ and 4★s rated for your teams, against what's coming."""
 
-from dataclasses import replace
 from datetime import datetime
 
 import pytest
 from fake_hoyo import UID
-from test_linking import ROSTER, linked_client  # noqa: F401  (fixture)
+from test_linking import ROSTER, data_until, linked_client  # noqa: F401  (fixture)
 
 from app.api import banners, pulls, teams
 from app.pity.planner import CharacterStart, character_curve
@@ -65,6 +64,7 @@ def at_skirk(linked_client, monkeypatch):  # noqa: F811
     monkeypatch.setattr(hoyolab, "fetch_roster", fetch)
     c = linked_client
     c.app.state.news_store = FakeNews(REVEALS)
+    c.app.state.catalog = data_until(c.app.state.catalog, "7.2")
     return c
 
 
@@ -209,14 +209,6 @@ def test_on_launch_day_before_the_game_data_catches_up(at_skirk, monkeypatch):
         monkeypatch.setattr(module, "server_now", lambda region: datetime(2026, 11, 6))
     c = at_skirk
     _link(c)
-    catalog = c.app.state.catalog
-    c.app.state.catalog = replace(
-        catalog,
-        banners=[b for b in catalog.banners if not b.version.startswith("7.2")],
-        _profile_cache={},
-        _regions={},
-        _memo={},
-    )
     plan = c.post(f"/api/accounts/{UID}/pull-plan", json={}).json()
     assert plan["now"] == [] and plan["verdict"]["title"] == "No character banner is open"
     coming = {row["name"]: row for row in plan["coming"]}

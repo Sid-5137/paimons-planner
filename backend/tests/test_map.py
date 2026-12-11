@@ -170,6 +170,14 @@ def test_maps_and_spots(client, fake_map):
     assert client.get("/api/map/99").status_code == 404
 
 
+def test_an_unchanged_map_is_not_sent_again(client, fake_map):
+    first = client.get("/api/map/2")
+    tag = first.headers["etag"]
+    again = client.get("/api/map/2", headers={"if-none-match": tag})
+    assert again.status_code == 304 and not again.content
+    assert client.get("/api/map/2", headers={"if-none-match": 'W/"old"'}).json() == first.json()
+
+
 def test_spot_note_and_unsafe_images(client, fake_map):
     note = client.get("/api/map/2/spots/332").json()
     assert note == {

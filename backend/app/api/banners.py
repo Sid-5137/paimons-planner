@@ -183,11 +183,12 @@ async def balance(
         if link is not None:
             try:
                 cookies = box.open(link.cookies_encrypted)
+                # (Set first: if it's slow, the next sync reads it, not every visit.)
+                _LOG_REFRESHED[account.id] = _time.monotonic()
                 async with asyncio.timeout(linking.ON_DEMAND_SECONDS):
                     await linking.sync_currency_logs(
                         get_engine(), account.profile_id, account.uid, cookies
                     )
-                _LOG_REFRESHED[account.id] = _time.monotonic()
             except (ValueError, TimeoutError):  # unreadable login, or HoYoLAB is slow
                 pass
         session.expire_all()

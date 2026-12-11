@@ -9,6 +9,7 @@ groups in data/map.yaml are fetched (about 16,000 spots on Teyvat).
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import time
@@ -170,6 +171,7 @@ class MapStore:
         self._locks: dict[str, asyncio.Lock] = {}
         self._background: set[asyncio.Task] = set()
         self._notes: OrderedDict[tuple[int, int], tuple[float, dict[str, str]]] = OrderedDict()
+        self._encoded: dict[int, tuple[str, bytes, str]] = {}  # map → (its time, JSON, ETag)
         self._spot_ids: dict[int, tuple[str, set[int]]] = {}  # map → (snapshot time, ids)
 
     # --- cached files ---------------------------------------------------------------------
@@ -259,6 +261,16 @@ class MapStore:
             "stride": STRIDE,  # browsers may still hold an older copy (4 numbers a spot)
             **{k: v for k, v in data.items() if k not in ("fetched", "format")},
         }
+
+    async def encoded(self, map_id: int) -> tuple[bytes, str]:
+        """`snapshot` as JSON, and its ETag: the same 450 KB for everyone, worked out once."""
+        snapshot = await self.snapshot(map_id)
+        kept = self._encoded.get(map_id)
+        if kept is None or kept[0] != snapshot["updated"]:
+            body = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).encode()
+            tag = f'W/"{hashlib.sha256(body).hexdigest()[:20]}"'
+            kept = self._encoded[map_id] = (snapshot["updated"], body, tag)
+        return kept[1], kept[2]
 
     async def totals(self) -> dict[int, int]:
         """Spots per category across every published map (for "all found")."""
