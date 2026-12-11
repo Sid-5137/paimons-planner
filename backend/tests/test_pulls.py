@@ -221,3 +221,55 @@ def test_a_character_we_cannot_rate_yet_does_not_crash_the_verdict():
     x = {"name": "Danica", "delta": None, "owned": False, "chance": 0.8, "after": None}
     v = pulls._verdict([x], [], {"teams": []}, None)
     assert v["kind"] == "unknown" and "80%" in v["lines"][0]
+
+
+def test_launch_day_with_only_hoyoverses_notice(at_skirk, monkeypatch):
+    """A new version is out: HoYoverse's notice names its banners, and our data knows neither
+    the characters nor the weapons. Every page still works, with the banners on it."""
+    from app.api import views
+    from app.services.gamedata import use_catalog
+
+    day = datetime(2026, 11, 6, 12)
+    for module in (teams, pulls, banners, views):
+        monkeypatch.setattr(module, "server_now", lambda region: day)
+
+    def banner(kind, name, five):
+        return {
+            "gacha_type": kind,
+            "name": name,
+            "start": None,
+            "end": "2026-11-24 17:59:00",
+            "featured5": five,
+            "featured4": ["Bennett", "Newcomer"],
+        }
+
+    notice = {
+        "version": "7.2",
+        "phase": 1,
+        "banners": [
+            banner("301", "Song of Tests", ["Testa"]),
+            banner("302", "Epitome Invocation", ["Blade of Tests", "Bow of Tests"]),
+        ],
+    }
+    c = at_skirk
+    _link(c)
+    c.app.state.news_store.notices = lambda: [notice]
+    use_catalog(c.app, c.app.state.catalog)
+
+    base = f"/api/accounts/{UID}"
+    for path in ("overview", "schedule", "teams", "wishlist", "endgame", "farming", "artifacts"):
+        r = c.get(f"{base}/{path}")
+        assert r.status_code == 200, (path, r.text[:300])
+    tracks = {t["track"]: t for t in c.get(f"{base}/overview").json()["tracks"]}
+    assert tracks["character"]["banners"][0]["featured5"][0]["name"] == "Testa"
+    weapons = tracks["weapon"]["banners"][0]
+    assert weapons["id"] == "7.2-1-302" and weapons["days_left"] > 17
+    # A weapon our data doesn't know can still be charted.
+    r = c.put(f"{base}/targets", json={"banner_id": weapons["id"], "target": "Bow of Tests"})
+    assert r.status_code == 200, r.text
+
+    plan = c.post(f"{base}/pull-plan", json={"budget": {"primogems": 16000}}).json()
+    assert [r["name"] for r in plan["now"]] == ["Testa", "Bennett", "Newcomer"]
+    assert plan["now"][0]["chance"] > 0.4 and plan["now"][0]["delta"] is None
+    assert plan["verdict"]["kind"] == "unknown" and "Testa" in plan["verdict"]["title"]
+    assert "Testa" not in [r["name"] for r in plan["coming"]]  # not coming: it's here
