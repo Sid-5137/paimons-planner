@@ -299,6 +299,14 @@ class Catalog:
             data_refreshed=gen_dir != data_dir,
         )
 
+    def with_banners(self, extra: list[BannerSpec]) -> Catalog:
+        """This catalog plus banners its game data doesn't have yet (services/news.py)."""
+        if not extra:
+            return self
+        return replace(
+            self, banners=[*self.banners, *extra], _profile_cache={}, _regions={}, _memo={}
+        )
+
     @cached_property
     def icon_names(self) -> frozenset[str]:
         """Every icon the app shows: items, the Travelers, and each artifact set's 5 pieces.

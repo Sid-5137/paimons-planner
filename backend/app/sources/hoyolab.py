@@ -507,6 +507,13 @@ def check_cookie_set(cookies: dict[str, str]) -> None:
             "Those cookies aren't enough. You need at least ltoken_v2 and ltuid_v2 (characters) "
             "and cookie_token_v2, account_id_v2 and account_mid_v2 (wishes).",
         )
+    ids = {cookies[k] for k in ("ltuid_v2", "account_id_v2") if cookies.get(k)}
+    if len(ids) > 1:
+        raise SourceError(
+            "bad_cookies",
+            "Those cookies are from two different HoYoverse accounts. Copy them again, all from "
+            "the same login.",
+        )
 
 
 def can_fetch_wishes(cookies: dict[str, str]) -> bool:

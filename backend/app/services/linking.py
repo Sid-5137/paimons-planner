@@ -52,7 +52,8 @@ async def finish_link(
     with Session(engine) as s:
         signed_in_key = None
         if can_sign_in and repo.profile_is_empty(s, profile_id):
-            earlier = repo.profile_with_login(s, hid, other_than=profile_id)
+            uids = [a["uid"] for a in accounts]
+            earlier = repo.profile_with_login(s, hid, uids, other_than=profile_id)
             if earlier is not None:  # logged out before, or another device: welcome back
                 profile_id = earlier.id
                 signed_in_key = repo.add_profile_key(s, profile_id)

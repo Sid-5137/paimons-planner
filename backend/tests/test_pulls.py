@@ -1,5 +1,6 @@
 """What to pull: the banner's 5★ and 4★s rated for your teams, against what's coming."""
 
+from dataclasses import replace
 from datetime import datetime
 
 import pytest
@@ -19,20 +20,33 @@ class FakeNews:
     def __init__(self, reveals):
         self.list = reveals
 
-    async def reveals(self):
+    def reveals(self):
         return self.list
+
+    def notices(self):
+        return []
+
+
+def reveal(name, **known):
+    return {
+        "name": name,
+        "title": "The Example's Edge",
+        "element": "Hydro",
+        "rarity": None,
+        "banner": None,
+        "opens": None,
+        "phase": None,
+        "revealed_at": "2026-10-19T00:00:00Z",
+        "url": "https://www.hoyolab.com/article/3",
+        **known,
+    }
 
 
 REVEALS = [
-    {
-        "name": "Testa",
-        "title": "The Example's Edge",
-        "element": "Hydro",
-        "revealed_at": "2026-10-19T00:00:00Z",
-        "url": "https://www.hoyolab.com/article/3",
-    },
-    # Already in the game data: never "coming".
-    {"name": "Skirk", "title": "", "element": "Cryo", "revealed_at": "", "url": ""},
+    reveal("Testa"),
+    reveal("Soona", opens="2026-11-04", phase=1, rarity=5, banner="Song of Tests"),
+    reveal("Fourna", opens="2026-11-04", phase=1, rarity=4),  # a 4★: nobody saves for one
+    reveal("Skirk"),  # already in the game data: never "coming"
 ]
 
 
@@ -113,6 +127,11 @@ def test_pull_plan_weighs_the_banner_against_what_is_coming(at_skirk):
     assert testa["if_you_pull"][0]["name"] == "Skirk"
     assert testa["if_you_pull"][0]["later"] <= testa["if_you_save"]
     assert coming["Futura"]["source"] == "wishlist"
+    # HoYoverse has said when: no guessing, no phase to pick.
+    soona = coming["Soona"]
+    assert soona["when"].endswith("phase 1") and not soona["expected"] and soona["phases"] == []
+    assert soona["rarity"] == 5 and soona["banner"] == "Song of Tests"
+    assert "Fourna" not in coming
 
     verdict = plan["verdict"]
     assert verdict["kind"] in ("pull", "maybe", "save", "choose") and verdict["about"] == "Skirk"
@@ -181,3 +200,32 @@ def test_can_i_get_all_of_these(at_skirk):
 
     too_many = {**body, "goals": goals * 4}
     assert c.post(f"/api/accounts/{UID}/pull-plan/goals", json=too_many).status_code == 422
+
+
+def test_on_launch_day_before_the_game_data_catches_up(at_skirk, monkeypatch):
+    """The version is out but our data doesn't know: its characters stay in it (they used to
+    jump to the version after), and nothing crashes."""
+    for module in (teams, pulls, banners):
+        monkeypatch.setattr(module, "server_now", lambda region: datetime(2026, 11, 6))
+    c = at_skirk
+    _link(c)
+    catalog = c.app.state.catalog
+    c.app.state.catalog = replace(
+        catalog,
+        banners=[b for b in catalog.banners if not b.version.startswith("7.2")],
+        _profile_cache={},
+        _regions={},
+        _memo={},
+    )
+    plan = c.post(f"/api/accounts/{UID}/pull-plan", json={}).json()
+    assert plan["now"] == [] and plan["verdict"]["title"] == "No character banner is open"
+    coming = {row["name"]: row for row in plan["coming"]}
+    assert coming["Soona"]["when"] == "7.2 phase 1"
+    assert coming["Testa"]["when"] == "Expected in 7.2"
+
+
+def test_a_character_we_cannot_rate_yet_does_not_crash_the_verdict():
+    """A new character missing from the game data, or a friend with too few characters."""
+    x = {"name": "Danica", "delta": None, "owned": False, "chance": 0.8, "after": None}
+    v = pulls._verdict([x], [], {"teams": []}, None)
+    assert v["kind"] == "unknown" and "80%" in v["lines"][0]

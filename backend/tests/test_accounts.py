@@ -82,6 +82,51 @@ def test_logging_in_again_brings_the_planner_back(site):
     assert public.get("/api/accounts", headers=second).json() == []  # nothing moved there
 
 
+def test_someone_elses_account_number_opens_nothing(site, monkeypatch):
+    """HoYoLAB ids are public: typing a friend's id into your own cookies must not sign you in
+    to their planner. Only the UIDs HoYoverse returns for the login say who it is."""
+    _, public = site
+    victim = new_visitor(public)
+    public.put("/api/profile", json={"username": "Victim"}, headers=victim)
+    public.post("/api/link/cookies", json={"cookies": COOKIES}, headers=victim)
+
+    async def attackers(cookies):
+        return [{"uid": "800000001", "nickname": "Mallory", "level": 60}]
+
+    monkeypatch.setattr(hoyolab, "genshin_accounts", attackers)
+    attacker = new_visitor(public)
+    # Their own token with the victim's id everywhere.
+    stolen_id = COOKIES.replace("v2_A", "v2_mallory").replace("v2_B", "v2_mallory")
+    r = public.post("/api/link/cookies", json={"cookies": stolen_id}, headers=attacker)
+    assert "signed_in_key" not in r.json().get("link", {})
+    # Cookies from two different accounts are refused outright.
+    mixed = COOKIES.replace("ltuid_v2=4242", "ltuid_v2=9999")
+    r = public.post("/api/link/cookies", json={"cookies": mixed}, headers=new_visitor(public))
+    assert r.status_code == 400 and r.json()["code"] == "bad_cookies"
+    # The victim's planner is untouched.
+    uids = [a["uid"] for a in public.get("/api/accounts", headers=victim).json()]
+    assert uids == ["700000009"]
+
+
+def test_a_uid_someone_only_looked_up_is_not_their_login(site, fake, monkeypatch):
+    """A friend's planner that merely lists your UID (looked up, not logged in) isn't yours."""
+    _, public = site
+    from test_enka import SHOWCASE
+
+    friend = new_visitor(public)
+    public.post("/api/link/cookies", json={"cookies": COOKIES}, headers=friend)
+    fake.enka["700000010"] = (200, SHOWCASE)
+    public.post("/api/enka/700000010", headers=friend)
+
+    async def mine(cookies):
+        return [{"uid": "700000010", "nickname": "Me", "level": 50}]
+
+    monkeypatch.setattr(hoyolab, "genshin_accounts", mine)
+    me = new_visitor(public)
+    r = public.post("/api/link/cookies", json={"cookies": COOKIES}, headers=me)
+    assert "signed_in_key" not in r.json()["link"]
+
+
 def test_a_profile_with_its_own_data_is_not_taken_over(site, fake):
     _, public = site
     first = new_visitor(public)

@@ -23,14 +23,13 @@ from app.api.map import router as map_router
 from app.api.pulls import router as pulls_router
 from app.api.routes import router
 from app.api.teams import router as teams_router
-from app.gamedata.catalog import Catalog
 from app.hosting import HELPER_PATH
 from app.hosting import install as install_protection
 from app.secret_box import SecretBox, load_secret_box
 from app.security import install_log_redaction
 from app.services.admin_access import AdminSessions
 from app.services.cleanup import cleanup_loop
-from app.services.gamedata import gamedata_refresh_loop
+from app.services.gamedata import gamedata_refresh_loop, news_loop, reload_catalog
 from app.services.helper_codes import HelperCodes
 from app.services.login_guard import DbLoginGuard
 from app.services.map_data import MapStore, load_config
@@ -53,7 +52,6 @@ def create_app(
     async def lifespan(app: FastAPI):
         install_log_redaction()
         init_engine(cfg.db_path)
-        app.state.catalog = Catalog.load(cfg.data_dir, cfg.gamedata_dir)
         app.state.settings = cfg
         client = http or httpx.AsyncClient(headers={"User-Agent": USER_AGENT})
         app.state.http = client
@@ -62,6 +60,7 @@ def create_app(
             client, cfg.db_path.parent / "map", load_config(cfg.data_dir)
         )
         app.state.news_store = NewsStore(client, cfg.db_path.parent / "news.json")
+        reload_catalog(app, cfg)
         app.state.secret_box = secret_box if secret_box is not None else load_secret_box()
         # Email-code limits outlive restarts (a forgotten limit means asking HoYoverse again).
         app.state.login_flows = LoginFlows(
@@ -76,7 +75,7 @@ def create_app(
             tasks.append(asyncio.create_task(auto_sync_loop(app, cfg.auto_sync_hours)))
         if cfg.gamedata_refresh_hours > 0:  # off in tests: no background fetching
             tasks.append(asyncio.create_task(gamedata_refresh_loop(app, cfg)))
-            tasks.append(asyncio.create_task(app.state.news_store.warm()))
+            tasks.append(asyncio.create_task(news_loop(app)))
         try:
             yield
         finally:

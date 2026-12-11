@@ -119,11 +119,19 @@ def profile_is_empty(s: Session, profile_id: str) -> bool:
     )
 
 
-def profile_with_login(s: Session, hoyolab_id: str, other_than: str) -> Profile | None:
-    """A friend's profile (never the owner's) where this HoYoverse account is linked."""
+def profile_with_login(
+    s: Session, hoyolab_id: str, uids: Iterable[str], other_than: str
+) -> Profile | None:
+    """A friend's profile (never the owner's) where this HoYoverse account is linked.
+
+    `uids` are the ones HoYoverse itself returned for this login: one must belong to that
+    link. The id alone proves nothing, since it comes from the visitor's own cookies."""
     link = s.exec(
         select(HoyolabLink)
+        .join(Account, Account.link_id == HoyolabLink.id)
         .where(
+            Account.profile_id == HoyolabLink.profile_id,
+            Account.uid.in_(list(uids)),
             HoyolabLink.hoyolab_id == hoyolab_id,
             HoyolabLink.profile_id != other_than,
             HoyolabLink.profile_id != LOCAL_PROFILE_ID,

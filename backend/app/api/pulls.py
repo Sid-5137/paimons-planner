@@ -1,7 +1,7 @@
 """Route: what to pull. The banners open now against what's coming, for your teams and pulls.
 
-"Coming" is only ever official: banners in the game data, characters HoYoverse has revealed
-on HoYoLAB (services/news.py), and names the player typed into their wishlist. A revealed
+"Coming" is only ever official: announced banners, characters HoYoverse has revealed on
+HoYoLAB (services/news.py), and names the player typed into their wishlist. A revealed
 character's kit isn't out yet, so they get odds but no team rating.
 """
 
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 import math
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
@@ -54,8 +54,27 @@ def _pct(p: float) -> str:
     return f"{round(p * 100)}%"
 
 
+def _slot(reveal: dict[str, Any], projected: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The version phase a revealed character's banner is in: {version, phase, start, end},
+    phase None while HoYoverse hasn't said (then it's the version's first)."""
+    phases = [
+        {"version": v["version"], "phase": n, "start": _when(v[a]), "end": _when(v[b])}
+        for v in projected
+        for n, a, b in ((1, "phase1_start", "phase2_start"), (2, "phase2_start", "end"))
+    ]
+    if reveal["opens"]:
+        opens = date.fromisoformat(reveal["opens"])
+        near = [p for p in phases if abs(p["start"].date() - opens) <= timedelta(days=2)]
+        return near[0] if near else None
+    # Characters are usually revealed the version before theirs.
+    told = datetime.fromisoformat(reveal["revealed_at"]).replace(tzinfo=None)
+    later = next((p for p in phases if p["phase"] == 1 and p["start"] > told), None)
+    return {**later, "phase": None} if later else None
+
+
+# Not async: the team maths takes seconds the first time, and would hold up everyone else.
 @router.post("/accounts/{uid}/pull-plan")
-async def pull_plan(
+def pull_plan(
     body: PullPlanIn,
     account: AccountDep,
     session: SessionDep,
@@ -114,7 +133,6 @@ async def pull_plan(
 
     # --- Coming: announced banners, official reveals, the player's own wishlist ----------
     sched = schedule(account, catalog)
-    next_version = next((v for v in sched["projected"] if v["days_until_phase1"] > 0), None)
     coming: list[dict[str, Any]] = []
     seen: set[str] = {r["name"].casefold() for r in now_rows}
 
@@ -143,36 +161,41 @@ async def pull_plan(
                 }
             )
     released = {i.name.casefold() for i in catalog.items.values()}
-    news = await request.app.state.news_store.reveals()
-    for r in news:
-        if r["name"].casefold() in released or next_version is None:
+    for r in request.app.state.news_store.reveals():
+        # Released already, or a 4★ (nobody saves for one of a banner's three 4★s).
+        if r["name"].casefold() in released or r["rarity"] == 4:
             continue
+        slot = _slot(r, sched["projected"])
+        if slot is None or slot["end"] <= now:
+            continue
+        label = f"{slot['version']} phase {slot['phase']}"
+        # Until HoYoverse says which phase, it's phase 1 (the earlier deadline) unless the
+        # player picks phase 2.
+        version = next(v for v in sched["projected"] if v["version"] == slot["version"])
+        choices = [
+            {
+                "label": f"{slot['version']} phase {n}",
+                "start": version[f"phase{n}_start"],
+                "end": version["phase2_start" if n == 1 else "end"],
+            }
+            for n in (1, 2)
+        ]
         add_coming(
             {
                 "name": r["name"],
-                "title": r["title"],
+                "title": r["title"] or "",
                 "element": r["element"],
                 "icon": None,
                 "source": "revealed",
                 "url": r["url"],
                 "revealed_at": r["revealed_at"],
-                # Which phase isn't announced: phase 1 (the earlier deadline) unless the
-                # player picks phase 2. Either way, pulls count until that phase ends.
-                "deadline": next_version["phase2_start"],
-                "when": f"Expected in {next_version['version']}",
-                "expected": True,
-                "phases": [
-                    {
-                        "label": f"{next_version['version']} phase 1",
-                        "start": next_version["phase1_start"],
-                        "end": next_version["phase2_start"],
-                    },
-                    {
-                        "label": f"{next_version['version']} phase 2",
-                        "start": next_version["phase2_start"],
-                        "end": next_version["end"],
-                    },
-                ],
+                "banner": r["banner"],
+                "rarity": r["rarity"],
+                "deadline": slot["end"].isoformat(sep=" "),
+                "when": label if slot["phase"] else f"Expected in {slot['version']}",
+                "opens": slot["start"].isoformat(sep=" ") if slot["phase"] else None,
+                "expected": slot["phase"] is None,
+                "phases": [] if slot["phase"] else choices,
             }
         )
     for w in repo.wishlist(session, account.id):
@@ -202,7 +225,7 @@ async def pull_plan(
             plan = pull_then_save(x["pulls_by_end"], later, start)
             row["if_you_pull"].append({"name": x["name"], "later": plan.later, "both": plan.both})
         item = catalog.items.get(row["name"])
-        row["rarity"] = item.rarity if item else None
+        row["rarity"] = item.rarity if item else row.get("rarity")
 
     # --- Who would lift your teams most, and when you can get them ----------------------
     on_banner_from = {
@@ -244,9 +267,15 @@ async def pull_plan(
         "notes": [
             "Odds use your pity, guarantee and Capturing Radiance, and the pulls you'll have by "
             "each date. Each coming character's odds assume you save for them alone.",
-            "Revealed characters' banners aren't announced yet: they're counted in the next "
-            "version (HoYoverse usually reveals characters the version before), with pulls until "
-            "its phase 1 ends. Their rarity isn't announced either: odds are a featured 5★'s.",
+            *(
+                [
+                    "“Expected” characters' banners aren't announced yet: they're counted in "
+                    "the next version (HoYoverse usually reveals characters the version "
+                    "before), with pulls until its phase 1 ends, as a featured 5★."
+                ]
+                if any(row["expected"] for row in coming)
+                else []
+            ),
         ],
     }
 
@@ -339,10 +368,15 @@ def _verdict(
         return {
             "kind": "save",
             "title": "No character banner is open",
-            "lines": ["Save your pulls for the next one."],
+            "lines": ["Save your pulls for the next one."]
+            + [
+                f"{y['name']} ({y['when'].split(' · ')[0]}): {_pct(y['if_you_save'])} if you save."
+                for y in coming[:3]
+            ],
         }
     rated = [x for x in fives if x["delta"] is not None and not x["owned"]]
-    x = max(rated, key=lambda r: r["delta"]) if rated else fives[0]
+    new = [x for x in fives if not x["owned"]]
+    x = max(rated, key=lambda r: r["delta"]) if rated else (new or fives)[0]
     lines: list[str] = []
     if teams is None:
         kind, title = "unknown", f"{x['name']}: link your account to rate them"
@@ -350,6 +384,9 @@ def _verdict(
     elif x["owned"]:
         kind, title = "save", f"You have {x['name']} already"
         lines.append("Another copy is a constellation. Pull only if you want one.")
+    elif x["delta"] is None:  # no kit in our data yet, or too few characters for a team
+        kind, title = "unknown", f"{x['name']} can't be rated for your teams yet"
+        lines.append(f"With every pull you have by then: {_pct(x['chance'])} to get them.")
     else:
         d = x["delta"]
         after = x["after"]
