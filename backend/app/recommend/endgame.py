@@ -210,6 +210,35 @@ def abyss_plan(
     return AbyssPlan(plan(best[1], first), plan(best[2], second))
 
 
+def second_team_options(
+    members: list[Member],
+    enablers: dict[str, list[str]],
+    taken: set[str] | frozenset[str],
+    focus: Focus,
+    k: int = 3,
+    pool_limit: int = 16,
+) -> list[HalfPlan]:
+    """The best `k` teams for one Abyss half from built characters not in `taken` (the
+    other half's team: a character fights in only one), best first by team score plus the
+    half's fit bonus. Each shares at most 2 members with every team above it, so the
+    options differ; none when fewer than 4 characters are left."""
+    pool = candidate_pool([m for m in members if m.name not in taken], pool_limit)
+    if len(pool) < 4:
+        return []
+    combos = list(combinations(pool, 4))
+    values = [
+        s + _fit_bonus(team, focus) for s, team in zip(team_scores(pool), combos, strict=True)
+    ]
+    picked: list[tuple[Member, ...]] = []
+    for j in sorted(range(len(combos)), key=lambda j: -values[j]):
+        names = {m.name for m in combos[j]}
+        if all(len(names & {m.name for m in p}) <= 2 for p in picked):
+            picked.append(combos[j])
+            if len(picked) == k:
+                break
+    return [HalfPlan(score_team(team, enablers), fit(team, focus)) for team in picked]
+
+
 # --- Imaginarium Theater ------------------------------------------------------------------
 
 

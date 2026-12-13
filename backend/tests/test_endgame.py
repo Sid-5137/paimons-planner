@@ -4,6 +4,7 @@ from app.recommend.endgame import (
     disjoint_teams,
     fit,
     parse_focus,
+    second_team_options,
     theater_plan,
 )
 from app.recommend.teams import Member
@@ -78,6 +79,34 @@ def test_abyss_plan_explains_a_small_roster():
     plan = abyss_plan(ROSTER[:5], {}, Focus(), Focus())
     assert plan.first is not None and plan.second is None
     assert "needs 8" in plan.note
+
+
+def test_team_two_options_never_use_team_one_or_unbuilt_characters():
+    roster = [*ROSTER, m("Amber", "Pyro", power=0)]
+    taken = {"Diluc", "Xiangling", "Bennett", "Sucrose"}
+    options = second_team_options(roster, {}, taken, Focus())
+    assert len(options) == 3
+    for o in options:
+        assert not set(o.team.members) & (taken | {"Amber"})
+    values = [o.value for o in options]
+    assert values == sorted(values, reverse=True)
+    for i, a in enumerate(options):
+        for b in options[:i]:
+            assert len(set(a.team.members) & set(b.team.members)) <= 2
+
+
+def test_team_two_options_follow_the_half():
+    second = parse_focus(["Characters' Electro-Charged DMG increased by 200%."])
+    taken = {"Diluc", "Xiangling", "Bennett", "Noelle"}
+    best = second_team_options(ROSTER, {}, taken, second)[0]
+    elements = {x.name: x.element for x in ROSTER}
+    assert {"Electro", "Hydro"} <= {elements[n] for n in best.team.members}
+    assert best.fit.bonus > 0
+
+
+def test_team_two_options_need_four_built_characters():
+    taken = {"Diluc", "Xiangling", "Bennett", "Kaeya"}
+    assert second_team_options(ROSTER[:7], {}, taken, Focus()) == []
 
 
 def test_theater_counts_trials_owned_guests_and_levels():
