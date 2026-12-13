@@ -4,7 +4,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { tileUrl, type Spot } from './map';
-import { keyOut, seaShapes } from './mapSea';
+import { fillsFor, paintTile, seaShapes } from './mapSea';
 import type { MapInfo } from './types';
 
 export interface DrawnSpot extends Spot {
@@ -72,10 +72,12 @@ export function createMap(
 
 	// Tiles are canvases with HoYoverse's flat fill around the land made see-through
 	// (lib/mapSea.ts), so our own sea shows there instead of a dark rectangle. A tile the
-	// browser may not read is drawn as it is; a pending download is dropped if Leaflet
-	// discards its tile. A drawn tile is marked `complete` like a loaded <img>: on every zoom,
-	// Leaflet removes the other level's tiles that aren't, which left bare sea for a moment
-	// (a flicker) until the new level loaded.
+	// browser may not read is drawn as it is, and with no canvas to spare (phones cap canvas
+	// memory) it is a plain <img>. A drawn tile is marked `complete` like a loaded <img>: on
+	// every zoom, Leaflet removes the other level's tiles that aren't, which left bare sea for
+	// a moment (a flicker) until the new level loaded. A discarded tile drops its download
+	// and frees its pixels at once (Safari counts detached canvases toward its cap).
+	const fills = fillsFor(info.id);
 	const pending = new WeakMap<HTMLElement, HTMLImageElement>();
 	const Tiles = L.TileLayer.extend({
 		getTileUrl(c: L.Coords) {
@@ -84,18 +86,19 @@ export function createMap(
 		createTile(this: L.TileLayer, c: L.Coords, done: L.DoneCallback) {
 			const canvas: HTMLCanvasElement & { complete?: boolean } = document.createElement('canvas');
 			canvas.width = canvas.height = 256;
-			const g = canvas.getContext('2d', { willReadFrequently: true })!;
+			const g = canvas.getContext('2d', { willReadFrequently: true });
+			if (!g) return L.TileLayer.prototype.createTile.call(this, c, done);
 			const url = this.getTileUrl(c);
 			const load = (cors: boolean) => {
 				const img = new Image();
 				if (cors) img.crossOrigin = 'anonymous';
 				img.onload = () => {
 					pending.delete(canvas);
-					g.drawImage(img, 0, 0, 256, 256);
-					if (cors) {
-						const pixels = g.getImageData(0, 0, 256, 256);
-						keyOut(pixels.data);
-						g.putImageData(pixels, 0, 0);
+					try {
+						paintTile(g, img, 256, cors, fills);
+					} catch (e) {
+						done(e instanceof Error ? e : new Error(String(e)), canvas);
+						return;
 					}
 					canvas.complete = true;
 					done(undefined, canvas);
@@ -114,6 +117,7 @@ export function createMap(
 	}) as unknown as typeof L.TileLayer;
 	const drop = (e: L.LeafletEvent) => {
 		const tile = (e as L.TileEvent).tile;
+		if (tile instanceof HTMLCanvasElement) tile.width = tile.height = 0;
 		const img = pending.get(tile);
 		if (!img) return;
 		pending.delete(tile);

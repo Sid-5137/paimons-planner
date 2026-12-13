@@ -2,15 +2,26 @@
 // dark colour; `keyOut` makes that colour see-through, and `seaShapes` lays out what we draw
 // behind the land instead (stars and a gold star chart, in the app's look). Pure: no Leaflet.
 
-/** The flat fill around the land on each HoYoLAB map (RGB, measured 2026-12-13 from the CDN
-tiles): Teyvat, Enkanomiya, The Chasm: Underground Mines, Ancient Sacred Mountain. A new map
-that shows a dark rectangle needs its fill added here. */
-export const FILLS: readonly (readonly [number, number, number])[] = [
-	[16, 23, 31],
-	[18, 24, 31],
-	[18, 24, 28],
-	[18, 24, 32]
-];
+type RGB = readonly [number, number, number];
+
+/** The flat fill around the land on each HoYoLAB map, by map id (RGB, measured 2026-12-13
+from the CDN tiles). A new map that shows a dark rectangle needs its fill added here. */
+export const FILL_BY_MAP: Readonly<Record<number, RGB>> = {
+	2: [16, 23, 31], // Teyvat
+	7: [18, 24, 31], // Enkanomiya
+	9: [18, 24, 28], // The Chasm: Underground Mines
+	36: [18, 24, 32] // Ancient Sacred Mountain
+};
+
+/** Every known fill: what a map we don't know yet is keyed with. */
+export const FILLS: readonly RGB[] = Object.values(FILL_BY_MAP);
+
+/** The fills to key out on one map: only its own, so dark land close to another map's fill
+stays; every known fill for a map not in `FILL_BY_MAP`. */
+export function fillsFor(mapId: number): readonly RGB[] {
+	const own = FILL_BY_MAP[mapId];
+	return own ? [own] : FILLS;
+}
 
 /** Make pixels close to a fill colour transparent, in place (RGBA data from a canvas).
 Within `near` of a fill (largest channel difference) a pixel vanishes; between `near` and
@@ -36,6 +47,35 @@ export function keyOut(data: Uint8ClampedArray, fills = FILLS, near = 2, fade = 
 		}
 		if (d >= fade) continue;
 		data[i + 3] = d <= near ? 0 : Math.round((a * (d - near)) / (fade - near));
+	}
+}
+
+/** What `paintTile` needs from a canvas's 2D context. */
+export type TileContext = Pick<
+	CanvasRenderingContext2D,
+	'drawImage' | 'getImageData' | 'putImageData'
+>;
+
+/** Draws a tile image onto its canvas and, when `key` is set, makes the map's fill
+see-through. Returns whether it keyed. A browser that won't hand the pixels back (a
+cross-origin rule, low memory) leaves the tile drawn as it is: a tile is never blank
+because of the sea. */
+export function paintTile(
+	g: TileContext,
+	img: CanvasImageSource,
+	size: number,
+	key: boolean,
+	fills: readonly RGB[]
+): boolean {
+	g.drawImage(img, 0, 0, size, size);
+	if (!key) return false;
+	try {
+		const pixels = g.getImageData(0, 0, size, size);
+		keyOut(pixels.data, fills);
+		g.putImageData(pixels, 0, 0);
+		return true;
+	} catch {
+		return false;
 	}
 }
 

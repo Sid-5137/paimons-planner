@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FILLS, keyOut, seaShapes } from './mapSea';
+import { FILLS, fillsFor, keyOut, paintTile, seaShapes } from './mapSea';
 
 const px = (...rgba: number[]) => new Uint8ClampedArray(rgba);
 
@@ -25,6 +25,57 @@ describe('keyOut', () => {
 		const d = px(16, 23, 31, 255, 0, 0, 0, 0, 200, 150, 90, 255);
 		keyOut(d);
 		expect([...d]).toEqual([16, 23, 31, 0, 0, 0, 0, 0, 200, 150, 90, 255]);
+	});
+});
+
+describe('fillsFor', () => {
+	it("gives each map only its own fill, and every fill for a map we don't know", () => {
+		expect(fillsFor(2)).toEqual([[16, 23, 31]]); // Teyvat
+		expect(fillsFor(7)).toEqual([[18, 24, 31]]); // Enkanomiya
+		expect(fillsFor(9)).toEqual([[18, 24, 28]]); // The Chasm: Underground Mines
+		expect(fillsFor(36)).toEqual([[18, 24, 32]]); // Ancient Sacred Mountain
+		expect(fillsFor(999)).toEqual(FILLS);
+	});
+	it("keeps Teyvat's dark slate that only the Chasm's fill is close to", () => {
+		const d = px(20, 25, 26, 255); // 2 from the Chasm's fill, 5 from Teyvat's
+		keyOut(d, fillsFor(2));
+		expect(d[3]).toBe(96);
+	});
+});
+
+describe('paintTile', () => {
+	const fill = () => ({ data: px(16, 23, 31, 255) }) as unknown as ImageData;
+	function context(read: () => ImageData) {
+		const calls: string[] = [];
+		const put: ImageData[] = [];
+		return {
+			calls,
+			put,
+			g: {
+				drawImage: () => void calls.push('draw'),
+				getImageData: () => (calls.push('read'), read()),
+				putImageData: (d: ImageData) => void (calls.push('put'), put.push(d))
+			}
+		};
+	}
+	const img = {} as CanvasImageSource;
+	it('draws the tile and keys out the fill', () => {
+		const c = context(fill);
+		expect(paintTile(c.g, img, 256, true, FILLS)).toBe(true);
+		expect(c.calls).toEqual(['draw', 'read', 'put']);
+		expect(c.put[0].data[3]).toBe(0);
+	});
+	it('only draws when keying is off', () => {
+		const c = context(fill);
+		expect(paintTile(c.g, img, 256, false, FILLS)).toBe(false);
+		expect(c.calls).toEqual(['draw']);
+	});
+	it("keeps the plain drawing when the browser won't hand the pixels back", () => {
+		const c = context(() => {
+			throw new DOMException('The canvas has been tainted', 'SecurityError');
+		});
+		expect(paintTile(c.g, img, 256, true, FILLS)).toBe(false);
+		expect(c.calls).toEqual(['draw', 'read']);
 	});
 });
 
