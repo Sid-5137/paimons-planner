@@ -393,6 +393,30 @@ export interface CurrentTeam {
 	names: string[] | null;
 	team?: TeamView & { grade: string };
 	swaps?: TeamSwap[];
+	/** Team 2's names (the Abyss's second half): never in Team 1 too. */
+	second?: string[] | null;
+}
+
+/** A suggested team for one Abyss half, with why it fits that half's disorder. */
+export interface TeamOption {
+	team: TeamView & { grade: string };
+	fit: string[];
+	fit_bonus: number;
+}
+
+/** Team 2 for Spiral Abyss: never shares a character with Team 1 (`first`). */
+export interface SecondTeam extends CurrentTeam {
+	first: string[] | null;
+	/** Built characters on the account (Spiral needs 8 different ones). */
+	built: number;
+	/** This period's floor 12 second-half disorder, or null with no period in the data. */
+	half: { text: string[] } | null;
+	/** The best Team 2s from the built characters Team 1 leaves; empty without Team 1. */
+	options: TeamOption[];
+	fit?: string[];
+	fit_bonus?: number;
+	/** A Team 2 from your characters that beats the saved one, if any. */
+	better?: (TeamOption & { delta: number }) | null;
 }
 
 export interface Addition extends TeamMemberRef {

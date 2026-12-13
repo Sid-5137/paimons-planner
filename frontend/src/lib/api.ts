@@ -16,6 +16,7 @@ import type {
 	LiveStatus,
 	PlayedTeams,
 	CurrentTeam,
+	SecondTeam,
 	TeamsWith,
 	FocusedReaction,
 	RatedTeam,
@@ -279,6 +280,9 @@ export const api = {
 	currentTeam: (uid: string) => request<CurrentTeam>(`/api/accounts/${uid}/teams/current`),
 	setCurrentTeam: (uid: string, names: string[]) =>
 		request<CurrentTeam>(`/api/accounts/${uid}/teams/current`, json('PUT', { names })),
+	secondTeam: (uid: string) => request<SecondTeam>(`/api/accounts/${uid}/teams/second`),
+	setSecondTeam: (uid: string, names: string[]) =>
+		request<SecondTeam>(`/api/accounts/${uid}/teams/second`, json('PUT', { names })),
 	rateTeam: (uid: string, names: string[]) =>
 		request<RatedTeam>(
 			`/api/accounts/${uid}/teams/rate?${names.map((n) => `names=${encodeURIComponent(n)}`).join('&')}`

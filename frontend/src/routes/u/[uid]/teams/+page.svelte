@@ -4,6 +4,7 @@
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
 	import CurrentTeam from '$lib/components/CurrentTeam.svelte';
 	import PlayedTeams from '$lib/components/PlayedTeams.svelte';
+	import SecondTeam from '$lib/components/SecondTeam.svelte';
 	import ReactionFocus from '$lib/components/ReactionFocus.svelte';
 	import RateTeam from '$lib/components/RateTeam.svelte';
 	import TeamBuilder from '$lib/components/TeamBuilder.svelte';
@@ -15,6 +16,9 @@
 	let missing = $state(false);
 	let error = $state<string | null>(null);
 	let openAdd = $state<string | null>(null);
+	// Each Abyss team refreshes when the other is saved: they never share a character.
+	let saved1 = $state(0);
+	let saved2 = $state(0);
 
 	let catalog = $state<CatalogCharacter[]>([]);
 	let pick1 = $state('');
@@ -111,7 +115,8 @@
 		{#each [0, 1, 2, 3] as i (i)}<div class="skeleton h-56"></div>{/each}
 	</div>
 {:else if tab === 'mine'}
-	<CurrentTeam {uid} roster={data.roster} />
+	<CurrentTeam {uid} roster={data.roster} refresh={saved2} onsaved={() => saved1++} />
+	<SecondTeam {uid} roster={data.roster} refresh={saved1} onsaved={() => saved2++} />
 	<PlayedTeams {uid} />
 {:else if tab === 'best'}
 	<section class="mt-6">
