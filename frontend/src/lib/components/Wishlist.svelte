@@ -193,7 +193,7 @@
 
 	{#if adding}
 		<div
-			class="mt-4 grid gap-3 rounded-xl bg-white/[0.03] p-4 sm:grid-cols-[auto_1fr_auto] sm:items-end"
+			class="mt-4 grid gap-3 rounded-xl bg-night-950/30 p-4 sm:grid-cols-[auto_1fr_auto] sm:items-end"
 		>
 			<div class="sm:col-span-3">
 				<CharacterPicker characters={catalog} {featured} bind:name bind:future />
@@ -225,7 +225,7 @@
 		<ul class="mt-4 space-y-3">
 			{#each items as item (item.id)}
 				{@const r = odds[item.id]}
-				<li class="rounded-xl bg-white/[0.03] px-4 py-3">
+				<li class="rounded-xl bg-night-950/30 px-4 py-3">
 					<div class="flex items-center gap-3">
 						<ItemIcon name={item.name} icon={item.icon} rarity={item.rarity ?? 5} size={44} />
 						<div class="min-w-0 flex-1">

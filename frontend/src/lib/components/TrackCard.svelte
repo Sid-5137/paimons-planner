@@ -57,10 +57,10 @@
 	};
 </script>
 
-<article class="panel flex flex-col overflow-hidden">
+<article class="panel flex min-w-0 flex-col">
 	<!-- Header: banner name, featured 5★, time left -->
 	<header
-		class="flex items-start justify-between gap-3 border-b border-white/[0.06] bg-linear-to-r from-night-800/80 to-transparent px-5 py-4"
+		class="flex items-start justify-between gap-3 rounded-t-[var(--radius-card)] border-b border-trim/20 bg-linear-to-r from-night-600/30 to-transparent px-5 py-4"
 	>
 		<div class="min-w-0">
 			<h2 class="text-xl">{t.label}</h2>
@@ -80,12 +80,14 @@
 			<div class="flex shrink-0 flex-col items-end gap-2">
 				<div class="flex -space-x-2">
 					{#each t.banners.flatMap((b) => b.featured5).slice(0, 4) as item (item.name)}
-						<div class="rounded-full ring-2 ring-night-850">
+						<div class="rounded-full ring-[1.5px] ring-trim">
 							<ItemIcon name={item.name} icon={item.icon} rarity={5} size={38} round />
 						</div>
 					{/each}
 				</div>
-				<span class="chip bg-night-700/80 text-night-200">{timeLeft(t.banners[0].days_left)}</span>
+				<span class="chip border border-trim/35 bg-night-950/50 text-night-200"
+					>{timeLeft(t.banners[0].days_left)}</span
+				>
 			</div>
 		{/if}
 	</header>
@@ -99,9 +101,9 @@
 				</span>
 				<span class="text-night-300 tabular-nums">{Math.min(t.total_pulls, 20)} of 20 used</span>
 			</div>
-			<div class="h-2 overflow-hidden rounded-full bg-night-700">
+			<div class="h-2.5 overflow-hidden rounded-full border border-trim/40 bg-[#0f1326]">
 				<div
-					class="h-full rounded-full bg-linear-to-r from-gold-300 to-gold-500"
+					class="h-full rounded-full bg-linear-to-r from-gold-600 to-gold-300 shadow-[0_0_10px_rgb(246_212_136/0.45)]"
 					style="width:{Math.min(100, (t.total_pulls / 20) * 100)}%"
 				></div>
 			</div>
@@ -117,13 +119,13 @@
 
 				{#if t.guarantee !== null}
 					<div class="flex flex-wrap items-center gap-2">
-						<span class="text-xs tracking-wider text-night-400 uppercase">Next 5★</span>
+						<span class="eyebrow">Next 5★</span>
 						{#if t.guarantee === 'yes'}
 							<span class="chip bg-guaranteed/15 text-guaranteed ring-1 ring-guaranteed/40">
 								Guaranteed featured
 							</span>
 						{:else if t.guarantee === 'no'}
-							<span class="chip bg-night-700 text-night-200 ring-1 ring-night-600">
+							<span class="chip bg-night-950/50 text-night-200 ring-1 ring-trim/35">
 								{fiftyLabel(t.track)} chance
 							</span>
 						{:else}
@@ -136,7 +138,7 @@
 
 				{#if t.radiance}
 					<div class="flex flex-wrap items-center gap-3">
-						<span class="text-xs tracking-wider text-night-400 uppercase">Capturing Radiance</span>
+						<span class="eyebrow">Capturing Radiance</span>
 						<Pips
 							value={t.radiance.value}
 							max={t.radiance.max}
@@ -158,7 +160,7 @@
 				{#if usesTarget}
 					<div class="flex flex-col gap-2">
 						<div class="flex flex-wrap items-center gap-3">
-							<span class="text-xs tracking-wider text-night-400 uppercase">
+							<span class="eyebrow">
 								{t.track === 'weapon' ? 'Epitomized Path' : 'Chronicled Path'}
 							</span>
 							<Pips value={t.fate_points} max={t.fate_points_max ?? 1} label="Fate points" />
@@ -189,7 +191,7 @@
 				<!-- 4★ pity: ten segments -->
 				<div>
 					<div class="mb-1.5 flex items-baseline justify-between text-xs">
-						<span class="tracking-wider text-night-400 uppercase">4★ pity</span>
+						<span class="eyebrow">4★ pity</span>
 						<span class="text-night-300 tabular-nums">
 							{t.pity4_exact ? '' : '≥'}{t.pity4}/{t.hard_pity4} · 4★ within {pity4Left}
 						</span>
@@ -198,8 +200,8 @@
 						{#each Array.from({ length: t.hard_pity4 }, (_, i) => i) as i (i)}
 							<span
 								class="h-2 rounded-full {i < t.pity4
-									? 'bg-linear-to-r from-r4 to-r4-deep'
-									: 'bg-night-700'}"
+									? 'bg-linear-to-r from-r4-deep to-r4 shadow-[0_0_6px_rgb(154_120_196/0.5)]'
+									: 'bg-[#0f1326] ring-1 ring-trim/20'}"
 							></span>
 						{/each}
 					</div>
@@ -209,9 +211,9 @@
 	{/if}
 
 	<!-- Recent 5★ -->
-	<div class="border-t border-white/[0.06] px-5 py-4">
+	<div class="border-t border-trim/15 px-5 py-4">
 		<div class="mb-3 flex items-center justify-between">
-			<span class="text-xs tracking-wider text-night-400 uppercase">Recent 5★</span>
+			<span class="eyebrow">Recent 5★</span>
 			<a href="/u/{uid}/history?track={t.track}" class="text-xs text-gold-400 hover:text-gold-200">
 				{t.total_pulls}
 				{t.total_pulls === 1 ? 'pull' : 'pulls'} · history →
@@ -238,7 +240,9 @@
 	</div>
 
 	{#if hasUnknowns || t.anomalies.length || editing}
-		<footer class="border-t border-white/[0.06] bg-night-900/40 px-5 py-3 text-xs">
+		<footer
+			class="rounded-b-[var(--radius-card)] border-t border-trim/15 bg-night-950/35 px-5 py-3 text-xs"
+		>
 			{#if t.anomalies.length}
 				<button
 					class="mb-2 text-lost hover:underline"

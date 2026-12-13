@@ -23,7 +23,7 @@
 				? 'border-gold-300 bg-gold-400 shadow-[0_0_8px_rgb(217_187_126/0.6)]'
 				: maybe
 					? 'border-dashed border-gold-400/60 bg-gold-400/15'
-					: 'border-white/10 bg-night-800'}"
+					: 'border-trim/15 bg-night-800'}"
 		></span>
 	{/each}
 </div>

@@ -46,7 +46,7 @@
 			<p class="font-display text-2xl font-bold text-gold-400 tabular-nums">
 				{t.score}
 				{#if t.grade}<span
-						class="ml-1 rounded-full border border-white/25 px-2 py-0.5 align-middle font-sans text-[11px] font-semibold text-night-100"
+						class="ml-1 rounded-full border border-trim/40 px-2 py-0.5 align-middle font-sans text-[11px] font-semibold text-night-100"
 						>Grade {t.grade}</span
 					>{/if}
 			</p>
@@ -86,8 +86,8 @@
 				type="button"
 				class="flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-sm font-semibold transition {choice ===
 				r.key
-					? 'border-white/60 bg-white/90 text-night-950'
-					: 'border-white/[0.14] bg-white/[0.06] text-night-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-white/[0.1]'}"
+					? 'border-paper bg-paper text-paper-ink'
+					: 'border-trim/25 bg-night-950/45 text-night-100 shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] hover:bg-white/[0.1]'}"
 				aria-pressed={choice === r.key}
 				onclick={() => (picked = r.key)}
 			>

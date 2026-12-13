@@ -141,7 +141,7 @@
 		{#if moving.length}
 			<div class="mt-3 grid gap-4 lg:grid-cols-2">
 				{#each moving as c (c.name)}
-					<article class="panel p-4">
+					<article class="panel tile p-4">
 						<div class="flex items-center gap-3">
 							<ItemIcon name={c.name} icon={c.icon} rarity={5} size={40} />
 							<p class="flex-1 font-display text-lg text-gold-200">{c.name}</p>
@@ -151,7 +151,7 @@
 						</div>
 						<ul class="mt-3 space-y-3">
 							{#each c.changes as ch (ch.slot_name)}
-								<li class="rounded-xl bg-white/[0.03] p-3">
+								<li class="rounded-xl bg-night-950/30 p-3">
 									<p class="mb-2 text-xs text-night-400">
 										{ch.slot_name}: {ch.from ? `take ${ch.from}'s` : 'from your bag'}{ch.replaces &&
 										ch.from
@@ -178,7 +178,7 @@
 		</p>
 		<div class="mt-3 space-y-3">
 			{#each data.characters as c (c.name)}
-				<article class="panel p-4">
+				<article class="panel tile p-4">
 					<div class="flex flex-wrap items-center gap-3">
 						<ItemIcon name={c.name} icon={c.icon} rarity={5} size={40} />
 						<div class="min-w-0 flex-1">
@@ -203,7 +203,7 @@
 								<ArtifactPiece piece={p} />
 							{:else}
 								<div
-									class="flex h-10 items-center rounded-lg border border-dashed border-white/10 px-2 text-[11px] text-night-400"
+									class="flex h-10 items-center rounded-lg border border-dashed border-trim/15 px-2 text-[11px] text-night-400"
 								>
 									{['Flower', 'Plume', 'Sands', 'Goblet', 'Circlet'][i]}: empty
 								</div>
@@ -229,7 +229,7 @@
 			{#if keepers.length}
 				<div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 					{#each keepers as s (s.id)}
-						<div class="panel p-3">
+						<div class="panel tile p-3">
 							<ArtifactPiece piece={s} detailed />
 							<p class="mt-2 text-xs {s.verdict === 'keep' ? 'text-guaranteed' : 'text-gold-200'}">
 								{s.verdict === 'keep' ? 'Keep' : 'Level'} · {s.why}
@@ -247,7 +247,7 @@
 					</summary>
 					<div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
 						{#each fodder as s (s.id)}
-							<div class="rounded-xl bg-white/[0.03] p-2">
+							<div class="rounded-xl bg-night-950/30 p-2">
 								<ArtifactPiece piece={s} />
 								<p class="mt-1 text-[11px] text-night-400">{s.why}</p>
 							</div>

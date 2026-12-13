@@ -27,7 +27,7 @@
 	tone: 'gold' | 'warn' | 'good' | 'plain' = 'plain',
 	bar: number | null = null
 )}
-	<div class="panel flex flex-col gap-2 p-3.5 sm:p-4">
+	<div class="panel tile flex flex-col gap-2 p-3.5 sm:p-4">
 		<div class="flex items-center gap-2 text-xs font-medium text-night-400">
 			<span
 				class="grid h-7 w-7 place-items-center rounded-lg {tone === 'warn'
@@ -46,7 +46,7 @@
 			{value}{#if of}<span class="ml-0.5 text-sm font-medium text-night-400">/{of}</span>{/if}
 		</p>
 		{#if bar !== null}
-			<div class="h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+			<div class="h-1.5 overflow-hidden rounded-full bg-night-950/45">
 				<div
 					class="h-full rounded-full {tone === 'warn'
 						? 'bg-lost'

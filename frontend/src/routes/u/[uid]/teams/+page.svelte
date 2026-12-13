@@ -247,7 +247,7 @@
 			<div class="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
 				{#each data.best_additions as a (a.name)}
 					<button
-						class="panel flex items-center gap-3 p-3 text-left transition hover:border-white/25"
+						class="panel tile flex items-center gap-3 p-3 text-left transition hover:border-trim"
 						aria-expanded={openAdd === a.name}
 						onclick={() => (openAdd = openAdd === a.name ? null : a.name)}
 					>

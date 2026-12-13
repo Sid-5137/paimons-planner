@@ -97,7 +97,7 @@
 	</div>
 {:else}
 	<div
-		class="mt-6 grid grid-cols-3 gap-1 rounded-2xl bg-night-950/60 p-1 ring-1 ring-white/[0.07]"
+		class="mt-6 grid grid-cols-3 gap-1 rounded-2xl border border-trim/40 bg-night-950/60 p-1"
 		role="tablist"
 		aria-label="Endgame mode"
 	>
@@ -106,12 +106,15 @@
 				role="tab"
 				aria-selected={mode === m.key}
 				class="rounded-xl px-2 py-2 text-center transition {mode === m.key
-					? 'bg-night-700 text-gold-200 shadow'
+					? 'bg-paper text-paper-ink shadow'
 					: 'text-night-300 hover:text-night-100'}"
 				onclick={() => choose(m.key)}
 			>
-				<span class="block text-sm leading-tight font-semibold">{m.label}</span>
-				{#if m.hint}<span class="block text-[10px] text-night-400">{m.hint}</span>{/if}
+				<span class="block text-sm leading-tight font-bold">{m.label}</span>
+				{#if m.hint}<span
+						class="block text-[10px] {mode === m.key ? 'text-paper-ink/70' : 'text-night-400'}"
+						>{m.hint}</span
+					>{/if}
 			</button>
 		{/each}
 	</div>

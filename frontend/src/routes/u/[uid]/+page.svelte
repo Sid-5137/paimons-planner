@@ -202,7 +202,7 @@
 	{#if team?.team}
 		<a
 			href="/u/{uid}/teams"
-			class="panel mb-6 flex items-center gap-4 px-5 py-3 transition hover:border-white/25"
+			class="panel mb-6 flex items-center gap-4 px-5 py-3 transition hover:border-trim/55"
 		>
 			<span class="flex -space-x-2">
 				{#each team.team.members as m (m.name)}

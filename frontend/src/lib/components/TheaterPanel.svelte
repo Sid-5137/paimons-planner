@@ -37,8 +37,8 @@
 		{#if current}
 			<button
 				class="rounded-full px-3 py-1 text-xs ring-1 {!showNext
-					? 'bg-gold-400/20 text-gold-200 ring-gold-400/50'
-					: 'text-night-300 ring-night-600'}"
+					? 'bg-paper font-bold text-paper-ink ring-paper'
+					: 'text-night-300 ring-trim/30'}"
 				onclick={() => (showNext = false)}
 			>
 				This season · {timeLeft(current.days_left)}
@@ -47,8 +47,8 @@
 		{#if next}
 			<button
 				class="rounded-full px-3 py-1 text-xs ring-1 {showNext || !current
-					? 'bg-gold-400/20 text-gold-200 ring-gold-400/50'
-					: 'text-night-300 ring-night-600'}"
+					? 'bg-paper font-bold text-paper-ink ring-paper'
+					: 'text-night-300 ring-trim/30'}"
 				onclick={() => (showNext = true)}
 			>
 				Next · from {shortDate(next.start)}
@@ -61,7 +61,10 @@
 			<span class="text-sm text-night-300">Elements this season:</span>
 			{#each season.elements as e (e)}
 				<span class="chip bg-night-700/80 text-night-100">
-					<span class="h-2 w-2 rounded-full" style="background:{elementColor[e]}"></span>{e}
+					<span
+						class="h-2 w-2 rotate-45"
+						style="background:{elementColor[e]};box-shadow:0 0 6px {elementColor[e]}"
+					></span>{e}
 				</span>
 			{/each}
 		</div>
@@ -80,7 +83,7 @@
 
 		<ol class="mt-4 space-y-3">
 			{#each season.difficulties as d (d.name)}
-				<li class="rounded-xl bg-white/[0.03] px-4 py-3">
+				<li class="rounded-xl bg-night-950/30 px-4 py-3">
 					<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 						<span class="w-20 font-display text-lg {d.ok ? 'text-guaranteed' : 'text-night-200'}"
 							>{d.name}</span

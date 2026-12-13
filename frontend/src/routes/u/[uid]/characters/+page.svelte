@@ -5,6 +5,7 @@
 	import { api, ApiError } from '$lib/api';
 	import { elementColor, timeAgo } from '$lib/format';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import Portrait from '$lib/components/Portrait.svelte';
 	import { keptRoster, readRoster } from '$lib/roster';
 	import { morph } from '$lib/morph.svelte';
 	import { flip } from 'svelte/animate';
@@ -89,12 +90,13 @@
 				})).filter((g) => g.list.length)
 	);
 
-	const gradeTone: Record<string, string> = {
-		S: 'text-r5',
-		A: 'text-gold-400',
-		B: 'text-night-100',
-		C: 'text-lost',
-		D: 'text-lost'
+	// The ring around a build grade: gold for S and A, grey for B, copper below.
+	const gradeRing: Record<string, string> = {
+		S: '#ffcc33',
+		A: '#f1c570',
+		B: '#a9adc1',
+		C: '#b9876b',
+		D: '#b9876b'
 	};
 	const iconFor = (name: string) => roster?.characters.find((c) => c.name === name);
 	const href = (name: string) => `/u/${uid}/characters/${encodeURIComponent(name)}`;
@@ -158,7 +160,7 @@
 					<li>
 						<a
 							href={href(step.character)}
-							class="flex items-center gap-3 rounded-2xl bg-white/[0.04] px-3 py-2 transition hover:bg-white/[0.08]"
+							class="flex items-center gap-3 rounded-2xl bg-night-950/35 px-3 py-2 transition hover:bg-white/[0.08]"
 						>
 							<span
 								class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-gold-400/15 font-display text-xs font-semibold text-gold-300"
@@ -200,7 +202,10 @@
 					title={el}
 					onclick={() => (element = element === el ? '' : el)}
 				>
-					<span class="h-2.5 w-2.5 rounded-full" style="background:{elementColor[el]}"></span>
+					<span
+						class="h-2.5 w-2.5 rotate-45"
+						style="background:{elementColor[el]};box-shadow:0 0 6px {elementColor[el]}"
+					></span>
 					<span class="hidden sm:inline">{el}</span>
 				</button>
 			{/each}
@@ -244,28 +249,29 @@
 							onclick={() => (morph.name = c.name)}
 						>
 							<span
-								class="relative block w-full transition group-hover:-translate-y-0.5"
+								class="block w-full transition group-hover:-translate-y-0.5"
 								style:view-transition-name={morph.name === c.name ? 'portrait' : undefined}
 							>
-								<ItemIcon name={c.name} icon={c.icon} rarity={c.rarity} fluid />
-								<span
-									class="absolute top-1.5 left-1.5 h-2 w-2 rounded-full ring-2 ring-night-950/60"
-									style="background:{elementColor[c.element]}"
-								></span>
-								{#if c.build.grade !== '-'}
-									<span
-										class="absolute -right-1 -bottom-1 grid h-6 min-w-6 place-items-center rounded-full border border-white/20 bg-night-950/85 px-1 font-display text-xs font-bold {gradeTone[
-											c.build.grade
-										]}">{c.build.grade}</span
-									>
-								{/if}
+								<Portrait
+									name={c.name}
+									icon={c.icon}
+									rarity={c.rarity}
+									element={c.element}
+									strip="Lv. {c.level}"
+								>
+									{#snippet badge()}
+										{#if c.build.grade !== '-'}
+											<span
+												class="grid h-5 w-5 place-items-center rounded-full bg-paper font-display text-[11px] font-bold text-paper-ink"
+												style="box-shadow:0 0 0 1.5px {gradeRing[c.build.grade] ?? '#1d2340'}"
+												title="Build grade">{c.build.grade}</span
+											>
+										{/if}
+									{/snippet}
+								</Portrait>
 							</span>
-							<span class="w-full truncate text-xs font-semibold text-night-100"
-								>{shownName(c)}</span
-							>
-							<span class="-mt-1 text-[10px] text-night-400 tabular-nums"
-								>Lv {c.level} · C{c.constellation}</span
-							>
+							<span class="w-full truncate text-xs font-bold text-night-100">{shownName(c)}</span>
+							<span class="-mt-1 text-[10px] text-night-400 tabular-nums">C{c.constellation}</span>
 						</a>
 					</li>
 				{/each}

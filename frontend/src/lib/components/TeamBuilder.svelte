@@ -128,8 +128,8 @@
 		{#each presets as p (p.label)}
 			<button
 				class="rounded-full px-3 py-1 text-xs ring-1 transition {samePick(p.names)
-					? 'bg-gold-400/20 text-gold-200 ring-gold-400/50'
-					: 'text-night-300 ring-night-600 hover:text-night-100'}"
+					? 'bg-paper font-bold text-paper-ink ring-paper'
+					: 'text-night-300 ring-trim/30 hover:text-night-100'}"
 				onclick={() => setPick(p.names)}
 			>
 				{p.label} <span class="tabular-nums opacity-70">{p.names.length}</span>
@@ -158,7 +158,7 @@
 				</span>
 				{#if around === r.name}
 					<span
-						class="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold-400 text-[10px] text-night-950"
+						class="absolute top-1 right-1 flex h-5 w-5 items-center justify-center rounded-full bg-gold-400 text-[10px] text-paper-ink"
 						aria-label="Built around">★</span
 					>
 				{/if}
@@ -189,8 +189,8 @@
 				{#each NEEDS as n (n.key)}
 					<button
 						class="rounded-full px-3 py-1.5 text-xs ring-1 transition {needs.includes(n.key)
-							? 'bg-gold-400/20 text-gold-200 ring-gold-400/50'
-							: 'text-night-300 ring-night-600 hover:text-night-100'}"
+							? 'bg-paper font-bold text-paper-ink ring-paper'
+							: 'text-night-300 ring-trim/30 hover:text-night-100'}"
 						aria-pressed={needs.includes(n.key)}
 						onclick={() => toggleNeed(n.key)}>{n.label}</button
 					>

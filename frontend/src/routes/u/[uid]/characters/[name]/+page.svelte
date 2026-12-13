@@ -4,6 +4,7 @@
 	import { elementColor } from '$lib/format';
 	import Icon from '$lib/components/Icon.svelte';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
+	import Portrait from '$lib/components/Portrait.svelte';
 	import TeamsWith from '$lib/components/TeamsWith.svelte';
 	import { keptRoster, readRoster } from '$lib/roster';
 	import { morph } from '$lib/morph.svelte';
@@ -99,36 +100,48 @@
 {:else}
 	{@const c = character}
 	{@const bonus = dmgBonus(c)}
-	<header class="mt-5 flex flex-wrap items-center gap-5">
-		<div class="w-24 shrink-0 sm:w-28" style:view-transition-name="portrait">
-			<ItemIcon name={c.name} icon={c.icon} rarity={c.rarity} fluid />
+	<header class="mt-5 flex items-center gap-4 sm:gap-6">
+		<div class="w-28 shrink-0 sm:w-32" style:view-transition-name="portrait">
+			<Portrait name={c.name} icon={c.icon} rarity={c.rarity} strip="Lv. {c.level}" />
 		</div>
 		<div class="min-w-0 flex-1">
-			<h1 class="page-title">{shownName(c.name)}</h1>
-			<p class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-night-300">
-				<span class="text-r5" aria-label="{c.rarity} stars">{'★'.repeat(c.rarity)}</span>
-				<span class="inline-flex items-center gap-1.5">
-					<span class="h-2 w-2 rounded-full" style="background:{elementColor[c.element]}"></span>
-					{c.element}
-				</span>
-				<span>· Lv {c.level} · C{c.constellation}</span>
+			<p
+				class="flex items-center gap-1.5 text-[11px] font-extrabold tracking-[0.12em] uppercase"
+				style="color:{elementColor[c.element]}"
+			>
+				<span
+					class="h-2.5 w-2.5 rotate-45"
+					style="background:{elementColor[c.element]};box-shadow:0 0 8px {elementColor[c.element]}"
+				></span>
+				{c.element}
+			</p>
+			<h1 class="page-title plain mt-1 text-[1.4rem] sm:text-[2rem]">{shownName(c.name)}</h1>
+			<p class="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-night-400">
+				<span class={c.rarity === 5 ? 'text-star5' : 'text-star4'} aria-label="{c.rarity} stars"
+					>{'★'.repeat(c.rarity)}</span
+				>
+				<span class="font-bold">C{c.constellation}</span>
 			</p>
 			{#if c.role}
 				<p class="mt-2 flex flex-wrap gap-1.5">
-					<span class="rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-semibold text-night-950"
+					<span class="rounded-full bg-paper px-2.5 py-0.5 text-xs font-extrabold text-paper-ink"
 						>{c.role.name}</span
 					>
 					{#each c.role.also as a (a.key)}
-						<span class="rounded-full border border-white/25 px-2.5 py-0.5 text-xs text-night-100"
+						<span
+							class="rounded-full border border-trim/45 px-2.5 py-0.5 text-xs font-bold text-night-200"
 							>also {a.name}</span
 						>
 					{/each}
-					{#each c.role.tags.filter((t) => t.key !== 'off_field') as t (t.key)}
-						<span class="rounded-full border border-white/15 px-2.5 py-0.5 text-xs text-night-300"
-							>{t.name}</span
-						>
-					{/each}
 				</p>
+				{#if c.role.tags.some((t) => t.key !== 'off_field')}
+					<p class="mt-1.5 text-xs text-night-400">
+						{c.role.tags
+							.filter((t) => t.key !== 'off_field')
+							.map((t) => t.name)
+							.join(' · ')}
+					</p>
+				{/if}
 			{/if}
 		</div>
 	</header>
@@ -151,17 +164,17 @@
 				<section class="panel p-5">
 					<div class="flex items-center gap-4">
 						{#if c.build.grade !== '-'}
-							<span
-								class="grid h-14 w-14 shrink-0 place-items-center rounded-2xl border border-gold-400/50 bg-gold-400/15 font-display text-3xl font-bold text-gold-400"
-								>{c.build.grade}</span
-							>
+							<span class="medallion h-14 w-14 text-[1.7rem]">{c.build.grade}</span>
 							<div class="flex-1">
 								<div class="flex justify-between text-sm">
-									<span class="font-semibold text-night-100">Build check</span>
+									<span class="eyebrow">Build check</span>
 									<span class="text-night-400 tabular-nums">{c.build.score} / 100</span>
 								</div>
-								<div class="mt-2 h-1.5 rounded-full bg-white/[0.12]">
-									<div class="h-1.5 rounded-full bg-night-100" style="width:{c.build.score}%"></div>
+								<div class="mt-2 h-2.5 rounded-full border border-trim/40 bg-[#0f1326]">
+									<div
+										class="h-full rounded-full bg-linear-to-r from-gold-600 to-gold-300 shadow-[0_0_10px_rgb(246_212_136/0.45)]"
+										style="width:{c.build.score}%"
+									></div>
 								</div>
 							</div>
 						{:else}
@@ -210,7 +223,7 @@
 							{#each c.build.findings as f, i (i)}
 								<li class="flex items-start gap-3 text-sm text-night-200">
 									<span
-										class="grid h-6 w-6 shrink-0 place-items-center rounded-full border border-white/20 bg-white/[0.06] text-xs font-semibold"
+										class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-paper font-display text-xs font-bold text-paper-ink"
 										>{i + 1}</span
 									>
 									<span class="pt-0.5">
@@ -307,7 +320,7 @@
 			{#if c.artifacts.length}
 				<ul class="mt-3 grid gap-3 sm:grid-cols-2">
 					{#each c.artifacts as a (a.slot)}
-						<li class="panel p-4 text-sm">
+						<li class="panel tile p-4 text-sm">
 							<div class="flex items-baseline justify-between gap-2">
 								<span class="truncate font-semibold text-night-100">{a.slot_name}</span>
 								<span class="shrink-0 text-xs tabular-nums {cvTone(a.crit_value * 5)}"

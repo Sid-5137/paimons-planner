@@ -92,7 +92,7 @@
 	</label>
 	<div>
 		<span class="label">Rarity</span>
-		<div class="inline-flex rounded-xl border border-white/10 bg-night-950/60 p-1">
+		<div class="inline-flex rounded-xl border border-trim/15 bg-night-950/60 p-1">
 			{#each [[5, '5★'], [4, '4★+'], [3, 'All']] as [value, label] (value)}
 				<button
 					class="rounded-lg px-3 py-1.5 text-sm {minRank === value

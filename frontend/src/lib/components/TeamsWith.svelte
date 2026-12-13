@@ -44,7 +44,7 @@
 	{:else}
 		<ul class="space-y-2">
 			{#each data.teams as t (t.members.map((m) => m.name).join())}
-				<li class="rounded-xl bg-white/[0.03] p-2.5">
+				<li class="rounded-xl bg-night-950/30 p-2.5">
 					<div class="flex items-center gap-2">
 						<span class="flex -space-x-1.5">
 							{#each t.members as m (m.name)}

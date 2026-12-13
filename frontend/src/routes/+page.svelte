@@ -106,7 +106,7 @@
 		</a>
 
 		<div class="panel flex flex-col gap-3 p-5">
-			<span class="grid h-10 w-10 place-items-center rounded-xl bg-white/[0.05] text-night-200">
+			<span class="grid h-10 w-10 place-items-center rounded-xl bg-night-950/40 text-night-200">
 				<Icon name="search" size={20} />
 			</span>
 			<div>
@@ -118,8 +118,8 @@
 			<div class="mt-auto"><UidLookup compact /></div>
 		</div>
 
-		<a href="/import" class="panel group flex flex-col gap-3 p-5 transition hover:border-white/15">
-			<span class="grid h-10 w-10 place-items-center rounded-xl bg-white/[0.05] text-night-200">
+		<a href="/import" class="panel group flex flex-col gap-3 p-5 transition hover:border-trim/55">
+			<span class="grid h-10 w-10 place-items-center rounded-xl bg-night-950/40 text-night-200">
 				<Icon name="download" size={20} />
 			</span>
 			<div>

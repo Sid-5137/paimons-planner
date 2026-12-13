@@ -442,7 +442,7 @@
 {/snippet}
 
 {#snippet controls(where: string)}
-	<div class="rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
+	<div class="rounded-xl border border-trim/15 bg-night-950/30 p-3">
 		{@render toggle(leftOnly, "Only what's left", toggleLeftOnly)}
 		<p class="mt-1.5 text-xs leading-relaxed text-night-400">{explainLeft}</p>
 	</div>
@@ -453,7 +453,7 @@
 			{@const on = ids.filter((id) => shown.has(id)).length}
 			{@const t = tally(ids, byLabel, isDone)}
 			{@const open = expanded.has(g.layer.key)}
-			<div class="rounded-xl {open ? 'bg-white/[0.03]' : ''}">
+			<div class="rounded-xl {open ? 'bg-night-950/30' : ''}">
 				<div class="flex items-center gap-2 px-2 py-1.5">
 					<input
 						type="checkbox"
@@ -581,7 +581,7 @@
 				{#each extras as id (id)}
 					{@const l = labels.get(id)!}
 					<button
-						class="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] py-1 pr-2 pl-1.5 text-xs text-night-200 hover:border-white/20"
+						class="flex items-center gap-1.5 rounded-full border border-trim/15 bg-night-950/35 py-1 pr-2 pl-1.5 text-xs text-night-200 hover:border-trim/55"
 						onclick={() => setShown([id], false)}
 						title="Hide {l.name}"
 					>
@@ -599,7 +599,7 @@
 		{/if}
 	</div>
 
-	<details class="group mt-4 rounded-xl border border-white/[0.07] px-3 py-2.5">
+	<details class="group mt-4 rounded-xl border border-trim/15 px-3 py-2.5">
 		<summary
 			class="flex list-none items-center justify-between text-sm font-semibold text-night-100"
 		>
@@ -681,7 +681,7 @@
 			class="panel absolute top-4 bottom-4 left-4 z-20 hidden w-[21rem] flex-col overflow-hidden bg-night-850/95 lg:flex"
 			aria-label="Map layers"
 		>
-			<div class="flex items-center gap-2 border-b border-white/[0.06] px-4 py-3">
+			<div class="flex items-center gap-2 border-b border-trim/15 px-4 py-3">
 				<h1 class="mr-1 text-lg">Map</h1>
 				{@render mapPicker()}
 				<button
@@ -706,7 +706,7 @@
 		</aside>
 	{:else}
 		<button
-			class="absolute top-4 left-4 z-20 hidden items-center gap-2.5 rounded-xl border border-white/10 bg-night-900/90 px-3.5 py-2 text-sm font-semibold text-night-100 shadow-lg backdrop-blur lg:flex"
+			class="absolute top-4 left-4 z-20 hidden items-center gap-2.5 rounded-xl border border-trim/45 bg-night-850/95 px-3.5 py-2 text-sm font-semibold text-night-100 shadow-lg backdrop-blur lg:flex"
 			onclick={() => setCollapsed(false)}
 		>
 			<Icon name="layers" size={17} class="text-gold-300" />
@@ -721,15 +721,15 @@
 		class="no-scrollbar absolute inset-x-0 top-0 z-10 flex gap-2 overflow-x-auto px-3 pt-3 pb-2 lg:hidden"
 	>
 		<button
-			class="flex shrink-0 items-center gap-1.5 rounded-full border border-white/10 bg-night-900/90 px-3 py-1.5 text-sm font-semibold text-night-100 shadow-lg"
+			class="flex shrink-0 items-center gap-1.5 rounded-full border border-trim/45 bg-night-850/95 px-3 py-1.5 text-sm font-semibold text-night-100 shadow-lg"
 			onclick={() => (sheetOpen = true)}
 		>
 			<Icon name="layers" size={16} class="text-gold-300" /> Layers
 		</button>
 		<button
 			class="flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm shadow-lg {leftOnly
-				? 'border-gold-400/50 bg-gold-400/15 text-gold-200'
-				: 'border-white/10 bg-night-900/90 text-night-300'}"
+				? 'border-paper bg-paper font-bold text-paper-ink'
+				: 'border-trim/45 bg-night-850/95 text-night-300'}"
 			onclick={toggleLeftOnly}
 			aria-pressed={leftOnly}
 		>
@@ -740,8 +740,8 @@
 			{@const on = ids.some((id) => shown.has(id))}
 			<button
 				class="flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm shadow-lg {on
-					? 'border-white/25 bg-night-800/95 text-night-100'
-					: 'border-white/10 bg-night-900/80 text-night-400'}"
+					? 'border-trim/40 bg-night-800/95 text-night-100'
+					: 'border-trim/40 bg-night-850/90 text-night-400'}"
 				onclick={() => setShown(ids, !on)}
 				aria-pressed={on}
 			>
@@ -761,11 +761,11 @@
 			onclick={() => (sheetOpen = false)}
 		></button>
 		<div
-			class="rise absolute inset-x-0 bottom-0 z-40 flex max-h-[85%] flex-col rounded-t-2xl border-t border-white/10 bg-night-850 shadow-2xl lg:hidden"
+			class="rise absolute inset-x-0 bottom-0 z-40 flex max-h-[85%] flex-col rounded-t-2xl border-t border-trim/50 bg-night-850 shadow-2xl lg:hidden"
 			role="dialog"
 			aria-label="Map layers"
 		>
-			<div class="flex items-center gap-2 border-b border-white/[0.06] px-4 py-3">
+			<div class="flex items-center gap-2 border-b border-trim/15 px-4 py-3">
 				<h1 class="mr-1 text-lg">Map</h1>
 				{@render mapPicker()}
 				<button
@@ -824,7 +824,7 @@
 				</div>
 			{:else}
 				<button
-					class="flex items-center gap-2 rounded-full border border-white/10 bg-night-900/90 px-4 py-2 text-sm font-medium whitespace-nowrap text-night-100 shadow-lg backdrop-blur hover:border-gold-400/40"
+					class="flex items-center gap-2 rounded-full border border-trim/45 bg-night-850/95 px-4 py-2 text-sm font-medium whitespace-nowrap text-night-100 shadow-lg backdrop-blur hover:border-gold-400/40"
 					onclick={() => (bulkAsk = true)}
 				>
 					<Icon name="check" size={16} class="text-guaranteed" />
@@ -835,7 +835,7 @@
 	{/if}
 	{#if bulkError}
 		<p
-			class="rise absolute bottom-20 left-1/2 z-10 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl border border-white/10 bg-night-900/95 px-4 py-2 text-sm text-lost shadow-lg"
+			class="rise absolute bottom-20 left-1/2 z-10 w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-2xl border border-trim/45 bg-night-850/95 px-4 py-2 text-sm text-lost shadow-lg"
 			role="alert"
 		>
 			{bulkError}
@@ -843,7 +843,7 @@
 	{/if}
 	{#if undo}
 		<div
-			class="rise absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-night-900/95 py-2 pr-2 pl-4 text-sm whitespace-nowrap text-night-100 shadow-lg lg:bottom-6"
+			class="rise absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full border border-trim/45 bg-night-850/95 py-2 pr-2 pl-4 text-sm whitespace-nowrap text-night-100 shadow-lg lg:bottom-6"
 		>
 			{fmt(undo.ids.length)} ticked
 			<button
@@ -937,23 +937,23 @@
 
 <style>
 	.teyvat :global(.leaflet-container) {
-		background: #1b2130;
+		background: #171c36;
 		font-family: inherit;
 	}
 	.teyvat :global(.leaflet-bar) {
-		border: 1px solid rgb(255 255 255 / 0.1);
+		border: 1px solid rgb(211 188 142 / 0.45);
 		box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.8);
 	}
 	.teyvat :global(.leaflet-bar a) {
-		background: rgb(16 19 28 / 0.92);
+		background: rgb(23 28 54 / 0.95);
 		color: var(--color-night-100);
-		border-bottom-color: rgb(255 255 255 / 0.08);
+		border-bottom-color: rgb(211 188 142 / 0.2);
 	}
 	.teyvat :global(.leaflet-bar a:hover) {
 		background: var(--color-night-700);
 	}
 	.teyvat :global(.leaflet-bar a.leaflet-disabled) {
-		background: rgb(16 19 28 / 0.85);
+		background: rgb(23 28 54 / 0.85);
 		color: var(--color-night-400);
 		opacity: 0.6;
 	}

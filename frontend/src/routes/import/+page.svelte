@@ -131,18 +131,10 @@
 		<span class="text-gold-400">→</span>
 	</a>
 
-	<div
-		class="mt-6 inline-flex rounded-full border border-gold-400/20 bg-night-900/60 p-1"
-		role="tablist"
-	>
+	<div class="segmented mt-6" role="tablist">
 		{#each tabs as tab (tab.id)}
-			<button
-				role="tab"
-				aria-selected={method === tab.id}
-				class="rounded-full px-4 py-1.5 text-sm transition {method === tab.id
-					? 'bg-gold-400/20 text-gold-200'
-					: 'text-night-300 hover:text-gold-200'}"
-				onclick={() => (method = tab.id)}>{tab.label}</button
+			<button role="tab" aria-selected={method === tab.id} onclick={() => (method = tab.id)}
+				>{tab.label}</button
 			>
 		{/each}
 	</div>
@@ -172,7 +164,7 @@
 					</p>
 					<div class="mt-3 flex items-stretch gap-2">
 						<code
-							class="min-w-0 flex-1 overflow-x-auto rounded-xl border border-white/10 bg-night-950/80 px-4 py-3 font-mono text-sm whitespace-nowrap text-gold-200"
+							class="min-w-0 flex-1 overflow-x-auto rounded-xl border border-trim/15 bg-night-950/80 px-4 py-3 font-mono text-sm whitespace-nowrap text-gold-200"
 							>{command}</code
 						>
 						<button class="btn btn-ghost shrink-0" onclick={copyCommand}>
@@ -245,7 +237,7 @@
 				<div class="mt-5 space-y-2">
 					{#each fileResult as r (r.uid)}
 						<div
-							class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/[0.03] px-4 py-3"
+							class="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-night-950/30 px-4 py-3"
 						>
 							<span class="text-sm">
 								UID <b class="text-gold-200">{r.uid}</b>: {r.added} new of {r.records} wishes
@@ -325,8 +317,10 @@
 		align-items: center;
 		justify-content: center;
 		border-radius: 9999px;
-		border: 1px solid rgb(217 187 126 / 0.4);
+		background: var(--color-paper);
 		font-family: var(--font-display);
-		color: var(--color-gold-200);
+		font-weight: 700;
+		color: var(--color-paper-ink);
+		box-shadow: 0 0 0 3px rgb(236 229 216 / 0.12);
 	}
 </style>

@@ -71,7 +71,7 @@
 				{#if result.swaps.length}
 					<p class="text-sm font-semibold text-night-100">Swaps that would help</p>
 					{#each result.swaps as s (s.out + s.in)}
-						<div class="rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
+						<div class="rounded-xl border border-trim/15 bg-night-950/30 p-3">
 							<p class="flex items-center gap-2 text-sm text-night-200">
 								<span class="min-w-0 flex-1"
 									><b class="text-night-100">{s.out}</b> → <b class="text-gold-200">{s.in}</b>

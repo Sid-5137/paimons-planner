@@ -364,8 +364,8 @@
 					{#each goals as g (g.id)}
 						<button
 							class="rounded-xl border px-3 py-2 text-sm transition {goal === g.id
-								? 'border-gold-400/60 bg-gold-400/15 text-gold-200'
-								: 'border-white/10 text-night-300 hover:border-gold-400/30'}"
+								? 'border-paper bg-paper font-extrabold text-paper-ink'
+								: 'border-trim/30 text-night-300 hover:border-trim/60'}"
 							onclick={() => (goal = g.id)}>{g.label}</button
 						>
 					{/each}
@@ -606,7 +606,7 @@
 					The dashed line is your budget.
 				</p>
 			{:else}
-				<div class="h-64 animate-pulse rounded-xl bg-white/[0.03]"></div>
+				<div class="h-64 animate-pulse rounded-xl bg-night-950/30"></div>
 			{/if}
 		</section>
 	</div>

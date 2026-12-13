@@ -280,7 +280,7 @@
 <svelte:head><title>Admin console · Paimon's Planner</title></svelte:head>
 
 <div class="relative z-10 min-h-screen">
-	<header class="sticky top-0 z-20 border-b border-white/[0.07] bg-night-950/90 backdrop-blur-md">
+	<header class="sticky top-0 z-20 border-b border-trim/15 bg-night-950/90 backdrop-blur-md">
 		<div class="mx-auto flex max-w-6xl flex-wrap items-center gap-3 px-4 pt-3 sm:px-6">
 			<span
 				class="grid h-9 w-9 place-items-center rounded-xl border border-[#8b7cf6]/40 bg-[#8b7cf6]/15 text-[#b9adff]"
@@ -298,7 +298,7 @@
 					<span
 						class="chip {siteHost
 							? 'bg-guaranteed/10 text-guaranteed'
-							: 'bg-white/[0.05] text-night-400'}"
+							: 'bg-night-950/40 text-night-400'}"
 					>
 						<span class="h-1.5 w-1.5 rounded-full {siteHost ? 'bg-guaranteed' : 'bg-night-400'}"
 						></span>
@@ -379,7 +379,7 @@
 			{#if tab === 'overview'}
 				<section class="grid grid-cols-2 gap-3 lg:grid-cols-4">
 					{#each stats as s (s.label)}
-						<div class="panel p-4">
+						<div class="panel tile p-4">
 							<div class="flex items-center gap-2 text-xs font-medium text-night-400">
 								<Icon name={s.icon} size={15} class="text-[#b9adff]" />
 								{s.label}
@@ -401,7 +401,7 @@
 								{#each attention as item, i (i)}
 									<li>
 										<button
-											class="well flex w-full items-start gap-3 px-3 py-2.5 text-left text-sm transition hover:border-white/15"
+											class="well flex w-full items-start gap-3 px-3 py-2.5 text-left text-sm transition hover:border-trim/55"
 											onclick={() => item.to && show(item.to)}
 										>
 											<span
@@ -510,12 +510,12 @@
 					<section class="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
 						{#each data.people as p, i (i)}
 							{@const h = health(p)}
-							<article class="panel flex flex-col gap-3 p-4">
+							<article class="panel tile flex flex-col gap-3 p-4">
 								<div class="flex items-center gap-3">
 									<span
 										class="grid h-10 w-10 shrink-0 place-items-center rounded-full font-display font-semibold {p.named
 											? 'bg-linear-to-br from-[#b9adff] to-[#6d5fd6] text-[#120f24]'
-											: 'border border-dashed border-white/20 text-night-400'}"
+											: 'border border-dashed border-trim/40 text-night-400'}"
 									>
 										{p.named ? p.name.slice(0, 1).toUpperCase() : '?'}
 									</span>
@@ -569,7 +569,7 @@
 									{/if}
 								</div>
 								{#if data.access === 'owner' && !p.yours}
-									<div class="border-t border-white/[0.06] pt-3">
+									<div class="border-t border-trim/15 pt-3">
 										{#if p.is_admin}
 											<button
 												class="btn btn-ghost w-full py-1.5 text-xs"

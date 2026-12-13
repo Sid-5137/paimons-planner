@@ -23,13 +23,22 @@
 
 <div class="relative" style="width:{size}px;height:{size}px">
 	<svg viewBox="0 0 {size} {size}" class="-rotate-90" aria-hidden="true">
+		<!-- dark track between two thin gold rims -->
+		<circle cx={size / 2} cy={size / 2} {r} fill="none" stroke="#0f1326" stroke-width={stroke} />
 		<circle
 			cx={size / 2}
 			cy={size / 2}
-			{r}
+			r={r + stroke / 2 + 1.5}
 			fill="none"
-			stroke="rgb(255 255 255 / 0.07)"
-			stroke-width={stroke}
+			stroke="rgb(211 188 142 / 0.4)"
+		/>
+		<circle
+			cx={size / 2}
+			cy={size / 2}
+			r={r - stroke / 2 - 4}
+			fill="none"
+			stroke="rgb(211 188 142 / 0.16)"
+			stroke-dasharray="2 5"
 		/>
 		<!-- soft-pity zone marker -->
 		<circle
@@ -37,15 +46,15 @@
 			cy={size / 2}
 			{r}
 			fill="none"
-			stroke="rgb(232 169 75 / 0.22)"
+			stroke="rgb(241 197 112 / 0.2)"
 			stroke-width={stroke}
 			stroke-dasharray={arc(softFrac, 1)}
 			stroke-dashoffset={-softFrac * c}
 		/>
 		<defs>
 			<linearGradient id={gid} x1="0" y1="0" x2="1" y2="1">
-				<stop offset="0%" stop-color="#f6e7c3" />
-				<stop offset="100%" stop-color={inSoft ? '#e8a94b' : '#c29f5d'} />
+				<stop offset="0%" stop-color="#b98a44" />
+				<stop offset="100%" stop-color={inSoft ? '#ffd98a' : '#f6d488'} />
 			</linearGradient>
 		</defs>
 		<circle
@@ -57,12 +66,13 @@
 			stroke-width={stroke}
 			stroke-linecap="round"
 			stroke-dasharray={arc(0, frac)}
+			style="filter: drop-shadow(0 0 5px rgb(246 212 136 / 0.45))"
 			class="transition-[stroke-dasharray] duration-700 ease-out"
 		/>
 	</svg>
 	<div class="absolute inset-0 flex flex-col items-center justify-center text-center">
-		<span class="text-[11px] font-semibold tracking-[0.2em] text-night-300 uppercase">5★ pity</span>
-		<span class="font-display text-5xl leading-none text-gold-200 tabular-nums">
+		<span class="eyebrow">5★ pity</span>
+		<span class="mt-0.5 font-display text-5xl leading-none text-night-100 tabular-nums">
 			{exact ? '' : '≥'}{pity}
 		</span>
 		<span class="mt-1 text-xs text-night-400">of {hard}</span>

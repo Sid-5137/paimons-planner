@@ -90,7 +90,7 @@
 							class="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left ring-1 transition {at >=
 							0
 								? 'bg-gold-400/10 ring-gold-400/50'
-								: 'ring-white/[0.06] hover:bg-white/[0.04]'} disabled:opacity-40"
+								: 'ring-trim/15 hover:bg-white/[0.04]'} disabled:opacity-40"
 							aria-pressed={at >= 0}
 							disabled={at < 0 && picks.length >= 4}
 							onclick={() => toggle(c.name)}
@@ -100,15 +100,17 @@
 								<span class="block truncate text-sm text-night-100">{c.name}</span>
 								<span class="flex items-center gap-1 text-[10px] text-night-400">
 									<span
-										class="h-1.5 w-1.5 rounded-full"
-										style="background:{elementColor[c.element]}"
+										class="h-1.5 w-1.5 rotate-45"
+										style="background:{elementColor[c.element]};box-shadow:0 0 6px {elementColor[
+											c.element
+										]}"
 									></span>
 									Lv {c.level}
 								</span>
 							</span>
 							{#if at >= 0}
 								<span
-									class="grid h-5 w-5 place-items-center rounded-full bg-gold-400 text-[10px] font-bold text-night-950"
+									class="grid h-5 w-5 place-items-center rounded-full bg-gold-400 text-[10px] font-bold text-paper-ink"
 									>{at + 1}</span
 								>
 							{/if}
@@ -132,7 +134,7 @@
 				{#if data.swaps?.length}
 					<p class="text-sm font-semibold text-night-100">Swaps that would help</p>
 					{#each data.swaps as s (s.out + s.in)}
-						<div class="rounded-xl border border-white/[0.07] bg-white/[0.03] p-3">
+						<div class="rounded-xl border border-trim/15 bg-night-950/30 p-3">
 							<p class="flex items-center gap-2 text-sm text-night-200">
 								<span class="min-w-0 flex-1"
 									><b class="text-night-100">{s.out}</b> → <b class="text-gold-200">{s.in}</b>

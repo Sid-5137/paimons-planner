@@ -74,7 +74,7 @@
 <div>
 	<span class="label">Character</span>
 	{#if name}
-		<div class="flex items-center gap-3 rounded-xl bg-white/[0.04] px-3 py-2">
+		<div class="flex items-center gap-3 rounded-xl bg-night-950/35 px-3 py-2">
 			<ItemIcon {name} icon={chosen?.icon ?? null} rarity={chosen?.rarity ?? 5} size={32} round />
 			<span class="min-w-0 flex-1">
 				<span class="block truncate text-sm text-night-100">{name}</span>
@@ -97,7 +97,7 @@
 			aria-label="Search characters"
 			bind:value={q}
 		/>
-		<div class="mt-2 max-h-72 overflow-y-auto rounded-xl border border-white/[0.06]">
+		<div class="mt-2 max-h-72 overflow-y-auto rounded-xl border border-trim/15">
 			{#each sections as s (s.title)}
 				<p
 					class="sticky top-0 z-10 bg-night-900 px-3 py-1.5 text-[10px] font-semibold tracking-wider text-night-400 uppercase"
@@ -117,7 +117,7 @@
 									<span class="block truncate text-sm text-night-100">{c.name}</span>
 									<span class="flex items-center gap-1 text-[10px] text-night-400">
 										<span
-											class="h-1.5 w-1.5 rounded-full"
+											class="h-1.5 w-1.5 rotate-45"
 											style="background:{elementColor[c.element ?? ''] ?? 'currentColor'}"
 										></span>
 										{'★'.repeat(c.rarity)}
@@ -129,7 +129,7 @@
 				</ul>
 			{/each}
 			{#if typed.length >= 2 && !found}
-				<div class="border-t border-white/[0.06] p-3 text-xs text-night-300">
+				<div class="border-t border-trim/15 p-3 text-xs text-night-300">
 					{#if FUTURE_NAME.test(typed)}
 						<p>
 							Not out yet? Save for a character HoYoverse has announced, and their picture shows up

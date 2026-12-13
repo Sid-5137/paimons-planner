@@ -102,7 +102,7 @@
 									<p class="truncate text-sm font-semibold text-night-100">
 										{r.name}
 										<span
-											class="text-[11px] {r.rarity === 5 ? 'text-r5' : 'text-r4'}"
+											class="text-[11px] {r.rarity === 5 ? 'text-star5' : 'text-star4'}"
 											aria-label="{r.rarity} stars">{'★'.repeat(r.rarity)}</span
 										>
 									</p>
@@ -227,7 +227,7 @@
 			</div>
 		{/if}
 
-		<ul class="text-night-500 space-y-1 text-[11px]">
+		<ul class="space-y-1 text-[11px] text-night-500">
 			{#each plan.notes as n (n)}<li>{n}</li>{/each}
 		</ul>
 	{/if}

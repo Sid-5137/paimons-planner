@@ -1,82 +1,81 @@
 @import 'tailwindcss';
 
-/* Design tokens ("liquid glass", 2026-10-21): a near-neutral dark ground with two faint
-   lights, clear glass surfaces, one amber accent, element and rarity colours for data. */
+/* Design tokens ("in-game menus", 2026-12-13): a deep navy ground with faint stars, navy cards
+   framed in thin gold trim, cream ("paper") for whatever is chosen or primary, one gold accent,
+   element and rarity colours for data. Our own take on the feel of the game's menus: no game
+   assets, fonts or logos. */
 @theme {
-	--font-display: 'Sora Variable', ui-sans-serif, system-ui, sans-serif;
-	--font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+	--font-display: 'Zen Maru Gothic', 'Nunito Variable', ui-rounded, system-ui, sans-serif;
+	--font-sans: 'Nunito Variable', ui-rounded, system-ui, sans-serif;
 
-	/* Surfaces and text, darkest to lightest. */
-	--color-night-950: #07080b;
-	--color-night-900: #0a0c10;
-	--color-night-850: #12151c;
-	--color-night-800: #181b24;
-	--color-night-700: #22262f;
-	--color-night-600: #2e333e;
-	--color-night-400: #8c929e;
-	--color-night-300: #aeb3bd;
-	--color-night-200: #d5d8de;
-	--color-night-100: #f5f7fa;
+	/* Surfaces (navy, 950–600) and text (cream, 400–100), darkest to lightest. */
+	--color-night-950: #0a0d1c;
+	--color-night-900: #12162b;
+	--color-night-850: #171c36;
+	--color-night-800: #1d2340;
+	--color-night-700: #283050;
+	--color-night-600: #34406a;
+	--color-night-500: #6e7391;
+	--color-night-400: #a9adc1;
+	--color-night-300: #c9cbd8;
+	--color-night-200: #e4ded2;
+	--color-night-100: #f5efe4;
 
-	/* Amber accent: 200 is warm white for emphasis text; 300 and up are the accent. */
-	--color-gold-200: #fff3dc;
-	--color-gold-300: #ffd27a;
-	--color-gold-400: #f4b740;
-	--color-gold-500: #e09d2b;
-	--color-gold-600: #b07a1e;
+	/* Gold accent: 200 is warm white for emphasis text; 300 and up are the accent. */
+	--color-gold-200: #fff1d6;
+	--color-gold-300: #f6d488;
+	--color-gold-400: #f1c570;
+	--color-gold-500: #d9a852;
+	--color-gold-600: #b98a44;
+
+	/* Trim: the thin gold lines and ornaments, and small caps labels. */
+	--color-trim: #d3bc8e;
+	--color-trim-soft: #c8b48a;
+	/* Paper: chosen tabs, primary buttons and name strips; paper-ink is text on it. */
+	--color-paper: #ece5d8;
+	--color-paper-hi: #f6f0e5;
+	--color-paper-lo: #e1d7c4;
+	--color-paper-ink: #353b50;
 
 	/* Inside highlight cards (.parchment): row fill and text. */
-	--color-parchment-deep: #1d1c20;
-	--color-ink: #f1ede4;
-	--color-ink-soft: #b9b3a7;
+	--color-parchment-deep: #1a2040;
+	--color-ink: #ece5d8;
+	--color-ink-soft: #c9cbd8;
 
-	--color-r5: #f0a63a;
-	--color-r5-deep: #8f5728;
-	--color-r4: #a98bf5;
-	--color-r4-deep: #574188;
-	--color-r3: #6fa8f0;
-	--color-r3-deep: #335a8e;
+	/* Rarity: portrait backgrounds run from -deep (top left) to the colour (bottom right). */
+	--color-r5: #d9a05c;
+	--color-r5-deep: #9b6a42;
+	--color-r4: #9a78c4;
+	--color-r4-deep: #5c4c8e;
+	--color-r3: #5b8fc4;
+	--color-r3-deep: #3f5f8f;
+	--color-star5: #ffcc33;
+	--color-star4: #c9a6f0;
 
-	--color-won: #f4c86a;
+	--color-won: #f1c570;
 	--color-lost: #ff8f80;
-	--color-guaranteed: #6fdcbc;
+	--color-guaranteed: #7fd8bd;
 
-	--color-pyro: #ff8a6a;
-	--color-hydro: #5bb8ff;
-	--color-anemo: #5cd6b5;
-	--color-electro: #b48cff;
-	--color-dendro: #9ed65a;
-	--color-cryo: #9fdff0;
-	--color-geo: #f2c14e;
+	--color-pyro: #ef7a35;
+	--color-hydro: #4cc2f1;
+	--color-anemo: #74c2a8;
+	--color-electro: #b08fc2;
+	--color-dendro: #a5c83b;
+	--color-cryo: #9fd6e3;
+	--color-geo: #fab632;
 
-	--radius-card: 1.5rem;
-	--shadow-card:
-		inset 0 1px 0 rgb(255 255 255 / 0.28), inset 0 -1px 0 rgb(255 255 255 / 0.04),
-		0 18px 40px -18px rgb(0 0 0 / 0.65);
+	--radius-card: 14px;
+	--shadow-card: 0 10px 26px rgb(4 6 18 / 0.5);
 }
 
 :root {
-	--glass-blur: 22px;
-	--glass-fill: linear-gradient(
-		150deg,
-		rgb(255 255 255 / 0.1),
-		rgb(255 255 255 / 0.035) 45%,
-		rgb(255 255 255 / 0.06)
-	);
-	--glass-fill-strong: linear-gradient(
-		150deg,
-		rgb(255 255 255 / 0.15),
-		rgb(255 255 255 / 0.05) 50%,
-		rgb(255 255 255 / 0.08)
-	);
-	--glass-border: rgb(255 255 255 / 0.12);
-	/* Where glass can't blur (old browsers, "reduce transparency"): a solid surface. */
-	--solid-fill: #14171e;
-}
-@media (max-width: 640px) {
-	:root {
-		--glass-blur: 16px; /* lighter on phones */
-	}
+	--card-fill: linear-gradient(180deg, #283050 0%, #1d2340 100%);
+	--paper-fill: linear-gradient(180deg, #f6f0e5, #e1d7c4);
+	--trim-line: rgb(211 188 142 / 0.42);
+	--inset-fill: rgb(10 13 28 / 0.55);
+	/* The diamond on a card's top edge, and the four-point star used as a bullet and emblem. */
+	--ornament: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 12'%3E%3Cpath d='M2 6h21M41 6h21' stroke='%23D3BC8E' stroke-opacity='.6'/%3E%3Ccircle cx='25' cy='6' r='1.4' fill='%23D3BC8E'/%3E%3Ccircle cx='39' cy='6' r='1.4' fill='%23D3BC8E'/%3E%3Cpath d='M32 1 37 6 32 11 27 6Z' fill='%23283050' stroke='%23D3BC8E' stroke-width='1.2'/%3E%3Cpath d='M32 4 34 6 32 8 30 6Z' fill='%23F1C570'/%3E%3C/svg%3E");
+	--star: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M6 0 7.3 4.7 12 6 7.3 7.3 6 12 4.7 7.3 0 6 4.7 4.7Z' fill='%23F1C570'/%3E%3C/svg%3E");
 }
 
 @layer base {
@@ -84,16 +83,26 @@
 		color-scheme: dark;
 		-webkit-tap-highlight-color: transparent;
 		scrollbar-width: thin;
-		scrollbar-color: rgb(255 255 255 / 0.16) transparent;
+		scrollbar-color: rgb(211 188 142 / 0.28) transparent;
 	}
 	body {
 		@apply min-h-screen bg-night-900 font-sans text-night-200 antialiased;
-		font-feature-settings: 'cv11', 'ss01';
 	}
 	h1,
 	h2,
 	h3 {
-		@apply font-display font-semibold tracking-[-0.01em] text-night-100;
+		@apply font-display font-bold text-night-100;
+	}
+	/* Section titles start with a small gold star, as the game's menus do. */
+	main h2::before,
+	[role='dialog'] h2::before {
+		content: '';
+		display: inline-block;
+		width: 0.62em;
+		height: 0.62em;
+		margin-right: 0.45em;
+		vertical-align: 0.06em;
+		background: var(--star) center / contain no-repeat;
 	}
 	:focus-visible {
 		@apply outline-2 outline-offset-2 outline-gold-400;
@@ -101,7 +110,7 @@
 	::selection {
 		@apply bg-gold-400/35 text-white;
 	}
-	/* Quiet scrollbars: a thin translucent thumb, no track. */
+	/* Quiet scrollbars: a thin gold-grey thumb, no track. */
 	::-webkit-scrollbar {
 		width: 8px;
 		height: 8px;
@@ -110,13 +119,13 @@
 		background: transparent;
 	}
 	::-webkit-scrollbar-thumb {
-		background: rgb(255 255 255 / 0.14);
+		background: rgb(211 188 142 / 0.22);
 		border-radius: 999px;
 		border: 2px solid transparent;
 		background-clip: padding-box;
 	}
 	::-webkit-scrollbar-thumb:hover {
-		background-color: rgb(255 255 255 / 0.24);
+		background-color: rgb(211 188 142 / 0.38);
 	}
 	/* Numbers line up in tables (elsewhere: Tailwind's tabular-nums). */
 	table {
@@ -128,125 +137,105 @@
 }
 
 @layer components {
-	/* The standard card: clear glass with a light-catching top edge. */
-	.panel {
+	/* The standard card: navy framed in gold trim, with a second hairline just inside. */
+	.panel,
+	.parchment {
+		position: relative;
 		border-radius: var(--radius-card);
-		border: 1px solid var(--glass-border);
-		background: var(--glass-fill);
-		backdrop-filter: blur(var(--glass-blur)) saturate(170%);
-		-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
+		border: 1px solid var(--trim-line);
+		outline: 1px solid rgb(211 188 142 / 0.13);
+		outline-offset: -6px;
+		background: var(--card-fill);
 		box-shadow: var(--shadow-card);
 	}
-	/* A highlight card: the same glass with a warm amber edge. */
+	/* Cards that clip their content (tables, banner art) skip the inner hairline. */
+	.panel.overflow-hidden {
+		outline: none;
+	}
+	/* The diamond ornament on a card's top edge; not on small tiles (.tile), clipped cards or
+	   loading placeholders. */
+	:is(.panel, .parchment):not(.tile, .overflow-hidden, .animate-pulse)::before {
+		content: '';
+		position: absolute;
+		left: 50%;
+		top: -6px;
+		width: 64px;
+		height: 12px;
+		margin-left: -32px;
+		background: var(--ornament) center / contain no-repeat;
+		pointer-events: none;
+	}
+	/* A highlight card: the same frame in brighter gold, with warm light from the top. */
 	.parchment {
 		@apply text-ink;
-		border-radius: var(--radius-card);
-		border: 1px solid rgb(244 183 64 / 0.28);
+		border-color: rgb(241 197 112 / 0.6);
+		outline-color: rgb(241 197 112 / 0.18);
 		background:
-			radial-gradient(600px 200px at 0% 0%, rgb(244 183 64 / 0.1), transparent 70%),
-			var(--glass-fill);
-		backdrop-filter: blur(var(--glass-blur)) saturate(170%);
-		-webkit-backdrop-filter: blur(var(--glass-blur)) saturate(170%);
-		box-shadow: var(--shadow-card);
+			radial-gradient(520px 200px at 50% 0%, rgb(241 197 112 / 0.13), transparent 70%),
+			var(--card-fill);
+		box-shadow:
+			var(--shadow-card),
+			0 0 24px -8px rgb(241 197 112 / 0.25);
 	}
-	/* Floating chrome (desktop sidebar; phone tab bar, its menu, top bar): liquid glass. A dark
-	   tint keeps icons legible; a rim light, a top sheen and bottom bounce light are the
-	   reflections; where the browser can (html[data-refract]: Chromium) the backdrop is also
-	   bent through an SVG displacement filter (#lg-refract in +layout.svelte): refraction. */
-	.glass-dock {
+	/* App chrome (desktop sidebar; phone top bar, tab bar and its menu). */
+	.dock {
 		position: relative;
-		isolation: isolate;
-		border: 1px solid rgb(255 255 255 / 0.08);
-		background:
-			linear-gradient(
-				180deg,
-				rgb(255 255 255 / 0.13),
-				rgb(255 255 255 / 0.03) 55%,
-				rgb(255 255 255 / 0.07)
-			),
-			rgb(18 20 27 / 0.5);
-		backdrop-filter: blur(24px) saturate(190%) brightness(1.04);
-		-webkit-backdrop-filter: blur(24px) saturate(190%) brightness(1.04);
-		box-shadow:
-			inset 0 1px 0.5px rgb(255 255 255 / 0.5),
-			inset 0 -1px 1px rgb(255 255 255 / 0.1),
-			inset 0 0 14px rgb(255 255 255 / 0.05),
-			0 0 0 0.5px rgb(0 0 0 / 0.4),
-			0 14px 34px -10px rgb(0 0 0 / 0.65);
+		background: linear-gradient(180deg, rgb(31 38 66 / 0.97), rgb(17 21 41 / 0.985));
+		border: 1px solid rgb(211 188 142 / 0.45);
+		box-shadow: 0 14px 34px -10px rgb(0 0 0 / 0.65);
 	}
-	.glass-dock :where(a, button) {
-		text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
-	}
-	/* Rim light: bright where light enters (top left), fading, a faint return bottom right. */
-	.glass-dock::before {
-		content: '';
-		position: absolute;
-		inset: 0;
-		z-index: -1;
-		border-radius: inherit;
-		padding: 1px;
-		pointer-events: none;
-		background: linear-gradient(
-			135deg,
-			rgb(255 255 255 / 0.65),
-			rgb(255 255 255 / 0.1) 30%,
-			rgb(255 255 255 / 0) 55%,
-			rgb(255 255 255 / 0.25)
-		);
-		-webkit-mask:
-			linear-gradient(#000 0 0) content-box,
-			linear-gradient(#000 0 0);
-		-webkit-mask-composite: xor;
-		mask-composite: exclude;
-	}
-	/* Specular sheen across the upper half. */
-	.glass-dock::after {
-		content: '';
-		position: absolute;
-		inset: 1px 1px 52% 1px;
-		z-index: -1;
-		border-radius: inherit;
-		pointer-events: none;
-		background: linear-gradient(180deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0));
-	}
-	/* The chosen item inside glass chrome: a raised lens of brighter glass. */
-	.glass-lens {
-		color: #fff;
-		background: radial-gradient(
-			120% 100% at 50% 0%,
-			rgb(255 255 255 / 0.3),
-			rgb(255 255 255 / 0.1) 65%,
-			rgb(255 255 255 / 0.14)
-		);
-		box-shadow:
-			inset 0 1px 0.5px rgb(255 255 255 / 0.65),
-			inset 0 -1px 1px rgb(0 0 0 / 0.25),
-			0 0 0 0.5px rgb(255 255 255 / 0.18),
-			0 3px 10px -2px rgb(0 0 0 / 0.45);
+	/* The chosen item in the navigation (before the sliding lens takes over: lib/lens.ts). */
+	.nav-on {
+		color: var(--color-paper-ink);
+		background: var(--paper-fill);
 	}
 	.btn {
-		@apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
+		@apply relative inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-extrabold transition select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100;
 	}
+	/* The primary button: cream, with a gold star in a dark circle unless it has its own icon. */
 	.btn-gold {
-		@apply bg-gold-400 text-[#1a1305] hover:brightness-105;
+		color: var(--color-paper-ink);
+		background: var(--paper-fill);
 		box-shadow:
-			inset 0 1px 0 rgb(255 255 255 / 0.5),
-			0 8px 24px -10px rgb(244 183 64 / 0.6);
+			inset 0 -2px 0 rgb(0 0 0 / 0.12),
+			0 4px 14px rgb(0 0 0 / 0.35);
+	}
+	.btn-gold:hover:not(:disabled) {
+		filter: brightness(1.04);
+		box-shadow:
+			inset 0 -2px 0 rgb(0 0 0 / 0.12),
+			0 0 0 3px rgb(236 229 216 / 0.14),
+			0 4px 16px rgb(241 197 112 / 0.3);
+	}
+	.btn-gold:not(:has(svg))::before {
+		content: '';
+		flex: none;
+		width: 1.65em;
+		height: 1.65em;
+		margin-left: -0.75rem;
+		border-radius: 999px;
+		background: #353b50 var(--star) center / 0.7em no-repeat;
+		box-shadow: inset 0 0 0 1.5px #f1c570;
 	}
 	.btn-ghost {
-		@apply border border-white/[0.14] text-night-100 hover:border-white/25;
-		background: var(--glass-fill);
-		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25);
+		@apply text-night-100;
+		border: 1px solid rgb(211 188 142 / 0.55);
+		background: rgb(10 13 28 / 0.4);
+	}
+	.btn-ghost:hover:not(:disabled) {
+		border-color: var(--color-trim);
+		background: rgb(10 13 28 / 0.6);
 	}
 	.chip {
-		@apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold;
+		@apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-bold;
 	}
 	.input {
-		@apply w-full rounded-2xl border border-white/[0.12] bg-white/[0.05] px-4 py-2.5 text-night-100 transition placeholder:text-night-400 focus:border-gold-400/60 focus:ring-4 focus:ring-gold-400/10 focus:outline-none;
-		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+		@apply w-full rounded-xl px-4 py-2.5 font-semibold text-night-100 transition placeholder:font-normal placeholder:text-night-400 focus:border-gold-400/70 focus:ring-4 focus:ring-gold-400/10 focus:outline-none;
+		border: 1px solid rgb(211 188 142 / 0.38);
+		background: var(--inset-fill);
 	}
 	.input option {
-		background: #14171e;
+		background: #1d2340;
 	}
 	/* iPhones zoom the whole page in when a field with smaller text is tapped. */
 	@media (max-width: 1023px) {
@@ -255,41 +244,83 @@
 		}
 	}
 	.label {
-		@apply mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-night-400 uppercase;
+		@apply mb-1.5 block text-[11px] font-bold tracking-[0.1em] text-trim-soft uppercase;
 	}
-	/* Page title block used at the top of every page. */
+	/* Page title used at the top of every page, after a round emblem. */
 	.page-title {
-		@apply font-display text-[1.75rem] leading-tight font-bold tracking-[-0.02em] text-night-100 sm:text-[2.1rem];
+		@apply font-display text-[1.6rem] leading-tight font-bold text-night-100 sm:text-[2rem];
+	}
+	.page-title:not(.plain)::before {
+		content: '';
+		display: inline-block;
+		width: 1.45em;
+		height: 1.45em;
+		margin-right: 0.4em;
+		vertical-align: -0.38em;
+		border-radius: 999px;
+		border: 1.5px solid var(--color-trim);
+		box-shadow: 0 0 0 3px rgb(211 188 142 / 0.14);
+		background:
+			var(--star) center / 0.55em no-repeat,
+			radial-gradient(circle at 50% 30%, #34406a, #1a2040);
 	}
 	.page-sub {
-		@apply mt-1 text-sm text-night-400;
+		@apply mt-1.5 text-sm text-night-400;
 	}
 	.eyebrow {
-		@apply text-[11px] font-semibold tracking-[0.14em] text-gold-400 uppercase;
+		@apply text-[11px] font-bold tracking-[0.12em] text-trim-soft uppercase;
 	}
-	/* Segmented control (tabs inside a page): a glass capsule; the chosen one is white. */
+	/* Segmented control (tabs inside a page): a dark capsule; the chosen one is cream. */
 	.segmented {
 		@apply inline-flex gap-0.5 rounded-full p-1;
-		border: 1px solid var(--glass-border);
-		background: var(--glass-fill-strong);
-		backdrop-filter: blur(24px) saturate(200%);
-		-webkit-backdrop-filter: blur(24px) saturate(200%);
-		box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32);
+		border: 1px solid rgb(211 188 142 / 0.38);
+		background: rgb(10 13 28 / 0.6);
 	}
 	.segmented > * {
-		@apply rounded-full px-4 py-1.5 text-sm font-medium text-night-300 transition hover:text-night-100;
+		@apply rounded-full px-4 py-1.5 text-sm font-bold whitespace-nowrap text-night-300 transition hover:text-night-100;
 	}
 	.segmented > [aria-current='page'],
 	.segmented > [aria-selected='true'],
 	.segmented > [aria-pressed='true'] {
-		@apply bg-white/90 font-semibold text-night-950 shadow-sm hover:text-night-950;
+		@apply font-extrabold text-paper-ink hover:text-paper-ink;
+		background: var(--paper-fill);
 	}
-	/* Subtle inset surface inside a card (list rows, stat tiles). */
+	/* Inset surface inside a card (list rows, stat tiles). */
 	.well {
-		@apply rounded-2xl border border-white/[0.08] bg-white/[0.04];
+		@apply rounded-[10px];
+		border: 1px solid rgb(211 188 142 / 0.14);
+		background: rgb(10 13 28 / 0.45);
+	}
+	/* A bullet list with gold diamonds. */
+	.diamonds > li {
+		position: relative;
+		padding-left: 1.1rem;
+	}
+	.diamonds > li::before {
+		content: '';
+		position: absolute;
+		left: 0.1rem;
+		top: 0.5em;
+		width: 6px;
+		height: 6px;
+		transform: rotate(45deg);
+		background: var(--color-gold-400);
+	}
+	/* A name strip under a portrait, as on the game's character cards. */
+	.name-strip {
+		@apply block truncate bg-paper px-1 py-0.5 text-center text-[11px] leading-tight font-extrabold text-paper-ink;
+	}
+	/* Score medallion: a gold-framed dark coin. */
+	.medallion {
+		@apply grid shrink-0 place-items-center rounded-full font-display font-bold text-gold-400;
+		border: 2px solid var(--color-trim);
+		box-shadow:
+			0 0 0 3px rgb(211 188 142 / 0.13),
+			0 0 16px rgb(241 197 112 / 0.22);
+		background: radial-gradient(circle at 50% 30%, #34406a, #1a2040);
 	}
 	.skeleton {
-		@apply animate-pulse rounded-2xl bg-white/[0.06];
+		@apply animate-pulse rounded-xl bg-white/[0.06];
 	}
 	/* Horizontal scrollers (chip rows) scroll without a visible bar. */
 	.no-scrollbar {
@@ -300,55 +331,46 @@
 	}
 }
 
-/* Glass needs backdrop blur; without it (or with "reduce transparency") use solid surfaces. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-	.panel,
-	.parchment,
-	.glass-dock,
-	.segmented {
-		background: var(--solid-fill);
-	}
-}
-@media (prefers-reduced-transparency: reduce) {
-	.panel,
-	.parchment,
-	.glass-dock,
-	.segmented {
-		background: var(--solid-fill);
-		backdrop-filter: none;
-		-webkit-backdrop-filter: none;
-	}
-}
-
-/* Refraction on glass chrome (Chromium only; +layout.svelte sets html[data-refract] unless
-   "reduce transparency" is on): the backdrop is bent by #lg-refract, then lightly blurred so
-   the bend stays visible. */
-html[data-refract] .glass-dock {
-	backdrop-filter: url(#lg-refract) blur(7px) saturate(190%) brightness(1.02);
-}
-
-/* The ground behind the glass: two faint lights and a fine grain. */
+/* The ground: navy with light from the top, a faint star chart top right and scattered stars
+   (+layout.svelte draws the chart). */
 .backdrop {
 	position: fixed;
 	inset: 0;
 	pointer-events: none;
 	z-index: 0;
 	background:
-		radial-gradient(900px 700px at 8% -10%, rgb(76 110 245 / 0.2), transparent 60%),
-		radial-gradient(800px 700px at 100% 110%, rgb(217 163 91 / 0.11), transparent 60%), #0a0c10;
+		radial-gradient(1.2px 1.2px at 12% 8%, rgb(236 229 216 / 0.5), transparent),
+		radial-gradient(1px 1px at 31% 4%, rgb(236 229 216 / 0.4), transparent),
+		radial-gradient(1.4px 1.4px at 54% 7%, rgb(236 229 216 / 0.55), transparent),
+		radial-gradient(1px 1px at 18% 23%, rgb(236 229 216 / 0.35), transparent),
+		radial-gradient(1.1px 1.1px at 8% 50%, rgb(236 229 216 / 0.3), transparent),
+		radial-gradient(1.2px 1.2px at 93% 45%, rgb(236 229 216 / 0.35), transparent),
+		radial-gradient(1px 1px at 90% 72%, rgb(236 229 216 / 0.3), transparent),
+		radial-gradient(1.1px 1.1px at 5% 78%, rgb(236 229 216 / 0.3), transparent),
+		radial-gradient(1px 1px at 46% 92%, rgb(236 229 216 / 0.25), transparent),
+		radial-gradient(1px 1px at 72% 30%, rgb(236 229 216 / 0.35), transparent),
+		radial-gradient(130% 62% at 50% -6%, #2f3b62 0%, #1c2342 44%, #12162b 100%);
 }
-.grain {
+.star-chart {
 	position: fixed;
-	inset: 0;
-	width: 100%;
-	height: 100%;
+	right: -9rem;
+	top: -9rem;
+	width: 30rem;
+	height: 30rem;
 	pointer-events: none;
 	z-index: 0;
-	opacity: 0.05;
+}
+@media (max-width: 1023px) {
+	.star-chart {
+		right: -7rem;
+		top: -6rem;
+		width: 20rem;
+		height: 20rem;
+	}
 }
 
-/* The sliding lens (lib/lens.ts): one pill per capsule or glass nav glides to the chosen
-   item, with a slight spring. The items keep their text colour; the pill is the lens. */
+/* The sliding lens (lib/lens.ts): one cream pill per capsule or nav glides to the chosen item,
+   with a slight spring. The chosen item's own text turns dark; the pill is the lens. */
 .has-lens {
 	position: relative;
 }
@@ -364,77 +386,85 @@ html[data-refract] .glass-dock {
 	border-radius: 999px;
 	pointer-events: none;
 	opacity: 0;
+	background: var(--paper-fill);
 	transition:
-		transform 480ms cubic-bezier(0.3, 1.32, 0.45, 1),
-		width 480ms cubic-bezier(0.3, 1.32, 0.45, 1),
-		height 320ms ease,
+		transform 420ms cubic-bezier(0.3, 1.25, 0.45, 1),
+		width 420ms cubic-bezier(0.3, 1.25, 0.45, 1),
+		height 300ms ease,
 		opacity 200ms ease;
-}
-.segmented.has-lens > .lens-indicator {
-	background: rgb(255 255 255 / 0.9);
-	box-shadow:
-		inset 0 1px 0 rgb(255 255 255 / 0.85),
-		0 1px 3px rgb(0 0 0 / 0.3);
 }
 .segmented.has-lens > :is([aria-current='page'], [aria-selected='true'], [aria-pressed='true']) {
 	background: transparent;
-	box-shadow: none;
 }
+/* In the navigation the lens glows a little, like the game's chosen tab. */
 [data-lens].has-lens > .lens-indicator {
-	background: radial-gradient(
-		120% 100% at 50% 0%,
-		rgb(255 255 255 / 0.3),
-		rgb(255 255 255 / 0.1) 65%,
-		rgb(255 255 255 / 0.14)
-	);
 	box-shadow:
-		inset 0 1px 0.5px rgb(255 255 255 / 0.65),
-		inset 0 -1px 1px rgb(0 0 0 / 0.25),
-		0 0 0 0.5px rgb(255 255 255 / 0.18),
-		0 3px 10px -2px rgb(0 0 0 / 0.45);
+		0 0 0 3px rgb(236 229 216 / 0.14),
+		0 0 14px rgb(241 197 112 / 0.32);
 }
-[data-lens].has-lens > .glass-lens {
+[data-lens].has-lens .nav-on {
 	background: none;
 	box-shadow: none;
 }
 
-/* Page transitions (View Transitions, started in +layout.svelte's onNavigate): the glass
-   chrome stays where it is (the root shows the new page live, so the lens still slides) and
-   the page content fades out and lifts in. A character's portrait morphs into their page. */
+/* Page transitions (View Transitions, started in +layout.svelte's onNavigate): the chrome stays
+   where it is (the root shows the new page live, so the lens still slides); the old page fades
+   out quickly, then the new one lifts in, so the two barely overlap. A character's portrait
+   morphs into their page. No blur: it smears both pages and is costly on phones. */
 .vt-page {
 	view-transition-name: page;
 }
-::view-transition-old(root) {
+/* The chrome has layers of its own so the moving page passes under it, not over it; they show
+   the new state live and still (so the lens still slides). */
+.vt-chrome-side {
+	view-transition-name: chrome-side;
+}
+.vt-chrome-top {
+	view-transition-name: chrome-top;
+}
+.vt-chrome-tabs {
+	view-transition-name: chrome-tabs;
+}
+::view-transition-old(root),
+::view-transition-old(chrome-side),
+::view-transition-old(chrome-top),
+::view-transition-old(chrome-tabs) {
 	display: none;
 }
-::view-transition-new(root) {
+::view-transition-new(root),
+::view-transition-new(chrome-side),
+::view-transition-new(chrome-top),
+::view-transition-new(chrome-tabs) {
+	animation: none;
+}
+::view-transition-group(chrome-side),
+::view-transition-group(chrome-top),
+::view-transition-group(chrome-tabs) {
 	animation: none;
 }
 ::view-transition-group(page) {
-	animation-duration: 340ms;
+	animation-duration: 360ms;
 }
 ::view-transition-old(page) {
-	animation: vt-out 170ms ease-in both;
+	animation: vt-out 130ms ease-in both;
 }
 ::view-transition-new(page) {
-	animation: vt-in 340ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both;
+	animation: vt-in 270ms cubic-bezier(0.2, 0.8, 0.2, 1) 90ms both;
 }
 ::view-transition-group(portrait) {
-	animation-duration: 420ms;
+	animation-duration: 400ms;
 	animation-timing-function: cubic-bezier(0.3, 1.1, 0.4, 1);
 }
 @keyframes vt-out {
 	to {
 		opacity: 0;
-		transform: translateY(-6px) scale(0.995);
-		filter: blur(3px);
+		transform: translateY(-4px);
 	}
 }
 @keyframes vt-in {
 	from {
 		opacity: 0;
-		transform: translateY(12px) scale(0.995);
-		filter: blur(4px);
+		transform: translateY(10px);
 	}
 }
 

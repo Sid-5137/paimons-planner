@@ -513,7 +513,7 @@
 								</li>
 							</ol>
 							{#if helper}
-								<div class="mt-4 rounded-xl border border-white/[0.07] bg-night-950/60 p-3">
+								<div class="mt-4 rounded-xl border border-trim/15 bg-night-950/60 p-3">
 									<p class="flex items-start gap-2 text-night-100">
 										<span class="mt-1.5 h-2 w-2 shrink-0 animate-pulse rounded-full bg-guaranteed"
 										></span>
@@ -624,7 +624,7 @@
 						</div>
 					{/if}
 
-					<details class="rounded-xl border border-white/10 bg-night-950/40 p-4">
+					<details class="rounded-xl border border-trim/15 bg-night-950/40 p-4">
 						<summary class="cursor-pointer text-night-200">
 							Or give your account a password and sign in normally
 						</summary>
@@ -659,7 +659,7 @@
 						</p>
 					</details>
 
-					<details class="rounded-xl border border-white/10 bg-night-950/40 p-4">
+					<details class="rounded-xl border border-trim/15 bg-night-950/40 p-4">
 						<summary class="cursor-pointer text-night-200">
 							Advanced: link with browser cookies instead
 						</summary>

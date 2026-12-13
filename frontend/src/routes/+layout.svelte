@@ -1,6 +1,7 @@
 <script lang="ts">
-	import '@fontsource-variable/inter';
-	import '@fontsource-variable/sora';
+	import '@fontsource-variable/nunito/wght.css';
+	import '@fontsource/zen-maru-gothic/latin-500.css';
+	import '@fontsource/zen-maru-gothic/latin-700.css';
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { page } from '$app/state';
@@ -16,14 +17,6 @@
 
 	onMount(() => {
 		session.refresh();
-		// Liquid-glass refraction needs SVG filters behind an element (backdrop-filter: url()),
-		// which only Chromium draws; elsewhere the glass chrome stays frosted.
-		const brands = (navigator as Navigator & { userAgentData?: { brands: { brand: string }[] } })
-			.userAgentData?.brands;
-		const chromium = !!brands?.some((b) => /Chromium/.test(b.brand));
-		if (chromium && !matchMedia('(prefers-reduced-transparency: reduce)').matches) {
-			document.documentElement.dataset.refract = '';
-		}
 		// A private link pasted into a tab that's already here only changes the address's end.
 		const onHash = () => {
 			if (session.meta?.mode === 'hosted' && adoptKeyFromLink()) location.reload();
@@ -217,9 +210,7 @@
 
 {#snippet logo(id: string)}
 	<a href={uid ? `/u/${uid}` : '/'} class="flex items-center gap-2.5">
-		<span
-			class="grid h-9 w-9 place-items-center rounded-xl border border-white/15 bg-white/[0.08] shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
-		>
+		<span class="medallion h-9 w-9 border-[1.5px]">
 			<svg viewBox="0 0 32 32" class="h-5 w-5" aria-hidden="true">
 				<defs>
 					<linearGradient {id} x1="0" y1="0" x2="1" y2="1">
@@ -231,73 +222,56 @@
 					d="M16 2 L19.5 12.5 L30 16 L19.5 19.5 L16 30 L12.5 19.5 L2 16 L12.5 12.5 Z"
 					fill="url(#{id})"
 				/>
-				<circle cx="16" cy="16" r="3.2" fill="#0a0c10" />
+				<circle cx="16" cy="16" r="3.2" fill="#1a2040" />
 			</svg>
 		</span>
-		<span class="font-display text-[1.05rem] font-semibold text-night-100">Paimon's Planner</span>
+		<span class="font-display text-[1.05rem] font-bold text-night-100">Paimon's Planner</span>
 	</a>
 {/snippet}
 
 {#snippet ground()}
 	<div class="backdrop" aria-hidden="true"></div>
-	<svg class="grain" aria-hidden="true">
-		<filter id="grain-filter">
-			<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" stitchTiles="stitch" />
-		</filter>
-		<rect width="100%" height="100%" filter="url(#grain-filter)" />
+	<!-- A faint star chart in the top corner: rings, spokes and a few dashes. -->
+	<svg class="star-chart" viewBox="0 0 300 300" aria-hidden="true">
+		<g fill="none" stroke="#d3bc8e" stroke-opacity="0.09">
+			<circle cx="150" cy="150" r="148" />
+			<circle cx="150" cy="150" r="120" stroke-dasharray="2 6" />
+			<circle cx="150" cy="150" r="92" />
+			<circle cx="150" cy="150" r="40" stroke-dasharray="1 4" />
+			<path d="M150 0v300M0 150h300M44 44l212 212M44 256 256 44" />
+		</g>
 	</svg>
-	<!-- Refraction for glass chrome (.glass-dock): smooth low-frequency noise pushes the
-	     backdrop sideways and up and down, like light bending through thick glass. -->
-	<svg width="0" height="0" class="absolute" aria-hidden="true">
-		<filter
-			id="lg-refract"
-			x="0"
-			y="0"
-			width="100%"
-			height="100%"
-			color-interpolation-filters="sRGB"
-		>
-			<feTurbulence
-				type="fractalNoise"
-				baseFrequency="0.006 0.012"
-				numOctaves="2"
-				seed="11"
-				result="noise"
-			/>
-			<feGaussianBlur in="noise" stdDeviation="2.5" result="smooth" />
-			<feDisplacementMap
-				in="SourceGraphic"
-				in2="smooth"
-				scale="46"
-				xChannelSelector="R"
-				yChannelSelector="G"
-			/>
-		</filter>
-	</svg>
+{/snippet}
+
+{#snippet ornament(cls: string)}
+	<span
+		class="pointer-events-none absolute left-1/2 h-3 w-16 -translate-x-1/2 bg-[image:var(--ornament)] bg-contain bg-center bg-no-repeat {cls}"
+		aria-hidden="true"
+	></span>
 {/snippet}
 
 {#snippet accountCard(compact: boolean)}
 	{#if account}
 		<label
-			class="relative flex items-center gap-3 rounded-2xl border border-white/[0.1] bg-white/[0.05] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] {compact
-				? 'px-2 py-1.5'
+			class="relative flex items-center gap-3 rounded-xl border border-trim/25 bg-night-950/45 {compact
+				? 'px-1.5 py-1'
 				: 'px-3 py-2.5'} {session.accounts.length > 1
-				? 'cursor-pointer transition hover:border-white/15'
+				? 'cursor-pointer transition hover:border-trim/50'
 				: ''}"
 		>
 			<span
-				class="grid shrink-0 place-items-center rounded-full bg-gold-400 font-display font-semibold text-[#1a1305] {compact
+				class="grid shrink-0 place-items-center rounded-full bg-paper font-display font-bold text-paper-ink ring-2 ring-trim/80 ring-offset-2 ring-offset-night-800 {compact
 					? 'h-7 w-7 text-xs'
 					: 'h-9 w-9 text-sm'}">{accountName.slice(0, 1).toUpperCase()}</span
 			>
 			<span class="min-w-0 flex-1 {compact ? 'hidden sm:block' : ''}">
-				<span class="block truncate text-sm font-semibold text-night-100">{accountName}</span>
+				<span class="block truncate text-sm font-extrabold text-night-100">{accountName}</span>
 				{#if !compact}
 					<span class="block truncate text-xs text-night-400">{accountLine}</span>
 				{/if}
 			</span>
 			{#if session.accounts.length > 1}
-				<Icon name="chevronDown" size={16} class="text-night-400" />
+				<Icon name="chevronDown" size={16} class="text-trim" />
 				<select
 					class="absolute inset-0 cursor-pointer opacity-0"
 					value={account.uid}
@@ -321,56 +295,57 @@
 
 	<!-- Desktop: sidebar -->
 	<aside
-		class="glass-dock no-scrollbar fixed inset-y-3 left-3 z-30 hidden w-60 flex-col gap-5 overflow-y-auto rounded-[28px] px-3 py-4 lg:flex"
+		class="vt-chrome-side dock no-scrollbar fixed inset-y-3 left-3 z-30 hidden w-60 flex-col gap-5 overflow-y-auto rounded-[18px] px-3 py-4 outline-1 -outline-offset-6 outline-trim/12 lg:flex"
 	>
 		<div class="px-1">{@render logo('logo-side')}</div>
 		{@render accountCard(false)}
-		<nav class="flex flex-col gap-0.5" aria-label="Main" data-lens data-lens-selector=".glass-lens">
+		<div class="h-px bg-linear-to-r from-trim/0 via-trim/45 to-trim/0" aria-hidden="true"></div>
+		<nav class="flex flex-col gap-0.5" aria-label="Main" data-lens data-lens-selector=".nav-on">
 			{#each primary as l (l.href)}
 				{@const on = active(l.href)}
 				<a
 					href={l.href}
-					class="group relative flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition {on
-						? 'glass-lens'
-						: 'text-night-300 hover:bg-white/[0.06] hover:text-night-100'}"
+					class="group relative flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-bold transition {on
+						? 'nav-on font-extrabold'
+						: 'text-night-300 hover:bg-white/[0.05] hover:text-night-100'}"
 					aria-current={on ? 'page' : undefined}
 				>
 					<Icon
 						name={l.icon}
 						size={19}
-						class={on ? 'text-white' : 'text-night-400 group-hover:text-night-200'}
+						class={on ? '' : 'text-trim-soft/80 group-hover:text-trim'}
 					/>
 					{l.label}
 				</a>
 			{/each}
 		</nav>
-		<div class="mt-auto flex flex-col gap-0.5">
+		<div class="mt-auto flex flex-col gap-0.5" data-lens data-lens-selector=".nav-on">
 			{#each secondary as l (l.href)}
 				{@const on = active(l.href)}
 				<a
 					href={l.href}
-					class="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium transition {on
-						? 'glass-lens'
-						: 'text-night-300 hover:bg-white/[0.06] hover:text-night-100'}"
+					class="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-bold transition {on
+						? 'nav-on font-extrabold'
+						: 'text-night-300 hover:bg-white/[0.05] hover:text-night-100'}"
 					aria-current={on ? 'page' : undefined}
 				>
-					<Icon name={l.icon} size={19} class={on ? 'text-white' : 'text-night-400'} />
+					<Icon name={l.icon} size={19} class={on ? '' : 'text-trim-soft/80'} />
 					{l.label}
 				</a>
 			{/each}
 			<a
 				href={feedbackHref}
-				class="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-medium text-night-300 transition hover:bg-white/[0.06] hover:text-night-100"
+				class="flex items-center gap-3 rounded-full px-3.5 py-2 text-sm font-bold text-night-300 transition hover:bg-white/[0.05] hover:text-night-100"
 			>
-				<Icon name="message" size={19} class="text-night-400" />
+				<Icon name="message" size={19} class="text-trim-soft/80" />
 				Report a problem
 			</a>
 			{#if signedIn}
 				<button
-					class="flex items-center gap-3 rounded-full px-3.5 py-2 text-left text-sm font-medium text-night-300 transition hover:bg-white/[0.06] hover:text-night-100"
+					class="flex items-center gap-3 rounded-full px-3.5 py-2 text-left text-sm font-bold text-night-300 transition hover:bg-white/[0.05] hover:text-night-100"
 					onclick={() => (session.askLogout = true)}
 				>
-					<Icon name="logout" size={19} class="text-night-400" />
+					<Icon name="logout" size={19} class="text-trim-soft/80" />
 					Log out
 				</button>
 			{/if}
@@ -385,85 +360,87 @@
 	<div class="relative z-10 flex flex-col lg:pl-[16.5rem] {fullBleed ? 'h-dvh' : 'min-h-screen'}">
 		<!-- Phones and tablets: top bar -->
 		<header
-			class="glass-dock sticky top-0 z-20 flex items-center gap-3 rounded-none border-x-0 border-t-0 px-4 py-2.5 lg:hidden"
+			class="vt-chrome-top dock sticky top-0 z-20 flex items-center gap-3 border-x-0 border-t-0 px-4 py-2.5 shadow-none lg:hidden"
 		>
 			{@render logo('logo-top')}
 			<div class="ml-auto max-w-[55%]">{@render accountCard(true)}</div>
 		</header>
 
-		<main
-			class="vt-page {fullBleed
-				? 'relative flex min-h-0 w-full flex-1 flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0'
-				: 'mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12'}"
-		>
-			{#if session.error}
-				<div class="panel mb-6 border-lost/40 px-5 py-4 text-sm text-lost">{session.error}</div>
-			{/if}
-			{#if deleteOn}
-				<div
-					class="mb-6 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-lost/30 bg-lost/[0.08] px-5 py-3 text-sm text-night-100"
-				>
-					<span class="min-w-0 flex-1">
-						Your account and all its data will be deleted on <b>{deleteOn}</b>.
-					</span>
-					<button class="btn btn-ghost py-1.5" onclick={cancelDeletion}>Cancel deletion</button>
-				</div>
-			{/if}
-			{@render children()}
-		</main>
-
-		<footer
-			class="mx-auto w-full max-w-6xl px-4 pb-28 text-center text-xs text-night-400/80 sm:px-6 lg:px-10 lg:pb-8 lg:text-left {fullBleed
-				? 'hidden'
-				: ''}"
-		>
-			Fan-made and not affiliated with HoYoverse. Genshin Impact, its characters and artwork are
-			trademarks and © of HoYoverse.
-			<a href={feedbackHref} class="ml-1 text-gold-400 underline-offset-2 hover:underline lg:hidden"
-				>Report a problem</a
+		<!-- The page (and its footer) is what changes between pages; the chrome stays. -->
+		<div class="vt-page flex min-h-0 flex-1 flex-col">
+			<main
+				class={fullBleed
+					? 'relative flex min-h-0 w-full flex-1 flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0'
+					: 'mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-28 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12'}
 			>
-		</footer>
-	</div>
+				{#if session.error}
+					<div class="panel tile mb-6 border-lost/40 px-5 py-4 text-sm text-lost">
+						{session.error}
+					</div>
+				{/if}
+				{#if deleteOn}
+					<div
+						class="mb-6 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-lost/35 bg-lost/[0.08] px-5 py-3 text-sm text-night-100"
+					>
+						<span class="min-w-0 flex-1">
+							Your account and all its data will be deleted on <b>{deleteOn}</b>.
+						</span>
+						<button class="btn btn-ghost py-1.5" onclick={cancelDeletion}>Cancel deletion</button>
+					</div>
+				{/if}
+				{@render children()}
+			</main>
 
-	<!-- Phones: the page fades out under the tab bar (Apple's "scroll edge" effect). -->
-	<div
-		class="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-20 bg-linear-to-t from-night-950/70 via-night-950/25 to-transparent lg:hidden"
-		aria-hidden="true"
-	></div>
+			<footer
+				class="mx-auto w-full max-w-6xl px-4 pb-28 text-center text-xs text-night-400/80 sm:px-6 lg:px-10 lg:pb-8 lg:text-left {fullBleed
+					? 'hidden'
+					: ''}"
+			>
+				Fan-made and not affiliated with HoYoverse. Genshin Impact, its characters and artwork are
+				trademarks and © of HoYoverse.
+				<a
+					href={feedbackHref}
+					class="ml-1 text-gold-400 underline-offset-2 hover:underline lg:hidden"
+					>Report a problem</a
+				>
+			</footer>
+		</div>
+	</div>
 
 	<!-- Phones: bottom tab bar -->
 	<nav
-		class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 lg:hidden"
+		class="vt-chrome-tabs dock fixed inset-x-0 bottom-0 z-30 border-x-0 border-b-0 px-2 pt-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] shadow-none lg:hidden"
 		aria-label="Main"
 	>
-		<div
-			class="glass-dock mx-auto flex max-w-lg gap-0.5 rounded-full p-1"
-			data-lens
-			data-lens-selector=".glass-lens"
-		>
+		{@render ornament('-top-1.5')}
+		<div class="mx-auto flex max-w-lg" data-lens data-lens-selector=".nav-on">
 			{#each tabs as l (l.href)}
 				{@const on = active(l.href)}
 				<a
 					href={l.href}
-					class="flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition {on
-						? 'glass-lens'
-						: 'text-night-200'}"
+					class="flex flex-1 flex-col items-center gap-0.5 text-[10.5px] transition {on
+						? 'font-extrabold text-night-100'
+						: 'font-bold text-night-400'}"
 					aria-current={on ? 'page' : undefined}
 				>
-					<Icon name={l.icon} size={21} stroke={on ? 2 : 1.8} />
+					<span class="grid h-9 w-9 place-items-center rounded-full {on ? 'nav-on' : ''}">
+						<Icon name={l.icon} size={20} stroke={on ? 2 : 1.8} />
+					</span>
 					{l.label.replace(' account', '').replace(' wishes', '').replace('Dashboard', 'Home')}
 				</a>
 			{/each}
 			{#if overflow.length}
+				{@const on = overflowActive || moreOpen}
 				<button
-					class="flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[10px] font-medium transition {overflowActive ||
-					moreOpen
-						? 'glass-lens'
-						: 'text-night-200'}"
+					class="flex flex-1 flex-col items-center gap-0.5 text-[10.5px] transition {on
+						? 'font-extrabold text-night-100'
+						: 'font-bold text-night-400'}"
 					aria-expanded={moreOpen}
 					onclick={() => (moreOpen = !moreOpen)}
 				>
-					<Icon name="more" size={21} />
+					<span class="grid h-9 w-9 place-items-center rounded-full {on ? 'nav-on' : ''}">
+						<Icon name="more" size={20} />
+					</span>
 					More
 				</button>
 			{/if}
@@ -472,37 +449,39 @@
 
 	{#if moreOpen}
 		<button
-			class="fixed inset-0 z-30 bg-black/50 lg:hidden"
+			class="fixed inset-0 z-30 bg-night-950/60 lg:hidden"
 			aria-label="Close menu"
 			onclick={() => (moreOpen = false)}
 		></button>
 		<div
-			class="glass-dock rise fixed inset-x-3 bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-40 rounded-3xl p-2 lg:hidden"
+			class="dock rise fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 rounded-2xl p-2 outline-1 -outline-offset-6 outline-trim/12 lg:hidden"
 		>
+			{@render ornament('-top-1.5')}
 			{#each overflow as l (l.href)}
+				{@const on = active(l.href)}
 				<a
 					href={l.href}
-					class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium {active(l.href)
-						? 'bg-white/[0.06] text-night-100'
+					class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold {on
+						? 'nav-on'
 						: 'text-night-200'}"
 				>
-					<Icon name={l.icon} size={20} class="text-night-400" />
+					<Icon name={l.icon} size={20} class={on ? '' : 'text-trim-soft/80'} />
 					{l.label}
 				</a>
 			{/each}
 			<a
 				href={feedbackHref}
-				class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-night-200"
+				class="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-bold text-night-200"
 			>
-				<Icon name="message" size={20} class="text-night-400" />
+				<Icon name="message" size={20} class="text-trim-soft/80" />
 				Report a problem
 			</a>
 			{#if signedIn}
 				<button
-					class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium text-night-200"
+					class="flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-bold text-night-200"
 					onclick={() => (session.askLogout = true)}
 				>
-					<Icon name="logout" size={20} class="text-night-400" />
+					<Icon name="logout" size={20} class="text-trim-soft/80" />
 					Log out
 				</button>
 			{/if}
@@ -510,7 +489,7 @@
 	{/if}
 
 	{#if session.askLogout}
-		<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
+		<div class="fixed inset-0 z-50 grid place-items-center bg-night-950/70 p-4" role="presentation">
 			<div
 				class="panel rise w-full max-w-sm p-5"
 				role="dialog"
@@ -536,7 +515,7 @@
 	{/if}
 
 	{#if askName}
-		<div class="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4" role="presentation">
+		<div class="fixed inset-0 z-50 grid place-items-center bg-night-950/70 p-4" role="presentation">
 			<div
 				class="panel rise w-full max-w-sm p-5"
 				role="dialog"

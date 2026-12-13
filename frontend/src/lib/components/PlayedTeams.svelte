@@ -87,7 +87,7 @@
 	{:else}
 		{#if shown.length > 1}
 			<div
-				class="mt-3 grid gap-1 rounded-2xl bg-night-950/60 p-1 ring-1 ring-white/[0.07]"
+				class="mt-3 grid gap-1 rounded-2xl border border-trim/40 bg-night-950/60 p-1"
 				style="grid-template-columns: repeat({shown.length}, minmax(0, 1fr))"
 				role="tablist"
 				aria-label="Endgame mode"
@@ -97,12 +97,16 @@
 						role="tab"
 						aria-selected={active?.key === t.key}
 						class="rounded-xl px-2 py-2 text-center transition {active?.key === t.key
-							? 'bg-night-700 text-gold-200 shadow'
+							? 'bg-paper text-paper-ink shadow'
 							: 'text-night-300 hover:text-night-100'}"
 						onclick={() => (mode = t.key)}
 					>
-						<span class="block text-sm leading-tight font-semibold">{t.label}</span>
-						{#if t.hint}<span class="block text-[10px] text-night-400">{t.hint}</span>{/if}
+						<span class="block text-sm leading-tight font-bold">{t.label}</span>
+						{#if t.hint}<span
+								class="block text-[10px] {active?.key === t.key
+									? 'text-paper-ink/70'
+									: 'text-night-400'}">{t.hint}</span
+							>{/if}
 					</button>
 				{/each}
 			</div>
@@ -146,7 +150,7 @@
 					<TeamCard team={e.team} title={e.where} />
 					{#if e.swap}
 						<button
-							class="flex items-center gap-2 rounded-xl border border-white/[0.07] bg-white/[0.03] px-3 py-2 text-left text-sm hover:border-gold-400/30"
+							class="flex items-center gap-2 rounded-xl border border-trim/15 bg-night-950/30 px-3 py-2 text-left text-sm hover:border-gold-400/30"
 							onclick={() => (open = open === key(e) ? null : key(e))}
 							aria-expanded={open === key(e)}
 						>

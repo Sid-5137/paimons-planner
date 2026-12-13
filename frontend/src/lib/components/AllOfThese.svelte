@@ -139,7 +139,7 @@
 			: ''}.
 	</p>
 
-	<ul class="mt-3 flex flex-col divide-y divide-white/5">
+	<ul class="mt-3 flex flex-col divide-y divide-trim/10">
 		{#each candidates as c (c.name)}
 			{@const p = picks[c.name]}
 			{#if p}
@@ -163,8 +163,8 @@
 							<button
 								type="button"
 								class="rounded-full px-3 py-1.5 text-xs ring-1 transition {p[key]
-									? 'bg-gold-400/20 text-gold-200 ring-gold-400/50'
-									: 'text-night-300 ring-night-600 hover:text-night-100'}"
+									? 'bg-paper font-bold text-paper-ink ring-paper'
+									: 'text-night-300 ring-trim/30 hover:text-night-100'}"
 								aria-pressed={p[key]}
 								onclick={() => (picks[c.name][key] = !p[key])}>{text}</button
 							>
@@ -183,7 +183,7 @@
 		<ol class="mt-4 flex flex-col gap-2">
 			{#each result.goals as g, i (`${g.kind}:${g.name}`)}
 				<li class="flex items-baseline gap-3 text-sm">
-					<span class="text-night-500 w-5 text-right text-xs tabular-nums">{i + 1}</span>
+					<span class="w-5 text-right text-xs text-night-500 tabular-nums">{i + 1}</span>
 					<span class="min-w-0 flex-1 truncate text-night-200">
 						{i ? '+ ' : ''}{label(g)}
 						<span class="text-xs text-night-400"
