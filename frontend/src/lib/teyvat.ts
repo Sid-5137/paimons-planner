@@ -4,6 +4,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { tileUrl, type Spot } from './map';
+import { keyOut, seaShapes } from './mapSea';
 import type { MapInfo } from './types';
 
 export interface DrawnSpot extends Spot {
@@ -69,11 +70,56 @@ export function createMap(
 	const everything = L.latLngBounds([-oy, -ox], [info.size[1] - oy, info.size[0] - ox]);
 	map.setMaxBounds(content.pad(0.2));
 
+	// Tiles are canvases with HoYoverse's flat fill around the land made see-through
+	// (lib/mapSea.ts), so our own sea shows there instead of a dark rectangle. A tile the
+	// browser may not read is drawn as it is; a pending download is dropped if Leaflet
+	// discards its tile. A drawn tile is marked `complete` like a loaded <img>: on every zoom,
+	// Leaflet removes the other level's tiles that aren't, which left bare sea for a moment
+	// (a flicker) until the new level loaded.
+	const pending = new WeakMap<HTMLElement, HTMLImageElement>();
 	const Tiles = L.TileLayer.extend({
 		getTileUrl(c: L.Coords) {
 			return tileUrl(info.tiles, c.x, c.y, c.z);
+		},
+		createTile(this: L.TileLayer, c: L.Coords, done: L.DoneCallback) {
+			const canvas: HTMLCanvasElement & { complete?: boolean } = document.createElement('canvas');
+			canvas.width = canvas.height = 256;
+			const g = canvas.getContext('2d', { willReadFrequently: true })!;
+			const url = this.getTileUrl(c);
+			const load = (cors: boolean) => {
+				const img = new Image();
+				if (cors) img.crossOrigin = 'anonymous';
+				img.onload = () => {
+					pending.delete(canvas);
+					g.drawImage(img, 0, 0, 256, 256);
+					if (cors) {
+						const pixels = g.getImageData(0, 0, 256, 256);
+						keyOut(pixels.data);
+						g.putImageData(pixels, 0, 0);
+					}
+					canvas.complete = true;
+					done(undefined, canvas);
+				};
+				img.onerror = () => {
+					pending.delete(canvas);
+					if (cors) load(false);
+					else done(new Error(`Map tile failed: ${url}`), canvas);
+				};
+				pending.set(canvas, img);
+				img.src = url;
+			};
+			load(true);
+			return canvas;
 		}
 	}) as unknown as typeof L.TileLayer;
+	const drop = (e: L.LeafletEvent) => {
+		const tile = (e as L.TileEvent).tile;
+		const img = pending.get(tile);
+		if (!img) return;
+		pending.delete(tile);
+		img.onload = img.onerror = null;
+		img.src = '';
+	};
 	new Tiles('', {
 		tileSize: 256,
 		minZoom: info.min_zoom - 1,
@@ -83,8 +129,46 @@ export function createMap(
 		bounds: everything,
 		noWrap: true,
 		keepBuffer: 3
-	}).addTo(map);
+	})
+		.on('tileabort tileunload', drop)
+		.addTo(map);
 	L.control.zoom({ position: 'bottomright' }).addTo(map);
+
+	// --- Our sea: stars and a gold star chart under the land (vector, sharp at any zoom) ----
+	const seaPane = map.createPane('sea');
+	seaPane.style.zIndex = '150'; // under the tiles (200)
+	seaPane.style.pointerEvents = 'none';
+	const renderer = L.svg({ pane: 'sea', padding: 0.5 });
+	const sea = seaShapes({ x: px - ox, y: py - oy, w: cw, h: ch }, info.id);
+	const line = { renderer, interactive: false, color: '#d3bc8e', weight: 1 };
+	const at = (r: number, angle: number): L.LatLngTuple => [
+		sea.cy + Math.sin(angle) * r,
+		sea.cx + Math.cos(angle) * r
+	];
+	L.layerGroup([
+		...sea.rings.map((ring) =>
+			L.circle([sea.cy, sea.cx], {
+				...line,
+				radius: ring.r,
+				fill: false,
+				opacity: 0.22,
+				dashArray: ring.dashed ? '2 6' : undefined
+			})
+		),
+		...sea.spokes.map((s) =>
+			L.polyline([at(s.from, s.angle), at(s.to, s.angle)], { ...line, opacity: 0.14 })
+		),
+		...sea.stars.map((st) =>
+			L.circleMarker([st.y, st.x], {
+				renderer,
+				interactive: false,
+				radius: st.r,
+				stroke: false,
+				fillColor: st.gold ? '#f1c570' : '#f5efe4',
+				fillOpacity: st.opacity
+			})
+		)
+	]).addTo(map);
 
 	if (saved) map.setView([saved.y, saved.x], saved.zoom);
 	else map.fitBounds(content);

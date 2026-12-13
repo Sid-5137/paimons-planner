@@ -17,14 +17,20 @@ Within `near` of a fill (largest channel difference) a pixel vanishes; between `
 `fade` it fades, so WebP noise and the coast's edge blend smoothly; anything further is left
 alone. Colours never change, only alpha. */
 export function keyOut(data: Uint8ClampedArray, fills = FILLS, near = 2, fade = 10): void {
+	// Quick skip: a channel at least `fade` beyond every fill's range is far from all of them
+	// (most land pixels), so only dark blue-greys get the full comparison.
+	const lo = [0, 1, 2].map((c) => Math.min(...fills.map((f) => f[c])) - fade);
+	const hi = [0, 1, 2].map((c) => Math.max(...fills.map((f) => f[c])) + fade);
 	for (let i = 0; i < data.length; i += 4) {
 		const a = data[i + 3];
 		if (a === 0) continue;
 		const r = data[i];
 		const g = data[i + 1];
 		const b = data[i + 2];
+		if (r <= lo[0] || r >= hi[0] || g <= lo[1] || g >= hi[1] || b <= lo[2] || b >= hi[2]) continue;
 		let d = 255;
-		for (const f of fills) {
+		for (let k = 0; k < fills.length && d > near; k++) {
+			const f = fills[k];
 			const fd = Math.max(Math.abs(r - f[0]), Math.abs(g - f[1]), Math.abs(b - f[2]));
 			if (fd < d) d = fd;
 		}
