@@ -6,10 +6,15 @@
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
 	import TeamsWith from '$lib/components/TeamsWith.svelte';
 	import { keptRoster, readRoster } from '$lib/roster';
+	import { morph } from '$lib/morph.svelte';
 	import type { Character, Roster } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
 	const name = $derived(decodeURIComponent(page.params.name ?? ''));
+	// Going back to the roster, this portrait morphs into their tile.
+	$effect(() => {
+		morph.name = name;
+	});
 	let character = $state<Character | null>(null);
 	let missing = $state(false);
 	let error = $state<string | null>(null);
@@ -95,7 +100,7 @@
 	{@const c = character}
 	{@const bonus = dmgBonus(c)}
 	<header class="mt-5 flex flex-wrap items-center gap-5">
-		<div class="w-24 shrink-0 sm:w-28">
+		<div class="w-24 shrink-0 sm:w-28" style:view-transition-name="portrait">
 			<ItemIcon name={c.name} icon={c.icon} rarity={c.rarity} fluid />
 		</div>
 		<div class="min-w-0 flex-1">

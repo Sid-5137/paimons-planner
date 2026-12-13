@@ -6,6 +6,8 @@
 	import { elementColor, timeAgo } from '$lib/format';
 	import ItemIcon from '$lib/components/ItemIcon.svelte';
 	import { keptRoster, readRoster } from '$lib/roster';
+	import { morph } from '$lib/morph.svelte';
+	import { flip } from 'svelte/animate';
 	import type { Character, Roster } from '$lib/types';
 
 	const uid = $derived(page.params.uid ?? '');
@@ -235,9 +237,16 @@
 			{/if}
 			<ul class="mt-3 grid grid-cols-4 gap-x-3 gap-y-4 sm:grid-cols-6 lg:grid-cols-8">
 				{#each g.list as c (c.id)}
-					<li>
-						<a href={href(c.name)} class="group flex flex-col items-center gap-1.5 text-center">
-							<span class="relative block w-full transition group-hover:-translate-y-0.5">
+					<li animate:flip={{ duration: 280 }}>
+						<a
+							href={href(c.name)}
+							class="group flex flex-col items-center gap-1.5 text-center"
+							onclick={() => (morph.name = c.name)}
+						>
+							<span
+								class="relative block w-full transition group-hover:-translate-y-0.5"
+								style:view-transition-name={morph.name === c.name ? 'portrait' : undefined}
+							>
 								<ItemIcon name={c.name} icon={c.icon} rarity={c.rarity} fluid />
 								<span
 									class="absolute top-1.5 left-1.5 h-2 w-2 rounded-full ring-2 ring-night-950/60"

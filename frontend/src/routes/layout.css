@@ -347,6 +347,97 @@ html[data-refract] .glass-dock {
 	opacity: 0.05;
 }
 
+/* The sliding lens (lib/lens.ts): one pill per capsule or glass nav glides to the chosen
+   item, with a slight spring. The items keep their text colour; the pill is the lens. */
+.has-lens {
+	position: relative;
+}
+.has-lens > :not(.lens-indicator) {
+	position: relative;
+	z-index: 1;
+}
+.lens-indicator {
+	position: absolute;
+	left: 0;
+	top: 0;
+	z-index: 0;
+	border-radius: 999px;
+	pointer-events: none;
+	opacity: 0;
+	transition:
+		transform 480ms cubic-bezier(0.3, 1.32, 0.45, 1),
+		width 480ms cubic-bezier(0.3, 1.32, 0.45, 1),
+		height 320ms ease,
+		opacity 200ms ease;
+}
+.segmented.has-lens > .lens-indicator {
+	background: rgb(255 255 255 / 0.9);
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.85),
+		0 1px 3px rgb(0 0 0 / 0.3);
+}
+.segmented.has-lens > :is([aria-current='page'], [aria-selected='true'], [aria-pressed='true']) {
+	background: transparent;
+	box-shadow: none;
+}
+[data-lens].has-lens > .lens-indicator {
+	background: radial-gradient(
+		120% 100% at 50% 0%,
+		rgb(255 255 255 / 0.3),
+		rgb(255 255 255 / 0.1) 65%,
+		rgb(255 255 255 / 0.14)
+	);
+	box-shadow:
+		inset 0 1px 0.5px rgb(255 255 255 / 0.65),
+		inset 0 -1px 1px rgb(0 0 0 / 0.25),
+		0 0 0 0.5px rgb(255 255 255 / 0.18),
+		0 3px 10px -2px rgb(0 0 0 / 0.45);
+}
+[data-lens].has-lens > .glass-lens {
+	background: none;
+	box-shadow: none;
+}
+
+/* Page transitions (View Transitions, started in +layout.svelte's onNavigate): the glass
+   chrome stays where it is (the root shows the new page live, so the lens still slides) and
+   the page content fades out and lifts in. A character's portrait morphs into their page. */
+.vt-page {
+	view-transition-name: page;
+}
+::view-transition-old(root) {
+	display: none;
+}
+::view-transition-new(root) {
+	animation: none;
+}
+::view-transition-group(page) {
+	animation-duration: 340ms;
+}
+::view-transition-old(page) {
+	animation: vt-out 170ms ease-in both;
+}
+::view-transition-new(page) {
+	animation: vt-in 340ms cubic-bezier(0.2, 0.8, 0.2, 1) 60ms both;
+}
+::view-transition-group(portrait) {
+	animation-duration: 420ms;
+	animation-timing-function: cubic-bezier(0.3, 1.1, 0.4, 1);
+}
+@keyframes vt-out {
+	to {
+		opacity: 0;
+		transform: translateY(-6px) scale(0.995);
+		filter: blur(3px);
+	}
+}
+@keyframes vt-in {
+	from {
+		opacity: 0;
+		transform: translateY(12px) scale(0.995);
+		filter: blur(4px);
+	}
+}
+
 @keyframes rise {
 	from {
 		opacity: 0;
@@ -364,6 +455,11 @@ html[data-refract] .glass-dock {
 	.rise,
 	.skeleton {
 		animation: none;
+	}
+	::view-transition-group(*),
+	::view-transition-old(*),
+	::view-transition-new(*) {
+		animation: none !important;
 	}
 	* {
 		transition-duration: 0ms !important;

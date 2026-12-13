@@ -4,11 +4,12 @@
 	import './layout.css';
 	import favicon from '$lib/assets/favicon.svg';
 	import { page } from '$app/state';
-	import { goto } from '$app/navigation';
+	import { goto, onNavigate } from '$app/navigation';
 	import { onMount } from 'svelte';
 	import { session } from '$lib/session.svelte';
 	import { adoptKeyFromLink, api, ApiError } from '$lib/api';
 	import Icon, { type IconName } from '$lib/components/Icon.svelte';
+	import { watchLenses } from '$lib/lens';
 
 	let { children } = $props();
 	let moreOpen = $state(false);
@@ -28,7 +29,34 @@
 			if (session.meta?.mode === 'hosted' && adoptKeyFromLink()) location.reload();
 		};
 		window.addEventListener('hashchange', onHash);
-		return () => window.removeEventListener('hashchange', onHash);
+		const stopLenses = watchLenses();
+		return () => {
+			window.removeEventListener('hashchange', onHash);
+			stopLenses();
+		};
+	});
+
+	// Page transitions: the browser animates from the old page to the new one (layout.css,
+	// "Page transitions"). Browsers without View Transitions, and reduced motion, just switch.
+	onNavigate((navigation) => {
+		if (
+			!document.startViewTransition ||
+			document.hidden ||
+			matchMedia('(prefers-reduced-motion: reduce)').matches
+		) {
+			return;
+		}
+		return new Promise((resolve) => {
+			// The browser starts the transition on its next frame. A throttled page may not draw
+			// one for a while, and the navigation must never wait on it: go ahead without it.
+			const late = setTimeout(resolve, 300);
+			const transition = document.startViewTransition(async () => {
+				clearTimeout(late);
+				resolve();
+				await navigation.complete;
+			});
+			transition.ready.catch(() => {}); // a skipped transition isn't an error
+		});
 	});
 
 	// The page's own account is the one shown in the menu, however it was opened.
@@ -297,7 +325,7 @@
 	>
 		<div class="px-1">{@render logo('logo-side')}</div>
 		{@render accountCard(false)}
-		<nav class="flex flex-col gap-0.5" aria-label="Main">
+		<nav class="flex flex-col gap-0.5" aria-label="Main" data-lens data-lens-selector=".glass-lens">
 			{#each primary as l (l.href)}
 				{@const on = active(l.href)}
 				<a
@@ -364,9 +392,9 @@
 		</header>
 
 		<main
-			class={fullBleed
+			class="vt-page {fullBleed
 				? 'relative flex min-h-0 w-full flex-1 flex-col pb-[calc(4.75rem+env(safe-area-inset-bottom))] lg:pb-0'
-				: 'mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12'}
+				: 'mx-auto w-full max-w-6xl flex-1 px-4 pt-6 pb-32 sm:px-6 lg:px-10 lg:pt-10 lg:pb-12'}"
 		>
 			{#if session.error}
 				<div class="panel mb-6 border-lost/40 px-5 py-4 text-sm text-lost">{session.error}</div>
@@ -408,7 +436,11 @@
 		class="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 lg:hidden"
 		aria-label="Main"
 	>
-		<div class="glass-dock mx-auto flex max-w-lg gap-0.5 rounded-full p-1">
+		<div
+			class="glass-dock mx-auto flex max-w-lg gap-0.5 rounded-full p-1"
+			data-lens
+			data-lens-selector=".glass-lens"
+		>
 			{#each tabs as l (l.href)}
 				{@const on = active(l.href)}
 				<a
