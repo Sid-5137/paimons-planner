@@ -278,7 +278,7 @@ def test_the_team_you_play_now(linked_client, monkeypatch):  # noqa: F811
     c = linked_client
     _link(c)
     url = f"/api/accounts/{UID}/teams/current"
-    assert c.get(url).json() == {"names": None}
+    assert c.get(url).json() == {"names": None, "second": None}
     names = ["Bennett", "Xiangling", "Kaedehara Kazuha", "Furina"]
     r = c.put(url, json={"names": names})
     assert r.status_code == 200, r.text
@@ -290,7 +290,7 @@ def test_the_team_you_play_now(linked_client, monkeypatch):  # noqa: F811
     assert c.put(url, json={"names": names[:3] + ["Bennett"]}).status_code == 400
     assert c.put(url, json={"names": names[:3]}).status_code == 422
     assert c.delete(url).status_code == 204
-    assert c.get(url).json() == {"names": None}
+    assert c.get(url).json() == {"names": None, "second": None}
 
 
 def test_best_teams_with_one_character(linked_client, monkeypatch):  # noqa: F811

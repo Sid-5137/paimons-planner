@@ -30,6 +30,7 @@ from .models import (
     Profile,
     ProfileKey,
     RosterSnapshot,
+    SecondTeam,
     TrackSetting,
     WishlistEntry,
     WishRecord,
@@ -207,6 +208,7 @@ def delete_account(s: Session, account: Account) -> None:
         AccountProgress,
         PlayedTeams,
         CurrentTeam,
+        SecondTeam,
         MapMark,
         WishlistEntry,
         CurrencyLogEntry,
@@ -525,22 +527,41 @@ def get_played(s: Session, account_id: int) -> PlayedTeams | None:
     return s.get(PlayedTeams, account_id)
 
 
-def current_team(s: Session, account_id: int) -> list[str] | None:
-    row = s.get(CurrentTeam, account_id)
+def _team(s: Session, model: type[CurrentTeam] | type[SecondTeam], account_id: int):
+    row = s.get(model, account_id)
     return json.loads(row.members) if row else None
 
 
-def save_current_team(s: Session, account_id: int, names: list[str] | None) -> None:
-    """Saves the player's current party; None forgets it."""
-    row = s.get(CurrentTeam, account_id)
+def _save_team(s: Session, model, account_id: int, names: list[str] | None) -> None:
+    row = s.get(model, account_id)
     if names is None:
         if row is not None:
             s.delete(row)
     else:
-        row = row or CurrentTeam(account_id=account_id, members="[]")
+        row = row or model(account_id=account_id, members="[]")
         row.members, row.updated_at = json.dumps(names), utcnow()
         s.add(row)
     s.commit()
+
+
+def current_team(s: Session, account_id: int) -> list[str] | None:
+    """The player's current party (Team 1 in the Abyss), or None."""
+    return _team(s, CurrentTeam, account_id)
+
+
+def save_current_team(s: Session, account_id: int, names: list[str] | None) -> None:
+    """Saves the player's current party; None forgets it."""
+    _save_team(s, CurrentTeam, account_id, names)
+
+
+def second_team(s: Session, account_id: int) -> list[str] | None:
+    """The player's Team 2 for the Abyss's second half, or None."""
+    return _team(s, SecondTeam, account_id)
+
+
+def save_second_team(s: Session, account_id: int, names: list[str] | None) -> None:
+    """Saves the player's Team 2; None forgets it."""
+    _save_team(s, SecondTeam, account_id, names)
 
 
 # --- Map page: spots the player ticked off -----------------------------------------------

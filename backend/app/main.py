@@ -23,6 +23,7 @@ from app.api.linking import router as linking_router
 from app.api.map import router as map_router
 from app.api.pulls import router as pulls_router
 from app.api.routes import router
+from app.api.team_two import router as team_two_router
 from app.api.teams import router as teams_router
 from app.hosting import HELPER_PATH
 from app.hosting import install as install_protection
@@ -124,6 +125,7 @@ def create_app(
     app.include_router(router)
     app.include_router(linking_router)
     app.include_router(teams_router)
+    app.include_router(team_two_router)
     app.include_router(banners_router)
     app.include_router(pulls_router)
     app.include_router(endgame_router)

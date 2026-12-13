@@ -454,9 +454,16 @@ async def teams_played(
     return {"linked": linked, "available": True, **rated}
 
 
-def _rate(account, session, catalog: Catalog, names: list[str], owned_only: bool = False):
+def _rate(
+    account,
+    session,
+    catalog: Catalog,
+    names: list[str],
+    owned_only: bool = False,
+    exclude: frozenset[str] = frozenset(),
+):
     """Four characters rated (ones you don't own as if built, unless `owned_only`), with the
-    best swaps from your characters."""
+    best swaps from your characters, never bringing in `exclude` (the other Abyss team)."""
     _, members, _, _ = _load(session, account, catalog)
     by_name = {m.name: m for m in members}
     if len(names) != 4 or len(set(names)) != 4:
@@ -473,7 +480,7 @@ def _rate(account, session, catalog: Catalog, names: list[str], owned_only: bool
     enablers = enablers_map(catalog)
     result = score_team(tuple(team), enablers)
     everyone = {**by_name, **{m.name: m for m in team}}
-    swaps = best_swaps(tuple(team), members, enablers, k=3)
+    swaps = best_swaps(tuple(team), members, enablers, exclude=exclude, k=3)
     return {
         "team": {**team_view(result, catalog, everyone), "grade": grade_for(result.score)},
         "swaps": [
@@ -662,24 +669,37 @@ class CurrentTeamIn(BaseModel):
     names: list[str] = Field(min_length=4, max_length=4)
 
 
+def refuse_shared(names: list[str], other: list[str] | None, other_label: str) -> None:
+    """Team 1 and Team 2 fight different Abyss halves: a character can't be in both."""
+    shared = [n for n in names if n in (other or [])]
+    if shared:
+        raise HTTPException(400, f"{shared[0]} is already in {other_label}.")
+
+
 @router.get("/accounts/{uid}/teams/current")
 def current_team(account: AccountDep, session: SessionDep, catalog: CatalogDep):
     names = repo.current_team(session, account.id)
+    second = repo.second_team(session, account.id)
     if not names:
-        return {"names": None}
+        return {"names": None, "second": second}
     try:
-        return {"names": names, **_rate(account, session, catalog, names)}
+        rated = _rate(account, session, catalog, names, exclude=frozenset(second or ()))
+        return {"names": names, "second": second, **rated}
     except HTTPException:  # no roster any more, or a character no longer known
-        return {"names": names}
+        return {"names": names, "second": second}
 
 
 @router.put("/accounts/{uid}/teams/current")
 def set_current_team(
     body: CurrentTeamIn, account: AccountDep, session: SessionDep, catalog: CatalogDep
 ):
-    rated = _rate(account, session, catalog, body.names, owned_only=True)
+    second = repo.second_team(session, account.id)
+    refuse_shared(body.names, second, "Team 2")
+    rated = _rate(
+        account, session, catalog, body.names, owned_only=True, exclude=frozenset(second or ())
+    )
     repo.save_current_team(session, account.id, body.names)
-    return {"names": body.names, **rated}
+    return {"names": body.names, "second": second, **rated}
 
 
 @router.delete("/accounts/{uid}/teams/current", status_code=204)

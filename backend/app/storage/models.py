@@ -165,6 +165,15 @@ class CurrentTeam(SQLModel, table=True):
     members: str
 
 
+class SecondTeam(SQLModel, table=True):
+    """The player's Team 2 for Spiral Abyss (the second half): four character names, JSON.
+    Never shares a character with `CurrentTeam` (Team 1); the API refuses a save that would."""
+
+    account_id: int = Field(foreign_key="account.id", primary_key=True)
+    updated_at: datetime = Field(default_factory=utcnow)
+    members: str
+
+
 class MapMark(SQLModel, table=True):
     """A spot on the Map page the player ticked off (a chest opened, an oculus collected).
     Spot ids are the HoYoLAB map's."""
