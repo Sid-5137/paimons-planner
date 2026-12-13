@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { elementColor } from '$lib/format';
 	import ItemIcon from './ItemIcon.svelte';
+	import { canTap } from '$lib/teamPicks';
 	import type { RosterEntry } from '$lib/types';
 
 	interface Props {
@@ -43,7 +44,7 @@
 					? 'bg-gold-400/10 ring-gold-400/50'
 					: 'ring-trim/15 hover:bg-white/[0.04]'} disabled:opacity-40"
 				aria-pressed={at >= 0}
-				disabled={elsewhere || (at < 0 && picks.length >= 4)}
+				disabled={!canTap(c.name, picks, taken)}
 				onclick={() => toggle(c.name)}
 			>
 				<ItemIcon name={c.name} icon={c.icon} rarity={c.rarity} size={32} round />

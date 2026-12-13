@@ -3,6 +3,7 @@
 	import TeamCard from './TeamCard.svelte';
 	import TeamPicker from './TeamPicker.svelte';
 	import TeamSwaps from './TeamSwaps.svelte';
+	import { usablePicks } from '$lib/teamPicks';
 	import type { RosterEntry, SecondTeam, TeamOption } from '$lib/types';
 
 	interface Props {
@@ -21,7 +22,14 @@
 	let picks = $state<string[]>([]);
 	let busy = $state<string | null>(null); // which button's save is running
 	let error = $state<string | null>(null);
-	let asked = 0;
+	let asked = 0; // answers to an older request (or from before a save) are dropped
+	const owned = $derived(roster.map((r) => r.name));
+
+	function open(from: string[]) {
+		editing = true;
+		error = null;
+		picks = usablePicks(from, owned, data?.first ?? []);
+	}
 
 	$effect(() => {
 		const current = uid;
@@ -32,15 +40,20 @@
 			.then((d) => {
 				if (n !== asked) return;
 				data = d;
-				if (!editing) picks = d.names ?? [];
+				error = null;
+				// An open picker keeps its taps, minus any Team 1 now has.
+				if (editing) picks = usablePicks(picks, owned, d.first ?? []);
 			})
-			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load Team 2.'));
+			.catch((e) => {
+				if (n === asked) error = e instanceof ApiError ? e.message : 'Could not load Team 2.';
+			});
 	});
 
 	const names = (o: TeamOption) => o.team.members.map((m) => m.name);
 	const short = $derived(data ? Math.max(0, NEEDED - data.built) : 0);
 
 	async function save(team: string[], key: string) {
+		++asked;
 		busy = key;
 		error = null;
 		try {
@@ -65,9 +78,7 @@
 			</p>
 		</div>
 		{#if data?.names && data.first && !editing}
-			<button class="btn btn-ghost" onclick={() => ((editing = true), (picks = data?.names ?? []))}
-				>Change team</button
-			>
+			<button class="btn btn-ghost" onclick={() => open(data?.names ?? [])}>Change team</button>
 		{/if}
 	</div>
 
@@ -107,7 +118,9 @@
 					>
 						{busy === 'pick' ? 'Saving…' : 'Save Team 2'}
 					</button>
-					<button class="btn btn-ghost" onclick={() => (editing = false)}>Cancel</button>
+					<button class="btn btn-ghost" onclick={() => ((editing = false), (error = null))}
+						>Cancel</button
+					>
 				</div>
 			</div>
 		{:else if data.team}
@@ -150,9 +163,7 @@
 		{:else}
 			<div class="mt-3 flex flex-wrap items-center justify-between gap-2">
 				<p class="text-sm font-semibold text-night-100">Best Team 2 from your other characters</p>
-				<button class="btn btn-ghost" onclick={() => ((editing = true), (picks = []))}
-					>Pick my own</button
-				>
+				<button class="btn btn-ghost" onclick={() => open([])}>Pick my own</button>
 			</div>
 			{#if data.options.length}
 				<div class="mt-3 grid gap-4 lg:grid-cols-2">

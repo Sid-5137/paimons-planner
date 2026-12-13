@@ -3,6 +3,7 @@
 	import TeamCard from './TeamCard.svelte';
 	import TeamPicker from './TeamPicker.svelte';
 	import TeamSwaps from './TeamSwaps.svelte';
+	import { usablePicks } from '$lib/teamPicks';
 	import type { CurrentTeam, RosterEntry } from '$lib/types';
 
 	interface Props {
@@ -19,7 +20,14 @@
 	let picks = $state<string[]>([]);
 	let busy = $state(false);
 	let error = $state<string | null>(null);
-	let asked = 0;
+	let asked = 0; // answers to an older request (or from before a save) are dropped
+	const owned = $derived(roster.map((r) => r.name));
+
+	function open() {
+		editing = true;
+		error = null;
+		picks = usablePicks(data?.names ?? [], owned, data?.second ?? []);
+	}
 
 	$effect(() => {
 		const current = uid;
@@ -30,15 +38,18 @@
 			.then((d) => {
 				if (n !== asked) return;
 				data = d;
-				if (!editing) {
-					editing = !d.names;
-					picks = d.names ?? [];
-				}
+				error = null;
+				// An open picker keeps its taps, minus any Team 2 now has.
+				if (editing) picks = usablePicks(picks, owned, d.second ?? []);
+				else editing = !d.names;
 			})
-			.catch((e) => (error = e instanceof ApiError ? e.message : 'Could not load your team.'));
+			.catch((e) => {
+				if (n === asked) error = e instanceof ApiError ? e.message : 'Could not load your team.';
+			});
 	});
 
 	async function save() {
+		++asked;
 		busy = true;
 		error = null;
 		try {
@@ -63,9 +74,7 @@
 			</p>
 		</div>
 		{#if data?.team && !editing}
-			<button class="btn btn-ghost" onclick={() => ((editing = true), (picks = data?.names ?? []))}
-				>Change team</button
-			>
+			<button class="btn btn-ghost" onclick={open}>Change team</button>
 		{/if}
 	</div>
 
@@ -84,7 +93,9 @@
 					{busy ? 'Saving…' : 'Save my team'}
 				</button>
 				{#if data?.team}
-					<button class="btn btn-ghost" onclick={() => (editing = false)}>Cancel</button>
+					<button class="btn btn-ghost" onclick={() => ((editing = false), (error = null))}
+						>Cancel</button
+					>
 				{/if}
 			</div>
 		</div>
