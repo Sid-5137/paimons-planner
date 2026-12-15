@@ -1,5 +1,9 @@
 # Hosting Paimon's Planner for friends
 
+> You don't need any of this to use the planner yourself: see [README.md](README.md). The friends'
+> site ran on AWS Lightsail from October to December 2026 and is now shut down; this guide is
+> how it was set up, and how to do it again.
+
 One app serves you and your friends from one database, at two addresses:
 
 - **You:** http://localhost:8000, exactly as before (no key, your own data). Only this PC can
@@ -18,25 +22,22 @@ link; use one or the other.
 |---|---|---|---|
 | **1. This PC** (`host.cmd`) | Free | No | Changes every time you start it |
 | **2. Fly.io** | ~$4/month | Yes | Permanent |
-| **3a. AWS Lightsail** (you have AWS) | First 3 months free on new accounts, then $5–7/month | Yes | Permanent (free duckdns name) |
+| **3a. AWS Lightsail** | First 3 months free on new accounts, then $5–7/month | Yes | Permanent (free duckdns name) |
 | **3b. Oracle Cloud Always Free** | Free (needs a Visa/Mastercard card that works online) | Yes (Oracle may reclaim idle free servers) | Permanent (free duckdns name) |
 
-Start with 1 today; for a permanent link use 3a (you already have AWS), 3b (free) or 2.
+Start with 1; for a permanent link use 3a, 3b (free) or 2.
 Prices and other providers: `docs/research/hosting-options.md`.
 
 ## Which region?
 
-Choose by **where the people are, not the game server**. You and your friends are in India,
-so pick an India region (AWS: Mumbai, unless your account is locked to another Region;
-Oracle: Hyderabad or Mumbai; Fly has none, so Singapore). Your
-Genshin accounts being on the Europe server doesn't matter: HoYoverse answers every global
-server (Europe, Asia, America, TW/HK/MO) through the same HoYoLAB addresses, so the server's
-location only changes how fast pages load for you.
+Choose by **where the people are, not the game server**: HoYoverse answers every global server
+(Europe, Asia, America, TW/HK/MO) through the same HoYoLAB addresses, so the server's location
+only changes how fast pages load for you. The steps below use India as the example (AWS: Mumbai;
+Oracle: Hyderabad or Mumbai; Fly has none, so Singapore).
 
 **If you make the site public one day:**
-- Keep the India server and turn on Cloudflare's free proxy in front of your domain: the
-  site's files are then served from near each visitor worldwide; only data requests travel to
-  India (a fraction of a second extra from Europe or America).
+- Turn on Cloudflare's free proxy in front of your domain: the site's files are then served
+  from near each visitor worldwide; only data requests travel to your server.
 - Use a real domain (~$10/year) instead of duckdns.
 - Rename it: "Paimon" is a HoYoverse character, so a public site shouldn't carry it.
 - Don't rely on a free server that can be reclaimed; move to a paid host (Fly.io or a small
@@ -147,7 +148,7 @@ A Linux server that stays on with your PC off. Everything on the server is done 
 script (`deploy/server/`: Docker, automatic HTTPS with Caddy, daily backups), sent from this
 PC with one command. First create the server, with **3a** or **3b**, then do **B** and **C**.
 
-### 3a. AWS Lightsail (you already have an AWS account)
+### 3a. AWS Lightsail
 
 About $5–7 a month; new AWS accounts get the first 3 months free on one $5, $7 or $12
 Linux plan (offer details are on AWS's Lightsail pricing page). Then it's charged to the card
@@ -156,8 +157,7 @@ on your AWS account. Delete the instance to stop paying.
 1. Open https://lightsail.aws.amazon.com → **Create instance**.
    - Region: **Mumbai (ap-south-1)** if your account allows it. Accounts on AWS's "new AWS
      experience" are locked to one selected Region (see AWS Settings → your project →
-     Region): use that one. This project's account is locked to **Sydney (ap-southeast-2)**,
-     which is a little slower from India but fine.
+     Region): use that one.
    - Platform **Linux/Unix** → Blueprint **OS Only** → **Ubuntu 24.04 LTS**.
    - Networking: **Dual-stack** (IPv4). Don't pick the IPv6-only plans.
    - Plan: **$7 (1 GB)** is comfortable; **$5 (512 MB)** works too (the setup adds swap
@@ -180,8 +180,8 @@ won't work). Always Free isn't charged unless you upgrade. New free servers are 
 "out of capacity", and Oracle may reclaim Always Free servers that look idle.
 
 1. Sign up at https://www.oracle.com/cloud/free/. The **home region** is permanent and
-   can't be changed: pick **India South (Hyderabad)** or **India West (Mumbai)**, where you
-   and your friends are (see "Which region?" above).
+   can't be changed: pick the one nearest the people who'll use it, e.g. **India South
+   (Hyderabad)** or **India West (Mumbai)** (see "Which region?" above).
 2. Menu → Compute → Instances → **Create instance**:
    - Image: **Canonical Ubuntu 24.04**.
    - Shape: **Ampere** → VM.Standard.A1.Flex, 1 OCPU and 6 GB memory is plenty (marked
@@ -197,8 +197,9 @@ won't work). Always Free isn't charged unless you upgrade. New free servers are 
 
 ### B. A free web address (2 minutes)
 
-Go to https://www.duckdns.org, sign in, create a subdomain (e.g. `paimon-planner`) and set
-its IP to the server's public IP. Your site will be `https://my-planner.duckdns.org`.
+Go to https://www.duckdns.org, sign in, create a subdomain (e.g. `my-planner`) and set
+its IP to the server's public IP. Your site will be `https://my-planner.duckdns.org`. If you
+shut the server down later, delete the name too, so it doesn't point at someone else's server.
 (Your own domain works too: point an A record at the IP.)
 
 ### C. From this PC (one command)
@@ -212,14 +213,13 @@ its IP to the server's public IP. Your site will be `https://my-planner.duckdns.
    `cd backend; uv run python -c "import keyring; print(keyring.get_password('paimons-planner','token-encryption-key'))"`).
    The first build takes a few minutes (longer on a 512 MB server). Then open your
    `https://…duckdns.org` address.
-2. **Your Admin page:** double-click **`admin.cmd`** in the project folder. It opens a private
-   SSH tunnel to the server and shows http://localhost:8800/admin in your browser; press
-   Enter in its window to close it. (The server's address and key are the defaults in
-   `deploy/server/admin.ps1`; change them there if you move servers.) By hand:
+2. **Your Admin page:** run `admin.cmd <public IP> <path to the key file>` in the project folder
+   (double-clicking it asks for both). It opens a private SSH tunnel to the server and shows
+   http://localhost:8800/admin in your browser; press Enter in its window to close it. By hand:
    `ssh -i <key> -L 8800:127.0.0.1:8000 ubuntu@<public IP>`, then open
    http://localhost:8800/admin. The Admin address (port 8000 on the server) is never public.
    **Admin from the public site too:** in the console's People tab, press **Make admin** on
-   your own profile (e.g. zoro) and choose a passcode. Then, logged in as that profile on the
+   your own profile and choose a passcode. Then, logged in as that profile on the
    public site, **Admin** appears in the menu; it asks for the passcode and stays unlocked
    for 12 hours in that tab (**Lock** ends it sooner). Only `admin.cmd` can make or remove
    admins.
@@ -230,7 +230,7 @@ Notes:
 - Backups: every day at 04:00 into the server's data volume (14 days kept), plus "Back up
   now" on the Admin page. Lightsail and Oracle can also snapshot the whole server
   (Lightsail: Snapshots tab; Oracle: Block Volume → Backups).
-- Moving your PC data across (optional; today's database is fresh anyway): stop `host.cmd`,
+- Moving your PC data across (optional): stop `host.cmd`,
   run `scp -i <key> backend\var\planner.db ubuntu@<ip>:`, then on the server
   `cd paimons-planner/deploy/server && sudo docker compose cp ~/planner.db app:/data/planner.db && sudo docker compose restart app`.
 - If the server is ever lost (an Oracle reclaim, a deleted instance), create a new one and

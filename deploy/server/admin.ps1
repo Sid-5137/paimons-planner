@@ -1,9 +1,9 @@
 # Opens the Admin page of the planner on your server. The Admin address is never public: this
 # connects to the server over SSH (with your key) and brings its private port to this PC.
-#   powershell -ExecutionPolicy Bypass -File deploy\server\admin.ps1 [-Server ip] [-Key path]
+#   powershell -ExecutionPolicy Bypass -File deploy\server\admin.ps1 -Server <ip> -Key <path to the SSH key>
 param(
-    [string]$Server = '203.0.113.10',
-    [string]$Key = "$env:USERPROFILE\.ssh\paimons-planner-lightsail.pem",
+    [Parameter(Mandatory = $true)][string]$Server,
+    [Parameter(Mandatory = $true)][string]$Key,
     [string]$User = 'ubuntu',
     [int]$LocalPort = 8800 # not 8000, so it works even while start.cmd / host.cmd run
 )
