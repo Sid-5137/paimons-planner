@@ -1,7 +1,7 @@
 """All gacha rates, thresholds and rule switches.
 
 The rules are unofficial community findings. Every number carries a source note;
-re-check them every patch (see the project notes, "Per-patch maintenance").
+re-check them every patch (see docs/maintenance.md).
 """
 
 from __future__ import annotations
