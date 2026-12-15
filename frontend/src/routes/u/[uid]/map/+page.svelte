@@ -940,6 +940,12 @@
 		background: #171c36;
 		font-family: inherit;
 	}
+	/* Leaflet's fix for hairline gaps between tiles in Chromium, which only covers <img>
+	   tiles; ours are canvases, and a gap would show the sea through the land. Each zoom
+	   level is its own stacking context, so tiles blend only with each other. */
+	.teyvat :global(canvas.leaflet-tile) {
+		mix-blend-mode: plus-lighter;
+	}
 	.teyvat :global(.leaflet-bar) {
 		border: 1px solid rgb(211 188 142 / 0.45);
 		box-shadow: 0 8px 24px -12px rgb(0 0 0 / 0.8);
