@@ -1,5 +1,5 @@
 """The artifact rating, value, optimizer and verdicts exactly as they were before the
-speed-up (commit 08ddb4f), kept as a reference: tests check that the fast versions in
+speed-up (commit b070265), kept as a reference: tests check that the fast versions in
 app/recommend give the same answers.
 """
 

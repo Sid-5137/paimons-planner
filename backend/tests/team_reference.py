@@ -1,5 +1,5 @@
 """The team search and Abyss/Theater planners exactly as they were before the speed-up
-(commit 08ddb4f), kept as a reference: tests check that the fast versions in app/recommend
+(commit b070265), kept as a reference: tests check that the fast versions in app/recommend
 return the very same results. Scoring tables are imported, so the rules stay shared; the
 reaction rules (2026-10, Lunar/Stellar weights) are re-written here plainly to match.
 """

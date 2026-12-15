@@ -5,11 +5,11 @@
 While the app runs it checks for new game data once a day and keeps its own copy in
 `backend/var/gamedata/`. The copy in the repo's `data/` changes only when someone runs the generator:
 `uv run python scripts/update_gamedata.py` in `backend/` (or `--only endgame`, `--only sets`), then
-review the diff. Files that start with "GENERATED" are never edited by hand.
+review the diff. Files that start with "# GENERATED" are never edited by hand.
 
 - Run the generator. Fix a wrong or missing banner in `data/banner_patches.yaml`
 - Update `data/standard_pool.yaml` (with dates) if the standard pool changed
-- Re-check the pity rules and update `config.py` (with sources) if anything changed
+- Re-check the pity rules. If a number changed, update `backend/app/pity/config.py` (with its source), the expected averages in `tests/test_model_planner.py`, and the tables in `docs/pity-and-sources.md` and `docs/research/pity-rules.md`
 - Run a live import to catch API changes
 - Add profiles for new characters (`data/profiles.yaml`); review the ones whose kits or best sets changed
 - Check the team picks for new characters; their support values are in `data/party_rules.yaml`
@@ -46,6 +46,6 @@ review the diff. Files that start with "GENERATED" are never edited by hand.
 - UIGF export → import round-trips losslessly
 - No log line or error message ever contains an authkey (test with a sentinel value)
 
-**Teams:** the exact team search is checked against `tests/team_reference.py`, a plain second implementation of the same rules. Change both when a rule changes.
+**Teams:** the exact team search is checked against `tests/team_reference.py`, a plain second version of the search and the reaction rules. Change both when the procedure changes. The weight tables are shared, so a wrong weight isn't caught there.
 
 **Frontend:** Vitest for the pure helpers in `src/lib`. There are no browser tests; check pages by hand at 390 px and 1280 px.
